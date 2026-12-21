@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Культуры: вдвое медленнее, нужен свет, зависят от температуры (см. Crops). */
+/** Культуры: вдвое медленнее, нужен свет (см. Crops). */
 @Mixin(CropBlock.class)
 public abstract class CropBlockMixin {
 

@@ -9,13 +9,10 @@
     "MobEntityMixin",
     "LivingEntityCombatMixin",
     "PlayerEntityArtifactsMixin",
-    "PlayerEntityClothingMixin",
-    "PlayerEntityNeedsMixin",
     "PlayerEntityDirectorMixin",
     "DimensionTypeMixin",
     "BiomeMixin",
     "CropBlockMixin",
-    "CropBlockAccessor",
     "AbstractBlockDropsMixin",
     "PlayerScreenHandlerMixin",
     "ScreenHandlerAccessor"

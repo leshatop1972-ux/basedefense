@@ -40,12 +40,7 @@ public class BasedefenseClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        // Меню: одежда, рюкзак, стол амулетов
-        com.lesha_top1972.basedefense.client.clothing.ClothingClient.init();   // кнопка панели одежды и рюкзака
-        HandledScreens.register(ModScreenHandlers.BACKPACK, com.lesha_top1972.basedefense.client.clothing.BackpackScreen::new);
-        com.lesha_top1972.basedefense.client.season.SeasonClient.init();       // сезон, цвет листвы и травы
-        com.lesha_top1972.basedefense.client.temperature.TemperatureHud.init(); // значок температуры у еды
-        com.lesha_top1972.basedefense.client.needs.NeedsTabs.init();            // вкладки «Инвентарь / Потребности», клавиша N
+        // Меню: стол амулетов
         HandledScreens.register(ModScreenHandlers.AMULET_TABLE,
                 com.lesha_top1972.basedefense.client.screen.AmuletTableScreen::new);
 
