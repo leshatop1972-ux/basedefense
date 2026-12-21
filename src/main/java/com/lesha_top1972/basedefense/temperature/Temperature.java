@@ -2,7 +2,6 @@ package com.lesha_top1972.basedefense.temperature;
 
 import com.lesha_top1972.basedefense.clothing.Clothing;
 import com.lesha_top1972.basedefense.clothing.ClothingItem;
-import com.lesha_top1972.basedefense.entity.settler.SettlerEntity;
 import com.lesha_top1972.basedefense.needs.Needs;
 import com.lesha_top1972.basedefense.season.Season;
 import com.lesha_top1972.basedefense.season.Seasons;
@@ -33,7 +32,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Температура воздуха (°C) там, где стоит игрок или поселенец. Считает сервер раз в секунду (см. {@link Needs});
+ * Температура воздуха (°C) там, где стоит игрок. Считает сервер раз в секунду (см. {@link Needs});
  * «ощущаемая» температура персонажа тянется к ней плавно — вышел из дома на мороз, и холодает за ~минуту.
  * <h3>Как считается</h3>
  * <ol>
@@ -309,7 +308,7 @@ public final class Temperature {
 
     @Nullable
     public static Inventory clothing(LivingEntity e) {
-        return e instanceof PlayerEntity p ? Clothing.of(p) : e instanceof SettlerEntity s ? s.getClothing() : null;
+        return e instanceof PlayerEntity p ? Clothing.of(p) : null;
     }
 
     /** Комфортная температура {мин, макс}: без одежды 15…27, вещи складываются. */

@@ -193,9 +193,6 @@ public class TatteredLancerEntity extends HostileEntity {
 
     /** Раз в 20 секунд — переключиться на другого игрока поблизости (если он есть). */
     private void switchTarget() {
-        if (com.lesha_top1972.basedefense.entity.settler.SettlerThreats.revengeTarget(this) != null) {
-            return;   // отвечает тому, кто его бьёт
-        }
         LivingEntity current = this.getTarget();
         List<PlayerEntity> others = new ArrayList<>();
         for (PlayerEntity p : this.getWorld().getEntitiesByClass(PlayerEntity.class, this.getBoundingBox().expand(32.0),
@@ -238,7 +235,7 @@ public class TatteredLancerEntity extends HostileEntity {
         boolean hurt = super.damage(source, amount);
         // «Подлая крыса»: 8% за каждый удар по улану (дуэлянту — никогда)
         if (hurt && !this.getWorld().isClient && source.getAttacker() instanceof LivingEntity p
-                && (p instanceof PlayerEntity || p instanceof com.lesha_top1972.basedefense.entity.settler.SettlerEntity)
+                && p instanceof PlayerEntity
                 && !p.hasStatusEffect(ModEffects.DUELIST) && this.random.nextFloat() < RAT_CHANCE) {
             p.addStatusEffect(new StatusEffectInstance(ModEffects.SNEAKY_RAT, RAT_TICKS, 0, false, true, true), this);
             this.sound(SoundEvents.ENTITY_SILVERFISH_AMBIENT, 1.0f, 0.7f);

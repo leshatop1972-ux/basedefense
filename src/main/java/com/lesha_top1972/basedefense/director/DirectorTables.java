@@ -19,7 +19,6 @@ public final class DirectorTables {
     public static final int SCALE_MAX = 1000;
     public static final int POINTS_DAY = 100;        // за каждый пережитый день
     public static final int POINTS_XP = 2;           // за каждое получение опыта любым игроком
-    public static final int POINTS_SETTLER = 50;     // за каждого нового жителя поселения
 
     /**
      * Шансы акта I (‰). 1% из суммы процентов пользователя (99%) отдан «ничего не произойдёт».

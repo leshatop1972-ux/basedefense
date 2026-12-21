@@ -1,13 +1,11 @@
 package com.lesha_top1972.basedefense.client.needs;
 
 import com.lesha_top1972.basedefense.client.temperature.TemperatureHud;
-import com.lesha_top1972.basedefense.entity.settler.SettlerEntity;
 import com.lesha_top1972.basedefense.needs.ComfortLevel;
 import com.lesha_top1972.basedefense.temperature.TempStatus;
 import com.lesha_top1972.basedefense.temperature.Temperature;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.entity.Entity;
 import net.minecraft.text.Text;
 
 import java.util.Locale;
@@ -16,8 +14,7 @@ import static com.lesha_top1972.basedefense.client.screen.UiKit.*;
 
 /**
  * Окно «Потребности» (вкладка справа от инвентаря): голод, сон (позже), комфорт со шкалой зон и эффектами,
- * температура (ощущаемая, воздух, комфортная в этой одежде, в помещении ли). entityId = −1 — свой игрок,
- * иначе — поселенец (данные из его сущности на клиенте).
+ * температура (ощущаемая, воздух, комфортная в этой одежде, в помещении ли).
  */
 public class NeedsScreen extends Screen {
 
@@ -26,20 +23,18 @@ public class NeedsScreen extends Screen {
     private static final int BAR_L = 72;
     private static final int BAR_R = 168;
 
-    private final int entityId;
     private int left;
     private int top;
 
-    public NeedsScreen(int entityId) {
+    public NeedsScreen() {
         super(Text.translatable("gui.basedefense.tab.needs"));
-        this.entityId = entityId;
     }
 
     @Override
     protected void init() {
         left = (this.width - W) / 2;
         top = (this.height - H) / 2;
-        NeedsTabs.add(this::addDrawableChild, left + W, top, NeedsTabs.Tab.NEEDS, entityId);
+        NeedsTabs.add(this::addDrawableChild, left + W, top, NeedsTabs.Tab.NEEDS);
     }
 
     @Override
@@ -48,62 +43,20 @@ public class NeedsScreen extends Screen {
     }
 
     @Override
-    public void tick() {
-        // поселенец ушёл далеко или погиб — закрываем
-        if (entityId >= 0 && (settler() == null || this.client == null || this.client.player == null
-                || this.client.player.squaredDistanceTo(settler()) > 10 * 10)) {
-            this.close();
-        }
-    }
-
-    private SettlerEntity settler() {
-        if (this.client == null || this.client.world == null) {
-            return null;
-        }
-        Entity e = this.client.world.getEntityById(entityId);
-        return e instanceof SettlerEntity s && s.isAlive() ? s : null;
-    }
-
-    @Override
     public void render(DrawContext c, int mouseX, int mouseY, float delta) {
         this.renderBackground(c);
         if (this.client == null || this.client.player == null) {
             return;
         }
-        SettlerEntity settler = entityId >= 0 ? settler() : null;
-        if (entityId >= 0 && settler == null) {
-            return;
-        }
-        Text name;
-        int hunger;
-        float comfort;
-        int trend;
-        float felt;
-        TempStatus status;
-        float cmin;
-        float cmax;
-        float enclosure;
-        if (settler != null) {
-            name = settler.getDisplayName();
-            hunger = settler.getHunger();
-            comfort = settler.getComfort();
-            trend = settler.getComfortTrend();
-            felt = settler.getTemperature();
-            status = settler.getTempStatus();
-            cmin = settler.getComfortMin();
-            cmax = settler.getComfortMax();
-            enclosure = settler.getEnclosure();
-        } else {
-            name = this.client.player.getDisplayName();
-            hunger = this.client.player.getHungerManager().getFoodLevel();
-            comfort = ClientNeeds.comfort;
-            trend = ClientNeeds.trend;
-            felt = ClientNeeds.felt;
-            status = ClientNeeds.status;
-            cmin = ClientNeeds.comfortMin;
-            cmax = ClientNeeds.comfortMax;
-            enclosure = ClientNeeds.enclosure;
-        }
+        Text name = this.client.player.getDisplayName();
+        int hunger = this.client.player.getHungerManager().getFoodLevel();
+        float comfort = ClientNeeds.comfort;
+        int trend = ClientNeeds.trend;
+        float felt = ClientNeeds.felt;
+        TempStatus status = ClientNeeds.status;
+        float cmin = ClientNeeds.comfortMin;
+        float cmax = ClientNeeds.comfortMax;
+        float enclosure = ClientNeeds.enclosure;
 
         int l = left;
         int t = top;

@@ -33,7 +33,7 @@ import net.minecraft.world.World;
 /**
  * Железный зомби: 40 HP, удар ножом 5 урона раз в секунду, скорость обычного зомби.
  * Удар наносится не сразу, а в момент взмаха анимации (через 8 тиков после начала).
- * На солнце не горит. На жителей нападает (см. SettlerThreats).
+ * На солнце не горит.
  * «Рывок‑хват» (раз в 12–15 с, цель в 3–6 блоках): замах 0.45 с, рывок (≈4 блока), при попадании держит
  * цель 1 с (без урона: тянет к себе и сильно замедляет), потом удар ножом обычной силы.
  */
@@ -103,7 +103,6 @@ public class IronZombieEntity extends HostileEntity {
         this.targetSelector.add(2, new ActiveTargetGoal<>(this, PlayerEntity.class, true));
         this.targetSelector.add(3, new ActiveTargetGoal<>(this, MerchantEntity.class, false));
         this.targetSelector.add(3, new ActiveTargetGoal<>(this, IronGolemEntity.class, true));
-        // Жители поселения добавляются в SettlerThreats
     }
 
     @Override

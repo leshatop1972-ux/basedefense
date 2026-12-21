@@ -68,11 +68,10 @@ public abstract class LivingEntityCombatMixin implements ShieldBlocker {
         }
         if (source.getAttacker() instanceof LivingEntity attacker) {
             amount *= com.lesha_top1972.basedefense.director.WaveManager.damageMul(attacker);   // усиление волн по акту
-            // все мобы мода (кроме жителей и стражников) бьют на 25% слабее; не боссы (и не мелкие жуки,
+            // все мобы мода бьют на 25% слабее; не боссы (и не мелкие жуки,
             // им урон снижен в самом мобе) — ещё на 10%
             net.minecraft.util.Identifier type = net.minecraft.registry.Registries.ENTITY_TYPE.getId(attacker.getType());
-            if (!(attacker instanceof com.lesha_top1972.basedefense.entity.settler.SettlerEntity)
-                    && !(attacker instanceof net.minecraft.entity.player.PlayerEntity)
+            if (!(attacker instanceof net.minecraft.entity.player.PlayerEntity)
                     && com.lesha_top1972.basedefense.Basedefense.MOD_ID.equals(type.getNamespace())
                     && !type.getPath().equals("thunder_tiger")) {   // у тигра свои цифры урона
                 amount *= 0.75f;
@@ -127,7 +126,6 @@ public abstract class LivingEntityCombatMixin implements ShieldBlocker {
             NabatHooks.onDamaged(self, source, dealt);
             com.lesha_top1972.basedefense.artifact.ArtifactPowers.onAnyDamage(self, dealt);   // святой плащ
             com.lesha_top1972.basedefense.artifact.Artifacts.onDamaged(self, source, dealt);
-            com.lesha_top1972.basedefense.entity.settler.SettlerThreats.onDamaged(self, source);
         }
     }
 

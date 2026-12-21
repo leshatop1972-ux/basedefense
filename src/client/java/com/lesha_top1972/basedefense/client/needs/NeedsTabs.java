@@ -3,8 +3,6 @@ package com.lesha_top1972.basedefense.client.needs;
 import com.lesha_top1972.basedefense.client.artifact.ArtifactPanelHost;
 import com.lesha_top1972.basedefense.clothing.Backpacks;
 import com.lesha_top1972.basedefense.clothing.Clothing;
-import com.lesha_top1972.basedefense.entity.settler.SettlerEntity;
-import com.lesha_top1972.basedefense.needs.NeedsNetwork;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -18,7 +16,6 @@ import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.network.PacketByteBuf;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
@@ -27,13 +24,12 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Вкладки справа от окна — «Инвентарь», «Потребности» и у поселенца ещё «Работа» — у игрока
- * (обычный инвентарь) и у поселенца (его меню). owner: −1 — свой игрок, иначе номер сущности поселенца.
- * Клавиша N — сразу окно потребностей своего персонажа.
+ * Вкладки справа от окна — «Инвентарь» и «Потребности» (обычный инвентарь игрока).
+ * Клавиша N — сразу окно потребностей.
  */
 public final class NeedsTabs {
 
-    public enum Tab { INVENTORY, NEEDS, WORK }
+    public enum Tab { INVENTORY, NEEDS }
 
     private static KeyBinding key;
 
@@ -47,7 +43,7 @@ public final class NeedsTabs {
         ClientTickEvents.END_CLIENT_TICK.register(c -> {
             while (key.wasPressed()) {
                 if (c.player != null && c.currentScreen == null) {
-                    c.setScreen(new NeedsScreen(-1));
+                    c.setScreen(new NeedsScreen());
                 }
             }
         });
@@ -57,7 +53,7 @@ public final class NeedsTabs {
                 return;
             }
             List<SideTab> tabs = new ArrayList<>();
-            add(tabs::add, 0, 0, Tab.INVENTORY, -1);
+            add(tabs::add, 0, 0, Tab.INVENTORY);
             Screens.getButtons(screen).addAll(tabs);
             ScreenEvents.beforeRender(screen).register((s, ctx, mx, my, d) -> {
                 int right = ((ArtifactPanelHost) s).basedefense$left() + 176;
@@ -70,79 +66,51 @@ public final class NeedsTabs {
     }
 
     /** Вкладки для окна с правым краем right и верхом top. */
-    public static void add(Consumer<SideTab> adder, int right, int top, Tab selected, int owner) {
+    public static void add(Consumer<SideTab> adder, int right, int top, Tab selected) {
         int x = right - 2;
         adder.accept(new SideTab(x, top + 4, new ItemStack(Items.CHEST), Text.translatable("gui.basedefense.tab.inventory"),
                 selected == Tab.INVENTORY, () -> true, b -> {
             if (selected != Tab.INVENTORY) {
-                toInventory(owner);
+                toInventory();
             }
         }));
         adder.accept(new SideTab(x, top + 4 + SideTab.H + 2, new ItemStack(Items.APPLE),
                 Text.translatable("gui.basedefense.tab.needs"), selected == Tab.NEEDS, () -> true, b -> {
             if (selected != Tab.NEEDS) {
-                toNeeds(owner);
+                toNeeds();
             }
         }));
-        if (owner >= 0) {
-            // Работа и навыки — только у поселенца
-            adder.accept(new SideTab(x, top + 4 + 2 * (SideTab.H + 2), new ItemStack(Items.IRON_PICKAXE),
-                    Text.translatable("gui.basedefense.tab.work"), selected == Tab.WORK, () -> true, b -> {
-                if (selected != Tab.WORK) {
-                    MinecraftClient c = MinecraftClient.getInstance();
-                    closeContainer(c);
-                    c.setScreen(new com.lesha_top1972.basedefense.client.work.WorkScreen(owner));
-                }
-            }));
-        }
     }
 
-    /** Открыть рюкзак (свой — owner −1, или поселенца): меню открывает сервер. */
-    public static void openBackpack(int owner) {
-        send(Backpacks.OPEN, owner);
+    /** Открыть рюкзак: меню открывает сервер. */
+    public static void openBackpack() {
+        ClientPlayNetworking.send(Backpacks.OPEN, PacketByteBufs.create());
     }
 
-    public static boolean hasBackpack(int owner) {
+    public static boolean hasBackpack() {
         MinecraftClient c = MinecraftClient.getInstance();
-        if (c.player == null || c.world == null) {
-            return false;
-        }
-        if (owner < 0) {
-            return !Clothing.backpack(Clothing.of(c.player)).isEmpty();
-        }
-        return c.world.getEntityById(owner) instanceof SettlerEntity s && s.hasBackpack();
+        return c.player != null && !Clothing.backpack(Clothing.of(c.player)).isEmpty();
     }
 
-    /** Свой инвентарь — открыть на клиенте; инвентарь поселенца — его меню открывает сервер. */
-    public static void toInventory(int owner) {
+    public static void toInventory() {
         MinecraftClient c = MinecraftClient.getInstance();
         if (c.player == null) {
             return;
         }
-        if (owner < 0) {
-            closeContainer(c);
-            c.setScreen(new InventoryScreen(c.player));
-        } else {
-            send(NeedsNetwork.OPEN_SETTLER, owner);
-        }
+        closeContainer(c);
+        c.setScreen(new InventoryScreen(c.player));
     }
 
-    public static void toNeeds(int owner) {
+    public static void toNeeds() {
         MinecraftClient c = MinecraftClient.getInstance();
         closeContainer(c);
-        c.setScreen(new NeedsScreen(owner));
+        c.setScreen(new NeedsScreen());
     }
 
-    /** Открыто меню‑контейнер (поселенец, рюкзак) — сказать серверу, что закрыли. */
+    /** Открыто меню‑контейнер (рюкзак) — сказать серверу, что закрыли. */
     private static void closeContainer(MinecraftClient c) {
         if (c.player != null && c.currentScreen instanceof HandledScreen<?> && !(c.currentScreen instanceof InventoryScreen)) {
             c.player.closeHandledScreen();
         }
-    }
-
-    private static void send(net.minecraft.util.Identifier id, int owner) {
-        PacketByteBuf buf = PacketByteBufs.create();
-        buf.writeVarInt(owner);
-        ClientPlayNetworking.send(id, buf);
     }
 }

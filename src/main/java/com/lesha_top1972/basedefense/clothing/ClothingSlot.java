@@ -12,7 +12,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.function.BooleanSupplier;
 
 /**
- * Слот одежды (у игрока и у поселенца). Принимает только одежду своего типа, по одной.
+ * Слот одежды. Принимает только одежду своего типа, по одной.
  * На клиенте виден, только когда включён вид «одежда» ({@code visible}); на сервере visible == null — всегда активен.
  */
 public class ClothingSlot extends Slot {

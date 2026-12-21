@@ -12,10 +12,8 @@ import com.lesha_top1972.basedefense.client.entity.enemy.frost_archer.FrostArrow
 import com.lesha_top1972.basedefense.client.entity.enemy.iron_knight.IronKnightRenderer;
 import com.lesha_top1972.basedefense.client.entity.enemy.lancer.TatteredLancerRenderer;
 import com.lesha_top1972.basedefense.client.entity.enemy.iron_zombie.IronZombieRenderer;
-import com.lesha_top1972.basedefense.client.entity.settler.SettlerEntityModel;
 import com.lesha_top1972.basedefense.client.entity.bedrock.BedrockModelLoader;
 import com.lesha_top1972.basedefense.client.entity.enemy.lancer.LancerFx;
-import com.lesha_top1972.basedefense.client.entity.settler.SettlerEntityRenderer;
 import com.lesha_top1972.basedefense.client.effect.BloodPoolOverlay;
 import com.lesha_top1972.basedefense.client.entity.enemy.nabat.NabatBellRenderer;
 import com.lesha_top1972.basedefense.client.entity.enemy.nabat.NabatBladeRenderer;
@@ -42,22 +40,14 @@ public class BasedefenseClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        // Меню: поселенец, Повестка, стол амулетов
+        // Меню: одежда, рюкзак, стол амулетов
         com.lesha_top1972.basedefense.client.clothing.ClothingClient.init();   // кнопка панели одежды и рюкзака
         HandledScreens.register(ModScreenHandlers.BACKPACK, com.lesha_top1972.basedefense.client.clothing.BackpackScreen::new);
         com.lesha_top1972.basedefense.client.season.SeasonClient.init();       // сезон, цвет листвы и травы
         com.lesha_top1972.basedefense.client.temperature.TemperatureHud.init(); // значок температуры у еды
         com.lesha_top1972.basedefense.client.needs.NeedsTabs.init();            // вкладки «Инвентарь / Потребности», клавиша N
-        com.lesha_top1972.basedefense.client.work.WorkClient.init();            // меню «Работа», рамки шахт
-        HandledScreens.register(ModScreenHandlers.GUARD, com.lesha_top1972.basedefense.client.screen.GuardScreen::new);
-        HandledScreens.register(ModScreenHandlers.SQUAD, com.lesha_top1972.basedefense.client.screen.SquadScreen::new);
         HandledScreens.register(ModScreenHandlers.AMULET_TABLE,
                 com.lesha_top1972.basedefense.client.screen.AmuletTableScreen::new);
-
-        // Поселенцы: случайная внешность, одна модель
-        EntityModelLayerRegistry.registerModelLayer(SettlerEntityRenderer.LAYER, SettlerEntityModel::getTexturedModelData);
-        EntityRendererRegistry.register(ModEntities.GUARD, com.lesha_top1972.basedefense.client.entity.settler.GuardEntityRenderer::new);
-        EntityRendererRegistry.register(ModEntities.GUARD_ARROW, net.minecraft.client.render.entity.ArrowEntityRenderer::new);
 
         // Враги: модели и анимации из Blockbench (assets/basedefense/geo и animations)
         EntityModelLayerRegistry.registerModelLayer(IronZombieRenderer.LAYER, () -> BedrockModelLoader.load("iron_zombie"));

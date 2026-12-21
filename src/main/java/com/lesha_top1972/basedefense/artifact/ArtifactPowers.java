@@ -2,7 +2,6 @@ package com.lesha_top1972.basedefense.artifact;
 
 import com.lesha_top1972.basedefense.Basedefense;
 import com.lesha_top1972.basedefense.effect.ModEffects;
-import com.lesha_top1972.basedefense.entity.settler.SettlerEntity;
 import com.lesha_top1972.basedefense.item.ModItems;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -59,9 +58,7 @@ import java.util.UUID;
  *   <li>Меч богов — +4 урона; при смерти игрока исчезает навсегда;</li>
  *   <li>Ледяной плащ — 25% при ударе: Замедление I на 4 с;</li>
  *   <li>Святой плащ — +2 HP; клавиша: золотое кольцо r 8 на 8 с, урон враждебным мобам внутри (кто бы ни бил)
- *       суммируется; в конце владелец лечится на x/4 и получает +x/4 к максимуму HP на 30 с; кд 70 с;</li>
- *   <li>Летопись призывателя — клавиша: стражник в железной броне с железным мечом на 20 с
- *       (не житель поселения, ничего не роняет), кд 68 с.</li>
+ *       суммируется; в конце владелец лечится на x/4 и получает +x/4 к максимуму HP на 30 с; кд 70 с.</li>
  * </ul>
  * Чистота I/II и кольца I/II не складываются (действует сильнейшее надетое).
  */
@@ -77,8 +74,6 @@ public final class ArtifactPowers {
     public static final int HOLY_COOLDOWN = 1400;
     /** Сколько держится добавка к максимальному здоровью от святого плаща. */
     public static final int HOLY_BONUS_TICKS = 600;
-    public static final int SUMMON_TICKS = 400;
-    public static final int SUMMON_COOLDOWN = 1360;
     private static final UUID HOLY_ID = UUID.fromString("6b0f6c1e-3b7a-4f0e-9a51-0d6f3a1c7e03");
     public static final int PURITY_IMMUNE = 200;
     public static final int PURITY_COOLDOWN = 600;
@@ -234,8 +229,6 @@ public final class ArtifactPowers {
             purityShield(p);
         } else if (stack.isOf(ModItems.HOLY_CLOAK)) {
             holyRing(p);
-        } else if (stack.isOf(ModItems.SUMMONER_CHRONICLE)) {
-            summonGuard(p);
         }
     }
 
@@ -258,9 +251,9 @@ public final class ArtifactPowers {
     // Удары игрока
     // =====================================================================
 
-    /** Удар рукой/оружием игрока по мобу (не жителю). */
+    /** Удар рукой/оружием игрока по мобу. */
     private static ServerPlayerEntity meleeAttacker(LivingEntity target, DamageSource source) {
-        if (!(target instanceof MobEntity) || target instanceof SettlerEntity || !source.isOf(DamageTypes.PLAYER_ATTACK)
+        if (!(target instanceof MobEntity) || !source.isOf(DamageTypes.PLAYER_ATTACK)
                 || !(source.getAttacker() instanceof ServerPlayerEntity p) || source.getSource() != p || !p.isAlive()) {
             return null;
         }
@@ -420,7 +413,7 @@ public final class ArtifactPowers {
 
     /** Из LivingEntityCombatMixin (после любого урона): урон враждебным мобам внутри колец копится. */
     public static void onAnyDamage(LivingEntity target, float dealt) {
-        if (RINGS.isEmpty() || dealt <= 0 || !(target instanceof MobEntity) || target instanceof SettlerEntity
+        if (RINGS.isEmpty() || dealt <= 0 || !(target instanceof MobEntity)
                 || !(target instanceof net.minecraft.entity.mob.Monster
                 || Basedefense.MOD_ID.equals(net.minecraft.registry.Registries.ENTITY_TYPE.getId(target.getType()).getNamespace()))) {
             return;
@@ -492,34 +485,6 @@ public final class ArtifactPowers {
                 return true;
             });
         }
-    }
-
-    // =====================================================================
-    // Летопись призывателя
-    // =====================================================================
-
-    private static void summonGuard(ServerPlayerEntity p) {
-        if (p.getItemCooldownManager().isCoolingDown(ModItems.SUMMONER_CHRONICLE)) {
-            return;
-        }
-        ServerWorld w = p.getServerWorld();
-        com.lesha_top1972.basedefense.entity.settler.GuardEntity guard =
-                com.lesha_top1972.basedefense.entity.ModEntities.GUARD.create(w);
-        if (guard == null) {
-            return;
-        }
-        p.getItemCooldownManager().set(ModItems.SUMMONER_CHRONICLE, SUMMON_COOLDOWN);
-        // рядом с игроком, сбоку
-        double a = Math.toRadians(p.getYaw() + 90);
-        double gx = p.getX() + Math.cos(a) * 1.5;
-        double gz = p.getZ() + Math.sin(a) * 1.5;
-        guard.refreshPositionAndAngles(gx, p.getY(), gz, p.getYaw(), 0f);
-        guard.makeSummoned(SUMMON_TICKS);
-        w.spawnEntity(guard);
-        w.spawnParticles(ParticleTypes.ENCHANT, gx, p.getY() + 1.0, gz, 40, 0.4, 0.8, 0.4, 0.5);
-        w.spawnParticles(ParticleTypes.CLOUD, gx, p.getY() + 0.1, gz, 10, 0.3, 0.05, 0.3, 0.02);
-        w.playSound(null, gx, p.getY(), gz, SoundEvents.ITEM_BOOK_PAGE_TURN, SoundCategory.PLAYERS, 1.0f, 0.8f);
-        w.playSound(null, gx, p.getY(), gz, SoundEvents.ITEM_ARMOR_EQUIP_IRON, SoundCategory.PLAYERS, 1.0f, 1.0f);
     }
 
     // =====================================================================

@@ -17,7 +17,6 @@ import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
-import com.lesha_top1972.basedefense.entity.settler.SettlerEntity;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
@@ -224,7 +223,7 @@ public final class Artifacts {
 
     /** Вызывается после урона по существу (LivingEntityCombatMixin): вампиризм, плащ вампиризма, мудрость. */
     public static void onDamaged(LivingEntity target, DamageSource source, float dealt) {
-        if (dealt <= 0 || !(target instanceof MobEntity) || target instanceof SettlerEntity
+        if (dealt <= 0 || !(target instanceof MobEntity)
                 || !(source.getAttacker() instanceof ServerPlayerEntity)) {
             return;
         }
@@ -249,14 +248,14 @@ public final class Artifacts {
             p.heal(heal);
         }
         ArtifactPowers.onHit(target, source);   // амулет памяти
-        // Плащ вампиризма: с шансом 25% все союзники в 25 блоках (игроки и жители, вместе с носителем)
+        // Плащ вампиризма: с шансом 25% все союзники в 25 блоках (игроки, вместе с носителем)
         // лечатся на 25% прошедшего урона.
         if (has(p, ModItems.VAMPIRE_CLOAK) && p.getRandom().nextFloat() < CLOAK_CHANCE) {
             float amount = dealt * CLOAK_SHARE;
             Box box = p.getBoundingBox().expand(CLOAK_RADIUS);
             double r2 = CLOAK_RADIUS * CLOAK_RADIUS;
             for (LivingEntity ally : p.getWorld().getEntitiesByClass(LivingEntity.class, box,
-                    e -> e.isAlive() && (e instanceof PlayerEntity || e instanceof SettlerEntity))) {
+                    e -> e.isAlive() && e instanceof PlayerEntity)) {
                 if (ally.squaredDistanceTo(p) <= r2 && !(ally instanceof PlayerEntity pl && pl.isSpectator())) {
                     ally.heal(amount);
                     ((ServerWorld) p.getWorld()).spawnParticles(ParticleTypes.HEART,

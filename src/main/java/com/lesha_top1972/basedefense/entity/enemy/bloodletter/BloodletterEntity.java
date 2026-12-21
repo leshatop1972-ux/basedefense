@@ -450,14 +450,6 @@ public class BloodletterEntity extends HostileEntity implements BloodKin {
                 m.setTarget(null);
                 t = null;
             }
-            // Кто бьёт (стражник, игрок) — тому и отвечает, на игроков не переключается
-            LivingEntity rev = com.lesha_top1972.basedefense.entity.settler.SettlerThreats.revengeTarget(m);
-            if (rev != null && valid(rev)) {
-                if (t != rev) {
-                    m.setTarget(rev);
-                }
-                return;
-            }
             if (t == null && m.getAttacker() instanceof PlayerEntity a && valid(a)) {
                 m.setTarget(a);                        // ударили издалека — разворачивается к обидчику
                 t = a;
@@ -494,7 +486,7 @@ public class BloodletterEntity extends HostileEntity implements BloodKin {
             return this.targetSpeed > 0.245;
         }
 
-        /** Кто стоит вплотную (игрок, стражник, житель) — для «Кровавого вихря». */
+        /** Кто стоит вплотную (игрок) — для «Кровавого вихря». */
         private LivingEntity closePlayer() {
             BloodletterEntity m = this.mob;
             LivingEntity best = null;

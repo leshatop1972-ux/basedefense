@@ -1,7 +1,6 @@
 package com.lesha_top1972.basedefense.weapon;
 
 import com.lesha_top1972.basedefense.Basedefense;
-import com.lesha_top1972.basedefense.entity.settler.SettlerEntity;
 import com.lesha_top1972.basedefense.fx.Fx;
 import com.lesha_top1972.basedefense.item.ModItems;
 import com.lesha_top1972.basedefense.sound.ModSounds;
@@ -239,9 +238,9 @@ public final class BloodSwordCombat {
         Fx.cleave(w, c, fwd, REACH, hits);
     }
 
-    /** Кого удар не задевает: игроков (игра с друзьями), жителей, своих питомцев, стойки для брони. */
+    /** Кого удар не задевает: игроков (игра с друзьями), своих питомцев, стойки для брони. */
     static boolean excluded(PlayerEntity player, LivingEntity e) {
-        if (e instanceof PlayerEntity || e instanceof SettlerEntity || e instanceof ArmorStandEntity) {
+        if (e instanceof PlayerEntity || e instanceof ArmorStandEntity) {
             return true;
         }
         if (e instanceof TameableEntity t && t.isOwner(player)) {

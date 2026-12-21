@@ -1,7 +1,6 @@
 package com.lesha_top1972.basedefense.needs;
 
 import com.lesha_top1972.basedefense.Basedefense;
-import com.lesha_top1972.basedefense.entity.settler.GuardEntity;
 import com.lesha_top1972.basedefense.temperature.TempStatus;
 import com.lesha_top1972.basedefense.temperature.Temperature;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
@@ -24,8 +23,8 @@ import net.minecraft.util.math.MathHelper;
 import java.util.UUID;
 
 /**
- * Потребности игроков и поселенцев: ощущаемая температура, комфорт (0…100) и его эффекты ({@link ComfortLevel}).
- * Голод игрока — ванильный, у поселенца — свой (см. SettlerEntity). Сон — позже.
+ * Потребности игроков: ощущаемая температура, комфорт (0…100) и его эффекты ({@link ComfortLevel}).
+ * Голод — ванильный. Сон — позже.
  * <h3>Ощущаемая температура</h3>
  * Тянется к температуре воздуха плавно: каждую секунду на 5% разницы + 0.15° (вышел из тёплого дома на −20 —
  * почти полностью остынешь примерно за минуту).
@@ -69,7 +68,7 @@ public final class Needs {
     private static final UUID BACKPACK_ID = UUID.fromString("3c5e1f0a-8d2b-4b6e-9f41-6a2d1c0e7b14");
     private static final UUID ATTACK_SPEED_ID = UUID.fromString("3c5e1f0a-8d2b-4b6e-9f41-6a2d1c0e7b13");
 
-    /** Где хранятся потребности (игрок — миксин, поселенец — поля). */
+    /** Где хранятся потребности (игрок — миксин). */
     public interface State {
         float comfort();
 
@@ -83,7 +82,7 @@ public final class Needs {
         int hunger();
     }
 
-    /** Итог обновления — для пакета игроку и данных поселенца. */
+    /** Итог обновления — для пакета игроку. */
     public record Result(float felt, float ambient, TempStatus status, float comfortMin, float comfortMax,
                          float comfort, int trend, float enclosure) {
         public ComfortLevel level() {
@@ -171,7 +170,7 @@ public final class Needs {
     }
 
     // =====================================================================
-    // Общий расчёт (игрок и поселенец)
+    // Общий расчёт
     // =====================================================================
 
     /**
@@ -254,8 +253,7 @@ public final class Needs {
         setModifier(e, EntityAttributes.GENERIC_ATTACK_DAMAGE, DAMAGE_ID, "basedefense comfort damage", level.damage);
         setModifier(e, EntityAttributes.GENERIC_ATTACK_SPEED, ATTACK_SPEED_ID, "basedefense comfort attack speed",
                 level.attackSpeed);
-        if (level == ComfortLevel.GOOD && e.age % REGEN_EVERY < 20 * dt && e.getHealth() < e.getMaxHealth()
-                && !(e instanceof GuardEntity g && g.isSummoned())) {
+        if (level == ComfortLevel.GOOD && e.age % REGEN_EVERY < 20 * dt && e.getHealth() < e.getMaxHealth()) {
             e.heal(1f);
         }
     }

@@ -262,8 +262,7 @@ def write_java():
 # =====================================================================
 # Превью
 # =====================================================================
-SKIN = os.path.join(os.path.dirname(__file__), "..", "src", "main", "resources", "assets", "basedefense", "textures",
-                    "entity", "settler", "male_1.png")
+SKIN = os.path.join(os.path.dirname(__file__), "ref", "player_skin.png")
 
 
 def box(u, v, x, y, z, w, h, d):

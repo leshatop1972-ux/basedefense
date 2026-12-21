@@ -17,9 +17,6 @@ import net.minecraft.util.Rarity;
 /** Все предметы мода (кроме предметов-блоков, они в ModBlocks). */
 public final class ModItems {
 
-    /** Повестка: отряды стражников (ПКМ — меню, ЛКМ по блоку — точка обороны выбранного отряда). */
-    public static final Item SUMMONS = register("summons", new SummonsItem(new Item.Settings().maxCount(1)));
-
     /** Меч кровожада: урон 8, скорость 1.4; держать ЛКМ — замах двумя руками и удар сверху. */
     public static final Item BLOODTHIRSTER_SWORD = register("bloodthirster_sword",
             new BloodthirsterSwordItem(new Item.Settings().rarity(Rarity.EPIC)));
@@ -69,12 +66,11 @@ public final class ModItems {
     public static final Item GREED_RING_1 = amulet("greed_ring_1", Rarity.RARE);
     public static final Item GREED_RING_2 = amulet("greed_ring_2", Rarity.EPIC);
 
-    /** Третья партия: дробитель, меч богов, плащи, летопись призывателя (см. ArtifactPowers). */
+    /** Третья партия: дробитель, меч богов, плащи (см. ArtifactPowers). */
     public static final Item CRUSHER = amulet("crusher", Rarity.RARE);
     public static final Item GOD_SWORD = amulet("god_sword", Rarity.EPIC);
     public static final Item ICE_CLOAK = amulet("ice_cloak", Rarity.RARE);
     public static final Item HOLY_CLOAK = amulet("holy_cloak", Rarity.EPIC);
-    public static final Item SUMMONER_CHRONICLE = amulet("summoner_chronicle", Rarity.EPIC);
 
     /** Пустой кулон: делает кузнец (3 железа, 1 золото, 5 редстоуна, 3 минуты); нужен для стола амулетов. */
     public static final Item EMPTY_PENDANT = register("empty_pendant", new Item(new Item.Settings().maxCount(16)));
@@ -89,10 +85,6 @@ public final class ModItems {
 
     /** Амулет мудрости: удар тратит 1/4 уровня опыта — Скорость I на 5 с и +1 HP. */
     public static final Item WISDOM_AMULET = amulet("wisdom_amulet", Rarity.RARE);
-
-    /** Яйцо призыва поселенца (сталь и красный; id старый — guard_spawn_egg). */
-    public static final Item GUARD_SPAWN_EGG = register("guard_spawn_egg",
-            new SpawnEggItem(ModEntities.GUARD, 0x8C949C, 0x9E2A2A, new Item.Settings()));
 
     /** Яйца призыва врагов. */
     public static final Item IRON_ZOMBIE_SPAWN_EGG = register("iron_zombie_spawn_egg",
@@ -157,7 +149,6 @@ public final class ModItems {
 
     public static void init() {
         ItemGroupEvents.modifyEntriesEvent(ItemGroups.TOOLS).register(entries -> {
-            entries.add(SUMMONS);
         });
         ItemGroupEvents.modifyEntriesEvent(ItemGroups.COMBAT).register(entries -> {
             entries.add(BLOODTHIRSTER_SWORD);
@@ -193,11 +184,9 @@ public final class ModItems {
             entries.add(GOD_SWORD);
             entries.add(ICE_CLOAK);
             entries.add(HOLY_CLOAK);
-            entries.add(SUMMONER_CHRONICLE);
             entries.add(EMPTY_PENDANT);
         });
         ItemGroupEvents.modifyEntriesEvent(ItemGroups.SPAWN_EGGS).register(entries -> {
-            entries.add(GUARD_SPAWN_EGG);
             entries.add(IRON_ZOMBIE_SPAWN_EGG);
             entries.add(IRON_KNIGHT_SPAWN_EGG);
             entries.add(FROST_ARCHER_SPAWN_EGG);

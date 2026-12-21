@@ -22,8 +22,7 @@ import settler_preview as sp
 
 FOV = 70.0
 NEAR = 0.05
-SKIN = os.path.join(os.path.dirname(__file__), "..", "src", "main", "resources", "assets", "basedefense", "textures",
-                    "entity", "settler", "male_1.png")
+SKIN = os.path.join(os.path.dirname(__file__), "ref", "player_skin.png")
 L0 = np.array([0.2, 1.0, -0.7]) / np.linalg.norm([0.2, 1.0, -0.7])
 L1 = np.array([-0.2, 1.0, 0.7]) / np.linalg.norm([-0.2, 1.0, 0.7])
 

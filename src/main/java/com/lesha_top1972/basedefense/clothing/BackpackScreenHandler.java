@@ -1,7 +1,6 @@
 package com.lesha_top1972.basedefense.clothing;
 
 import com.lesha_top1972.basedefense.screen.ModScreenHandlers;
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.inventory.Inventories;
@@ -18,40 +17,35 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Меню рюкзака: как сундук на 2 или 3 ряда (окно — ванильное, GenericContainerScreen) плюс инвентарь игрока.
  * Вещи читаются из NBT рюкзака и пишутся обратно при каждом изменении. Рюкзак в рюкзак положить нельзя.
- * owner — номер сущности хозяина (−1 — сам игрок); клиенту приходят ряды и хозяин (для вкладок).
+ * Клиенту приходит число рядов.
  */
 public class BackpackScreenHandler extends GenericContainerScreenHandler {
 
-    private final int ownerId;
     @Nullable
     private final Inventory clothes;
     @Nullable
     private final ItemStack backpack;
-    @Nullable
-    private final Entity owner;
 
     /** Клиент. */
     public BackpackScreenHandler(int syncId, PlayerInventory playerInventory, PacketByteBuf buf) {
-        this(syncId, playerInventory, buf.readByte(), buf.readVarInt());
+        this(syncId, playerInventory, buf.readByte());
     }
 
-    private BackpackScreenHandler(int syncId, PlayerInventory playerInventory, int rows, int ownerId) {
-        this(syncId, playerInventory, new SimpleInventory(rows * 9), rows, ownerId, null, null, null);
+    private BackpackScreenHandler(int syncId, PlayerInventory playerInventory, int rows) {
+        this(syncId, playerInventory, new SimpleInventory(rows * 9), rows, null, null);
     }
 
     /** Сервер. */
-    public BackpackScreenHandler(int syncId, PlayerInventory playerInventory, Contents contents, int ownerId,
-                                 Inventory clothes, ItemStack backpack, Entity owner) {
-        this(syncId, playerInventory, (Inventory) contents, contents.size() / 9, ownerId, clothes, backpack, owner);
+    public BackpackScreenHandler(int syncId, PlayerInventory playerInventory, Contents contents,
+                                 Inventory clothes, ItemStack backpack) {
+        this(syncId, playerInventory, (Inventory) contents, contents.size() / 9, clothes, backpack);
     }
 
-    private BackpackScreenHandler(int syncId, PlayerInventory playerInventory, Inventory inventory, int rows, int ownerId,
-                                  @Nullable Inventory clothes, @Nullable ItemStack backpack, @Nullable Entity owner) {
+    private BackpackScreenHandler(int syncId, PlayerInventory playerInventory, Inventory inventory, int rows,
+                                  @Nullable Inventory clothes, @Nullable ItemStack backpack) {
         super(ModScreenHandlers.BACKPACK, syncId, playerInventory, inventory, rows);
-        this.ownerId = ownerId;
         this.clothes = clothes;
         this.backpack = backpack;
-        this.owner = owner;
         // Ячейки рюкзака: рюкзак внутрь не кладётся
         for (int i = 0; i < rows * 9; i++) {
             Slot old = this.slots.get(i);
@@ -66,17 +60,12 @@ public class BackpackScreenHandler extends GenericContainerScreenHandler {
         }
     }
 
-    public int getOwnerId() {
-        return ownerId;
-    }
-
     @Override
     public boolean canUse(PlayerEntity player) {
-        if (clothes == null || backpack == null || owner == null) {
+        if (clothes == null || backpack == null) {
             return true;
         }
-        return clothes.getStack(Clothing.BACKPACK) == backpack && owner.isAlive()
-                && (owner == player || player.squaredDistanceTo(owner) < 8.0 * 8.0);
+        return clothes.getStack(Clothing.BACKPACK) == backpack && player.isAlive();
     }
 
     /** Вещи рюкзака: читаются из NBT предмета, при изменении пишутся обратно. */

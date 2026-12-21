@@ -130,17 +130,6 @@ public final class ModSounds {
     public static final SoundEvent BLOODLETTER_DEATH = register("entity.bloodletter.death");
     public static final SoundEvent BLOODLETTER_STEP = register("entity.bloodletter.step");
 
-    // Голоса жителей: мужские и женские (пока — звуки обычного жителя Minecraft, у женщин выше; см. sounds.json)
-    public static final SoundEvent SETTLER_MALE_AMBIENT = register("entity.settler.male.ambient");
-    public static final SoundEvent SETTLER_MALE_GREET = register("entity.settler.male.greet");
-    public static final SoundEvent SETTLER_MALE_YES = register("entity.settler.male.yes");
-    public static final SoundEvent SETTLER_MALE_HURT = register("entity.settler.male.hurt");
-    public static final SoundEvent SETTLER_MALE_DEATH = register("entity.settler.male.death");
-    public static final SoundEvent SETTLER_FEMALE_AMBIENT = register("entity.settler.female.ambient");
-    public static final SoundEvent SETTLER_FEMALE_GREET = register("entity.settler.female.greet");
-    public static final SoundEvent SETTLER_FEMALE_YES = register("entity.settler.female.yes");
-    public static final SoundEvent SETTLER_FEMALE_HURT = register("entity.settler.female.hurt");
-    public static final SoundEvent SETTLER_FEMALE_DEATH = register("entity.settler.female.death");
 
     // Меч кровожада (tools/bt_sword_sounds.py): замах, заряжен, удар
     public static final SoundEvent SWORD_CHARGE = register("item.bloodthirster_sword.charge");

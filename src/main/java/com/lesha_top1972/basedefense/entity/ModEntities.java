@@ -31,9 +31,6 @@ import com.lesha_top1972.basedefense.entity.enemy.sapper.SapperBombEntity;
 import com.lesha_top1972.basedefense.entity.enemy.sapper.SapperChargeEntity;
 import com.lesha_top1972.basedefense.entity.enemy.sapper.SapperEntity;
 import com.lesha_top1972.basedefense.entity.enemy.sapper.SapperSmokeEntity;
-import com.lesha_top1972.basedefense.entity.settler.GuardArrowEntity;
-import com.lesha_top1972.basedefense.entity.settler.GuardEntity;
-import com.lesha_top1972.basedefense.entity.settler.SettlerEntity;
 import com.lesha_top1972.basedefense.Basedefense;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricEntityTypeBuilder;
@@ -46,23 +43,6 @@ import net.minecraft.util.Identifier;
 
 /** Все мобы мода. */
 public final class ModEntities {
-
-    /** Поселенец (сущность «guard»: у всех жителей одно меню — снаряжение, сумка, одежда). */
-    public static final EntityType<GuardEntity> GUARD = Registry.register(
-            Registries.ENTITY_TYPE,
-            new Identifier(Basedefense.MOD_ID, "guard"),
-            FabricEntityTypeBuilder.create(SpawnGroup.MISC, GuardEntity::new)
-                    .dimensions(EntityDimensions.fixed(0.6f, 1.95f))
-                    .build());
-
-    /** Стрела стражника (пролетает сквозь жителей и игроков). */
-    public static final EntityType<GuardArrowEntity> GUARD_ARROW = Registry.register(
-            Registries.ENTITY_TYPE,
-            new Identifier(Basedefense.MOD_ID, "guard_arrow"),
-            FabricEntityTypeBuilder.<GuardArrowEntity>create(SpawnGroup.MISC, GuardArrowEntity::new)
-                    .dimensions(EntityDimensions.fixed(0.5f, 0.5f))
-                    .trackRangeBlocks(64).trackedUpdateRate(1).forceTrackedVelocityUpdates(true)
-                    .build());
 
     /** Железный зомби (враг). */
     public static final EntityType<IronZombieEntity> IRON_ZOMBIE = Registry.register(
@@ -370,7 +350,6 @@ public final class ModEntities {
     }
 
     public static void init() {
-        FabricDefaultAttributeRegistry.register(GUARD, GuardEntity.createGuardAttributes());
         FabricDefaultAttributeRegistry.register(IRON_ZOMBIE, IronZombieEntity.createAttributes());
         FabricDefaultAttributeRegistry.register(IRON_KNIGHT, IronKnightEntity.createAttributes());
         FabricDefaultAttributeRegistry.register(FROST_ARCHER, FrostArcherEntity.createAttributes());

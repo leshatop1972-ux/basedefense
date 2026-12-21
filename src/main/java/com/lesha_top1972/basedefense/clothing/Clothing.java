@@ -15,7 +15,6 @@ import java.util.function.BooleanSupplier;
  * Два слоя экипировки: одежда (снизу) и броня (сверху). Одежда — 4 слота: голова, тело, ноги, ступни
  * ({@link ClothingType}), плюс слот рюкзака ({@link BackpackItem}). У игрока эти слоты — в конце меню инвентаря
  * (после артефактов): столбик справа от брони и слот рюкзака над второй рукой (открываются маленькой кнопкой).
- * У поселенца — панель слева от его меню.
  * При смерти одежда выпадает (с keepInventory остаётся).
  */
 public final class Clothing {
@@ -30,17 +29,10 @@ public final class Clothing {
     public static final int PLAYER_Y = 8;
     public static final int PLAYER_BACKPACK_X = 77;
     public static final int PLAYER_BACKPACK_Y = 44;
-    /** Панель у поселенца — слева от его меню, столбиком. */
-    public static final int SETTLER_X = -21;
-    public static final int SETTLER_Y = 30;
-    public static final int SETTLER_BACKPACK_Y = SETTLER_Y + 4 * 18 + 8;
 
     /** Клиент: включён вид «одежда» в инвентаре игрока (слоты одежды видны, ванильные слоты брони скрыты). */
     @Nullable
     public static BooleanSupplier playerView;
-    /** Клиент: включён вид «одежда» в меню поселенца. */
-    @Nullable
-    public static BooleanSupplier settlerView;
 
     private Clothing() {
     }
@@ -60,10 +52,6 @@ public final class Clothing {
         }
         ItemStack s = clothes.getStack(BACKPACK);
         return s.getItem() instanceof BackpackItem ? s : ItemStack.EMPTY;
-    }
-
-    public static boolean settlerViewOn() {
-        return settlerView != null && settlerView.getAsBoolean();
     }
 
     public static void init() {

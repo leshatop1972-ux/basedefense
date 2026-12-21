@@ -37,7 +37,7 @@ import java.util.List;
  */
 public final class WorldEvents {
 
-    /** Туманные сущности тумана: не нападают на жителей, тают у Базы и на свету. */
+    /** Туманные сущности тумана: тают у Базы и на свету. */
     public static final String FOG_TAG = "basedefense.fog";
     /** Кровавые сущности кровавой ночи (дневные). */
     public static final String BLOOD_TAG = "basedefense.blood_night";

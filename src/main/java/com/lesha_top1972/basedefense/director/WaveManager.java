@@ -76,8 +76,7 @@ public final class WaveManager {
     private static final int TOWN_GAP = 26;
     private static final int MIN_R = 40;
     private static final int MAX_R = 72;
-    /** Не ближе стольких блоков к жителям/стражникам и игрокам. */
-    private static final double SAFE_SETTLER = 20;
+    /** Не ближе стольких блоков к игрокам. */
     private static final double SAFE_PLAYER = 16;
     /** Не ближе стольких блоков к угловой точке здания (здания до ~12×10). */
     private static final double SAFE_BUILDING = 26;
@@ -484,12 +483,8 @@ public final class WaveManager {
         return null;
     }
 
-    /** Не вплотную к домам, жителям/стражникам и игрокам. */
+    /** Не вплотную к игрокам. */
     private static boolean safeSpot(ServerWorld w, BlockPos p) {
-        if (!w.getEntitiesByClass(com.lesha_top1972.basedefense.entity.settler.SettlerEntity.class,
-                new Box(p).expand(SAFE_SETTLER), e -> e.squaredDistanceTo(Vec3d.ofCenter(p)) < SAFE_SETTLER * SAFE_SETTLER).isEmpty()) {
-            return false;
-        }
         for (ServerPlayerEntity pl : w.getPlayers()) {
             if (!pl.isSpectator() && pl.squaredDistanceTo(Vec3d.ofCenter(p)) < SAFE_PLAYER * SAFE_PLAYER) {
                 return false;

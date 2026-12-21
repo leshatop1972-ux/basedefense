@@ -13,7 +13,7 @@ import net.minecraft.text.Text;
 
 /**
  * Одежда на клиенте: маленькая кнопка открывает 4 слота одежды и слот рюкзака. У игрока одежда — столбиком сразу
- * справа от брони (поверх окошка с персонажем), рюкзак — над второй рукой; у поселенца — панель слева от меню.
+ * справа от брони (поверх окошка с персонажем), рюкзак — над второй рукой.
  * Отдельная кнопка «Рюкзак» (видна, если рюкзак надет) открывает его вещи. Открыта ли одежда — запоминается до выхода.
  */
 public final class ClothingClient {
@@ -32,13 +32,12 @@ public final class ClothingClient {
 
     public static void init() {
         Clothing.playerView = () -> panelOpen && MinecraftClient.getInstance().currentScreen instanceof InventoryScreen;
-        Clothing.settlerView = () -> panelOpen;
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             if (!(screen instanceof InventoryScreen)) {
                 return;
             }
             ButtonWidget b = toggleButton(0, 0);
-            ItemButton pack = backpackButton(0, 0, -1);
+            ItemButton pack = backpackButton(0, 0);
             Screens.getButtons(screen).add(b);
             Screens.getButtons(screen).add(pack);
             // Книга рецептов сдвигает окно — двигаем кнопки каждый кадр: «одежда» — в правом верхнем углу окошка
@@ -68,37 +67,12 @@ public final class ClothingClient {
         slotCell(ctx, left + Clothing.PLAYER_BACKPACK_X, top + Clothing.PLAYER_BACKPACK_Y);
     }
 
-    /** Кнопка «Рюкзак»: owner −1 — свой, иначе поселенец. Видна, только если рюкзак надет. */
-    public static ItemButton backpackButton(int x, int y, int owner) {
+    /** Кнопка «Рюкзак». Видна, только если рюкзак надет. */
+    public static ItemButton backpackButton(int x, int y) {
         return new ItemButton(x, y, new net.minecraft.item.ItemStack(com.lesha_top1972.basedefense.clothing.ModClothing.BACKPACK),
                 Text.translatable("gui.basedefense.backpack.open"),
-                () -> com.lesha_top1972.basedefense.client.needs.NeedsTabs.hasBackpack(owner),
-                btn -> com.lesha_top1972.basedefense.client.needs.NeedsTabs.openBackpack(owner));
-    }
-
-    // ---------- Поселенец: панель слева ----------
-
-    public static void drawSettlerPanel(DrawContext ctx, int left, int top) {
-        if (!panelOpen) {
-            return;
-        }
-        int x0 = left + Clothing.SETTLER_X - 6;
-        int y0 = top + Clothing.SETTLER_Y - 6;
-        int x1 = left + 2;
-        int y1 = top + Clothing.SETTLER_BACKPACK_Y + 16 + 6;
-        ctx.fill(x0, y0, x1, y1, 0xC0181A1E);
-        ctx.fill(x0, y0, x1, y0 + 1, 0x80FFFFFF);
-        ctx.fill(x0, y0, x0 + 1, y1, 0x50FFFFFF);
-        ctx.fill(x0, y1 - 1, x1, y1, 0x50FFFFFF);
-        for (int i = 0; i < Clothing.CLOTHES; i++) {
-            slotCell(ctx, left + Clothing.SETTLER_X, top + Clothing.SETTLER_Y + i * 18);
-        }
-        slotCell(ctx, left + Clothing.SETTLER_X, top + Clothing.SETTLER_BACKPACK_Y);
-    }
-
-    public static boolean inSettlerPanel(double mx, double my, int left, int top) {
-        return panelOpen && mx >= left + Clothing.SETTLER_X - 6 && mx < left
-                && my >= top + Clothing.SETTLER_Y - 6 && my < top + Clothing.SETTLER_BACKPACK_Y + 22;
+                () -> com.lesha_top1972.basedefense.client.needs.NeedsTabs.hasBackpack(),
+                btn -> com.lesha_top1972.basedefense.client.needs.NeedsTabs.openBackpack());
     }
 
     // ---------- Рисование ----------

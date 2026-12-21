@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Заморозка: замороженный моб (житель, голем…) не может бить в ближнем бою. */
+/** Заморозка: замороженный моб (голем…) не может бить в ближнем бою. */
 @Mixin(MobEntity.class)
 public abstract class MobEntityMixin {
 
