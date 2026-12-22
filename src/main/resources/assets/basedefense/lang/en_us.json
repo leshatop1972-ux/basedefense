@@ -428,5 +428,6 @@
   "key.basedefense.skill_1": "Skill 1",
   "key.basedefense.skill_2": "Skill 2",
   "key.basedefense.skill_3": "Skill 3",
-  "key.basedefense.skill_4": "Skill 4"
+  "key.basedefense.skill_4": "Skill 4",
+  "effect.basedefense.tremor_burn": "Tremor Burn"
 }

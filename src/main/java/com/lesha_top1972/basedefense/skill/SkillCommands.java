@@ -9,7 +9,8 @@ import net.minecraft.text.Text;
 
 /**
  * Команды для проверки (нужен уровень 2 — в своём мире включи читы):
- * /spirit, /spirit set N, /spirit add N; /skill set ЯЧЕЙКА(1-4) ID, /skill clear ЯЧЕЙКА.
+ * /spirit, /spirit set N, /spirit add N; /skill set ЯЧЕЙКА(1-4) ID, /skill clear ЯЧЕЙКА;
+ * /skill effect ID N (эффект на себя), /skill provoke, /skill ignite (провокация и зажигание тремора на себе).
  */
 final class SkillCommands {
 
@@ -62,6 +63,39 @@ final class SkillCommands {
                                                 say(p, "Ячейка " + (slot + 1) + ": " + id);
                                                 return 1;
                                             }))))
+                    .then(CommandManager.literal("effect")
+                            .then(CommandManager.argument("id", StringArgumentType.word())
+                                    .suggests((ctx, b) -> {
+                                        for (String id : SkillEffects.IDS) {
+                                            b.suggest(id);
+                                        }
+                                        return b.buildFuture();
+                                    })
+                                    .then(CommandManager.argument("stacks", IntegerArgumentType.integer(1, 100))
+                                            .executes(ctx -> {
+                                                ServerPlayerEntity p = ctx.getSource().getPlayerOrThrow();
+                                                String id = StringArgumentType.getString(ctx, "id");
+                                                net.minecraft.entity.effect.StatusEffect fx = SkillEffects.byId(id);
+                                                if (fx == null) {
+                                                    say(p, "Нет такого эффекта: " + id);
+                                                    return 0;
+                                                }
+                                                int n = IntegerArgumentType.getInteger(ctx, "stacks");
+                                                SkillEffects.addUncapped(p, fx, n);
+                                                say(p, id + ": " + SkillEffects.stacks(p, fx));
+                                                return 1;
+                                            }))))
+                    .then(CommandManager.literal("provoke").executes(ctx -> {
+                        ServerPlayerEntity p = ctx.getSource().getPlayerOrThrow();
+                        say(p, SkillEffects.provokeTremor(p, p) ? "Провокация тремора сработала"
+                                : "Нужно минимум " + SkillEffects.PROVOKE_COST + " Тремора");
+                        return 1;
+                    }))
+                    .then(CommandManager.literal("ignite").executes(ctx -> {
+                        ServerPlayerEntity p = ctx.getSource().getPlayerOrThrow();
+                        say(p, "Тремор → ожог: " + SkillEffects.igniteTremor(p));
+                        return 1;
+                    }))
                     .then(CommandManager.literal("clear")
                             .then(CommandManager.argument("slot", IntegerArgumentType.integer(1, SpiritState.SLOTS))
                                     .executes(ctx -> {

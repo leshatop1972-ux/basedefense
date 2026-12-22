@@ -1,6 +1,7 @@
 package com.lesha_top1972.basedefense.skill;
 
 import com.lesha_top1972.basedefense.Basedefense;
+import com.lesha_top1972.basedefense.effect.MarkerEffect;
 import com.lesha_top1972.basedefense.effect.ModEffects;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
@@ -13,6 +14,8 @@ import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Identifier;
 
 /**
@@ -43,9 +46,38 @@ public final class SkillEffects {
             .speed("52f8a1c6-7e0d-4b39-a5c2-d1e4b8076a93", -1.0).sparks());
     /** +10% получаемого урона за стак. */
     public static final StatusEffect VULNERABLE = reg("vulnerable", new Fx(StatusEffectCategory.HARMFUL, 0xB03A5A));
+    /**
+     * Тремор-ожог: сам ничего не делает; когда срабатывает «Провокация тремора», наносит доп. урон, равный числу
+     * стаков, и не расходуется. Стаков может быть сколько угодно. Появляется от «Зажигания тремора».
+     * (Сам «Тремор» — старый эффект тигра ModEffects.TREMOR, здесь он копится без потолка.)
+     */
+    public static final StatusEffect TREMOR_BURN = reg("tremor_burn",
+            new MarkerEffect(StatusEffectCategory.HARMFUL, 0xE0702A));
+
+    /** Сколько Тремора тратит и вешает «Провокация тремора». */
+    public static final int PROVOKE_COST = 10;
 
     private SkillEffects() {
     }
+
+    /** Эффект по id (для команд проверки). */
+    public static StatusEffect byId(String id) {
+        return switch (id) {
+            case "damage_up" -> DAMAGE_UP;
+            case "oppression" -> OPPRESSION;
+            case "damage_down" -> DAMAGE_DOWN;
+            case "rush" -> RUSH;
+            case "binding" -> BINDING;
+            case "daze" -> DAZE;
+            case "vulnerable" -> VULNERABLE;
+            case "tremor" -> ModEffects.TREMOR;
+            case "tremor_burn" -> TREMOR_BURN;
+            default -> null;
+        };
+    }
+
+    public static final String[] IDS = {"damage_up", "oppression", "damage_down", "rush", "binding", "daze",
+            "vulnerable", "tremor", "tremor_burn"};
 
     private static StatusEffect reg(String id, StatusEffect e) {
         return Registry.register(Registries.STATUS_EFFECT, new Identifier(Basedefense.MOD_ID, id), e);
@@ -91,15 +123,70 @@ public final class SkillEffects {
         }
     }
 
-    /** Дрожь без потолка (у боссов «Дрожь» ограничена 10 — это их правило, не наше). 25 с. */
-    public static void addTremor(LivingEntity e, int n) {
-        StatusEffectInstance cur = e.getStatusEffect(ModEffects.TREMOR);
-        int stacks = (cur == null ? 0 : cur.getAmplifier() + 1) + n;
+    /** Добавить n стаков без потолка; время эффекта — снова 25 с. */
+    public static void addUncapped(LivingEntity e, StatusEffect effect, int n) {
+        int stacks = stacks(e, effect) + n;
         if (stacks <= 0) {
+            e.removeStatusEffect(effect);
             return;
         }
-        e.removeStatusEffect(ModEffects.TREMOR);
-        e.addStatusEffect(new StatusEffectInstance(ModEffects.TREMOR, DURATION, stacks - 1, false, false, true));
+        e.removeStatusEffect(effect);
+        e.addStatusEffect(new StatusEffectInstance(effect, DURATION, stacks - 1, false, false, true));
+    }
+
+    /** Тремор без потолка (у босса‑тигра он ограничен 10 — это его правило, не наше). 25 с. */
+    public static void addTremor(LivingEntity e, int n) {
+        addUncapped(e, ModEffects.TREMOR, n);
+    }
+
+    /**
+     * Зажигание тремора (мгновенный эффект): весь Тремор цели превращается в Тремор‑ожог.
+     * @return сколько стаков превращено (0 — у цели не было Тремора)
+     */
+    public static int igniteTremor(LivingEntity target) {
+        int t = tremorOf(target);
+        if (t <= 0) {
+            return 0;
+        }
+        target.removeStatusEffect(ModEffects.TREMOR);
+        addUncapped(target, TREMOR_BURN, t);
+        if (target.getWorld() instanceof ServerWorld sw) {
+            sw.spawnParticles(ParticleTypes.FLAME, target.getX(), target.getBodyY(0.5), target.getZ(),
+                    8 + Math.min(t, 20), 0.3, 0.4, 0.3, 0.03);
+        }
+        return t;
+    }
+
+    /**
+     * Провокация тремора (мгновенный эффект): если у цели ≥10 Тремора — тратит 10, наносит доп. урон,
+     * равный числу стаков Тремора‑ожога (он не расходуется), и оглушает цель на 5 с.
+     * @return сработала ли провокация
+     */
+    public static boolean provokeTremor(LivingEntity target, LivingEntity source) {
+        int t = tremorOf(target);
+        if (t < PROVOKE_COST || !target.isAlive()) {
+            return false;
+        }
+        addUncapped(target, ModEffects.TREMOR, -PROVOKE_COST);
+        int burn = stacks(target, TREMOR_BURN);
+        if (target.getWorld() instanceof ServerWorld sw) {
+            sw.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.ENTITY_IRON_GOLEM_DAMAGE,
+                    SoundCategory.PLAYERS, 1.0f, 0.6f);
+            sw.spawnParticles(ParticleTypes.ELECTRIC_SPARK, target.getX(), target.getBodyY(0.6), target.getZ(),
+                    20, 0.35, 0.5, 0.35, 0.25);
+            if (burn > 0) {
+                sw.spawnParticles(ParticleTypes.FLAME, target.getX(), target.getBodyY(0.6), target.getZ(),
+                        6 + Math.min(burn, 20), 0.3, 0.4, 0.3, 0.06);
+            }
+        }
+        if (burn > 0) {
+            target.timeUntilRegen = 0;                     // доп. урон проходит сквозь «кадры неуязвимости»
+            target.damage(target.getDamageSources().indirectMagic(source, source), burn);
+        }
+        if (target.isAlive()) {
+            add(target, DAZE, 1, Spirit.DAZE_TICKS);
+        }
+        return true;
     }
 
     public static int tremorOf(LivingEntity e) {

@@ -351,8 +351,8 @@
   "entity.basedefense.thunder_tiger": "Громовой тигр",
   "item.basedefense.thunder_tiger_spawn_egg": "Яйцо призыва Громового тигра",
   "boss.basedefense.thunder_tiger.posture": "Стойка",
-  "effect.basedefense.tremor": "Дрожь",
-  "effect.basedefense.scorch": "Жгучая дрожь",
+  "effect.basedefense.tremor": "Тремор",
+  "effect.basedefense.scorch": "Жгучий тремор",
   "effect.basedefense.prey": "Добыча",
   "effect.basedefense.inner_strength": "Внутренняя сила",
   "effect.basedefense.tiger_rounds": "Тигриные патроны",
@@ -382,7 +382,7 @@
   "subtitles.basedefense.thunder_tiger.chuckle": "Громовой тигр усмехается",
   "subtitles.basedefense.thunder_tiger.kick": "Пинок",
   "subtitles.basedefense.thunder_tiger.plant": "Тесак вонзается в землю",
-  "subtitles.basedefense.thunder_tiger.burst": "Разрыв дрожи",
+  "subtitles.basedefense.thunder_tiger.burst": "Разрыв тремора",
   "subtitles.basedefense.thunder_tiger.spin": "Тесак крутится в руке",
   "subtitles.basedefense.thunder_tiger.flick": "Отброшена сигара",
   "message.basedefense.tiger_arena.pull": "Громовой тигр утащил вас на свою арену!",
@@ -411,8 +411,8 @@
   "tooltip.basedefense.raincoat": "Под дождём и снегом не холоднее",
   "item.basedefense.tiger_cleaver": "Тесак Громового тигра",
   "item.basedefense.tiger_cleaver.rounds": "Патроны: %s / %s",
-  "item.basedefense.tiger_cleaver.tip1": "ЛКМ — серия из 3 ударов: 6 / 6 / 9, вешают «Дрожь»",
-  "item.basedefense.tiger_cleaver.tip2": "ПКМ — взрывная версия удара серии (патрон): 9 / 9 / взрыв 12; поджог, подрыв «Дрожи»",
+  "item.basedefense.tiger_cleaver.tip1": "ЛКМ — серия из 3 ударов: 6 / 6 / 9, вешают «Тремор»",
+  "item.basedefense.tiger_cleaver.tip2": "ПКМ — взрывная версия удара серии (патрон): 9 / 9 / взрыв 12; поджог, подрыв «Тремора»",
   "item.basedefense.tiger_cleaver.tip3": "Зажать ЛКМ 1 с — «Тигриный выпад» (2 патрона): укол на рывке 8 и взрыв 12; перезарядка 10 с",
   "item.basedefense.tiger_cleaver.tip4": "Зажать ПКМ 1.2 с — «Тесак в узел» (сила от 10 и все патроны): 3 разреза, удар в землю, огненная волна; 25 с",
   "item.basedefense.tiger_cleaver.tip5": "Попадания копят Внутреннюю силу (до 25): +1% урона за единицу",
@@ -428,5 +428,6 @@
   "key.basedefense.skill_1": "Навык 1",
   "key.basedefense.skill_2": "Навык 2",
   "key.basedefense.skill_3": "Навык 3",
-  "key.basedefense.skill_4": "Навык 4"
+  "key.basedefense.skill_4": "Навык 4",
+  "effect.basedefense.tremor_burn": "Тремор-ожог"
 }

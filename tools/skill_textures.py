@@ -2,7 +2,7 @@
 Текстуры системы навыков (рисуются кодом, PNG вручную не правим). Запуск: python tools/skill_textures.py [--preview]
   → textures/gui/spirit.png (16×16, значок Силы духа)
   → textures/gui/skill/block.png (16×16, навык «Блок»)
-  → textures/mob_effect/{damage_up,damage_down,oppression,rush,binding,daze,vulnerable}.png (18×18)
+  → textures/mob_effect/{damage_up,damage_down,oppression,rush,binding,daze,vulnerable,tremor_burn}.png (18×18)
 --preview — ещё /tmp/skill_icons.png (увеличенный лист).
 """
 import math
@@ -96,6 +96,14 @@ def vulnerable():
     return img
 
 
+def tremor_burn():
+    img, d = badge((205, 100, 40))
+    poly(d, [(9, 2), (13, 8), (13, 12), (9, 15), (5, 12), (5, 8), (7, 6)], WHITE)         # пламя
+    poly(d, [(9, 5), (11, 9), (11, 12), (9, 14), (7, 12), (7, 9)], shade((205, 100, 40), 0.95))
+    poly(d, [(9, 9), (10, 11), (9, 13), (8, 11)], (255, 226, 130, 255))
+    return img
+
+
 # --------------------------------------------------------------- значки
 def spirit():
     """Пламя духа: золотое сердце огня."""
@@ -124,7 +132,7 @@ def block_icon():
 
 
 EFFECTS = dict(damage_up=damage_up, damage_down=damage_down, oppression=oppression, rush=rush,
-               binding=binding, daze=daze, vulnerable=vulnerable)
+               binding=binding, daze=daze, vulnerable=vulnerable, tremor_burn=tremor_burn)
 
 
 def main():
