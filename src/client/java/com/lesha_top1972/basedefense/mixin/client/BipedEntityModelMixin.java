@@ -22,5 +22,6 @@ public abstract class BipedEntityModelMixin {
         KatanaClient.applyModel((BipedEntityModel<?>) (Object) this, entity);
         CleaverClient.applyModel((BipedEntityModel<?>) (Object) this, entity);
         ArtifactClient.applyModel((BipedEntityModel<?>) (Object) this, entity);
+        com.lesha_top1972.basedefense.client.skill.SkillPose.applyModel((BipedEntityModel<?>) (Object) this, entity);
     }
 }

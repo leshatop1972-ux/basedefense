@@ -1,0 +1,184 @@
+package com.lesha_top1972.basedefense.skill;
+
+import com.lesha_top1972.basedefense.Basedefense;
+import com.lesha_top1972.basedefense.effect.ModEffects;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.network.PacketByteBuf;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvents;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.TypedActionResult;
+
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Применение навыков (всё решает сервер): клавиша слота → пакет {@link #C2S_USE} → проверки → запуск,
+ * перезарядка, окончание. Клиент получает {@link #S2C_ANIM} (поза — своя и чужие), {@link #S2C_HIT} (толчок рук
+ * при ударе по блоку) и {@link #S2C_CD} (перезарядка для панели).
+ */
+public final class Skills {
+
+    /** C2S: varInt номер ячейки 0..3. */
+    public static final Identifier C2S_USE = new Identifier(Basedefense.MOD_ID, "skill_use");
+    /** S2C: varInt entityId, varInt номер навыка (−1 — конец), varInt длительность. */
+    public static final Identifier S2C_ANIM = new Identifier(Basedefense.MOD_ID, "skill_anim");
+    /** S2C: varInt entityId — удар приняла стойка. */
+    public static final Identifier S2C_HIT = new Identifier(Basedefense.MOD_ID, "skill_hit");
+    /** S2C: varInt номер навыка, varInt тиков перезарядки. */
+    public static final Identifier S2C_CD = new Identifier(Basedefense.MOD_ID, "skill_cd");
+
+    /** Идущий навык игрока. */
+    public static final class Active {
+        public final Skill skill;
+        public final int start;
+        public final int end;
+        /** Когда последний раз сработал «приём удара» (чтобы один взмах не считался дважды). */
+        public int lastHit = -100;
+
+        Active(Skill skill, int start, int end) {
+            this.skill = skill;
+            this.start = start;
+            this.end = end;
+        }
+    }
+
+    private static final Map<UUID, Active> ACTIVE = new HashMap<>();
+    private static final Map<UUID, EnumMap<Skill, Integer>> COOLDOWN = new HashMap<>();
+
+    private Skills() {
+    }
+
+    public static void init() {
+        SkillEffects.init();
+        Spirit.init();
+        ServerPlayNetworking.registerGlobalReceiver(C2S_USE, (server, player, handler, buf, sender) -> {
+            int slot = buf.readVarInt();
+            server.execute(() -> use(server, player, slot));
+        });
+        ServerTickEvents.END_SERVER_TICK.register(Skills::tick);
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            ACTIVE.remove(handler.player.getUuid());
+            COOLDOWN.remove(handler.player.getUuid());
+        });
+        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+            ACTIVE.remove(newPlayer.getUuid());
+            COOLDOWN.remove(newPlayer.getUuid());
+        });
+        // в стойке и под оглушением нельзя бить, ломать, ставить блоки и пользоваться предметами
+        AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) ->
+                busy(player) ? ActionResult.FAIL : ActionResult.PASS);
+        AttackBlockCallback.EVENT.register((player, world, hand, pos, direction) ->
+                busy(player) ? ActionResult.FAIL : ActionResult.PASS);
+        UseBlockCallback.EVENT.register((player, world, hand, hit) -> busy(player) ? ActionResult.FAIL : ActionResult.PASS);
+        UseItemCallback.EVENT.register((player, world, hand) ->
+                busy(player) ? TypedActionResult.fail(player.getStackInHand(hand)) : TypedActionResult.pass(player.getStackInHand(hand)));
+        SkillCommands.init();
+    }
+
+    /** Игрок занят: держит стойку или оглушён. (На клиенте идущий навык неизвестен — там работает только «оглушён».) */
+    public static boolean busy(PlayerEntity p) {
+        return ACTIVE.containsKey(p.getUuid()) || SkillEffects.isDazed(p);
+    }
+
+    public static Active active(Entity e) {
+        return e == null ? null : ACTIVE.get(e.getUuid());
+    }
+
+    public static boolean isActive(Entity e, Skill skill) {
+        Active a = active(e);
+        return a != null && a.skill == skill;
+    }
+
+    // ------------------------------------------------------------------ запуск
+
+    static void use(MinecraftServer server, ServerPlayerEntity p, int slot) {
+        if (slot < 0 || slot >= SpiritState.SLOTS || !p.isAlive() || p.isSpectator() || ACTIVE.containsKey(p.getUuid())
+                || SkillEffects.isDazed(p) || ModEffects.isFrozen(p) || ModEffects.isStunned(p)) {
+            return;
+        }
+        Skill skill = Skill.byId(Spirit.loadout(p)[slot]);
+        if (skill == null) {
+            return;
+        }
+        int now = server.getTicks();
+        EnumMap<Skill, Integer> cds = COOLDOWN.computeIfAbsent(p.getUuid(), k -> new EnumMap<>(Skill.class));
+        if (cds.getOrDefault(skill, 0) > now) {
+            return;
+        }
+        cds.put(skill, now + skill.cooldown);
+        ACTIVE.put(p.getUuid(), new Active(skill, now, now + skill.duration));
+        p.getServerWorld().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ITEM_ARMOR_EQUIP_IRON,
+                SoundCategory.PLAYERS, 1.0f, 0.7f);
+        sendAnim(p, skill.ordinal(), skill.duration);
+        PacketByteBuf cd = PacketByteBufs.create();
+        cd.writeVarInt(skill.ordinal());
+        cd.writeVarInt(skill.cooldown);
+        ServerPlayNetworking.send(p, S2C_CD, cd);
+    }
+
+    static void end(MinecraftServer server, UUID id) {
+        Active a = ACTIVE.remove(id);
+        ServerPlayerEntity p = server.getPlayerManager().getPlayer(id);
+        if (a != null && p != null) {
+            sendAnim(p, -1, 0);
+        }
+    }
+
+    private static void tick(MinecraftServer server) {
+        if (ACTIVE.isEmpty()) {
+            return;
+        }
+        int now = server.getTicks();
+        for (UUID id : new ArrayList<>(ACTIVE.keySet())) {
+            Active a = ACTIVE.get(id);
+            ServerPlayerEntity p = server.getPlayerManager().getPlayer(id);
+            if (a == null || p == null || !p.isAlive() || p.isSpectator() || now >= a.end || SkillEffects.isDazed(p)
+                    || ModEffects.isFrozen(p) || ModEffects.isStunned(p)) {
+                end(server, id);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ пакеты
+
+    /** Поза навыка — самому игроку и всем, кто его видит. */
+    static void sendAnim(ServerPlayerEntity p, int skillOrdinal, int duration) {
+        ArrayList<ServerPlayerEntity> to = new ArrayList<>(PlayerLookup.tracking(p));
+        to.add(p);
+        for (ServerPlayerEntity other : to) {
+            PacketByteBuf buf = PacketByteBufs.create();
+            buf.writeVarInt(p.getId());
+            buf.writeVarInt(skillOrdinal);
+            buf.writeVarInt(duration);
+            ServerPlayNetworking.send(other, S2C_ANIM, buf);
+        }
+    }
+
+    static void sendHit(ServerPlayerEntity p) {
+        ArrayList<ServerPlayerEntity> to = new ArrayList<>(PlayerLookup.tracking(p));
+        to.add(p);
+        for (ServerPlayerEntity other : to) {
+            PacketByteBuf buf = PacketByteBufs.create();
+            buf.writeVarInt(p.getId());
+            ServerPlayNetworking.send(other, S2C_HIT, buf);
+        }
+    }
+}

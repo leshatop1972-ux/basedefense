@@ -417,5 +417,16 @@
   "item.basedefense.tiger_cleaver.tip4": "Hold RMB 1.2 s - Tanglecleaver (10+ strength, all rounds): 3 cuts, ground smash, fire wave; 25 s",
   "item.basedefense.tiger_cleaver.tip5": "Hits build Inner Strength (up to 25): +1% damage each",
   "item.basedefense.tiger_cleaver.tip6": "Reload the drum - V key (rebindable)",
-  "key.basedefense.cleaver_reload": "Cleaver: reload"
+  "key.basedefense.cleaver_reload": "Cleaver: reload",
+  "effect.basedefense.damage_up": "Damage Up",
+  "effect.basedefense.oppression": "Oppression",
+  "effect.basedefense.damage_down": "Damage Down",
+  "effect.basedefense.rush": "Rush",
+  "effect.basedefense.binding": "Binding",
+  "effect.basedefense.daze": "Daze",
+  "effect.basedefense.vulnerable": "Vulnerable",
+  "key.basedefense.skill_1": "Skill 1",
+  "key.basedefense.skill_2": "Skill 2",
+  "key.basedefense.skill_3": "Skill 3",
+  "key.basedefense.skill_4": "Skill 4"
 }

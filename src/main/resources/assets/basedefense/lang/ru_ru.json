@@ -417,5 +417,16 @@
   "item.basedefense.tiger_cleaver.tip4": "Зажать ПКМ 1.2 с — «Тесак в узел» (сила от 10 и все патроны): 3 разреза, удар в землю, огненная волна; 25 с",
   "item.basedefense.tiger_cleaver.tip5": "Попадания копят Внутреннюю силу (до 25): +1% урона за единицу",
   "item.basedefense.tiger_cleaver.tip6": "Перезарядка барабана — клавиша V (меняется в настройках)",
-  "key.basedefense.cleaver_reload": "Тесак: перезарядка"
+  "key.basedefense.cleaver_reload": "Тесак: перезарядка",
+  "effect.basedefense.damage_up": "Повышение урона",
+  "effect.basedefense.oppression": "Сдавливание",
+  "effect.basedefense.damage_down": "Понижение урона",
+  "effect.basedefense.rush": "Спешка",
+  "effect.basedefense.binding": "Связывание",
+  "effect.basedefense.daze": "Оглушение",
+  "effect.basedefense.vulnerable": "Уязвимость",
+  "key.basedefense.skill_1": "Навык 1",
+  "key.basedefense.skill_2": "Навык 2",
+  "key.basedefense.skill_3": "Навык 3",
+  "key.basedefense.skill_4": "Навык 4"
 }

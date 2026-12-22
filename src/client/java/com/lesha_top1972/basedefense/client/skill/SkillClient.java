@@ -1,0 +1,236 @@
+package com.lesha_top1972.basedefense.client.skill;
+
+import com.lesha_top1972.basedefense.skill.Skill;
+import com.lesha_top1972.basedefense.skill.SkillEffects;
+import com.lesha_top1972.basedefense.skill.Skills;
+import com.lesha_top1972.basedefense.skill.Spirit;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.util.InputUtil;
+import net.minecraft.network.PacketByteBuf;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Навыки на клиенте: клавиши ячеек (по умолчанию Z X C B), приём данных сервера (СД, ячейки, поза, перезарядка),
+ * состояние анимации каждого игрока (вес позы 0..1 и толчок при ударе) и блокировка атаки/прыжка
+ * для самого игрока, пока он в стойке или оглушён.
+ */
+public final class SkillClient {
+
+    /** Текущая СД и id навыков в ячейках (приходят с сервера). */
+    public static int spirit;
+    public static final String[] SLOTS = {"block", "", "", ""};
+
+    private static final KeyBinding[] KEYS = new KeyBinding[4];
+    private static final int[] DEFAULT_KEYS = {GLFW.GLFW_KEY_Z, GLFW.GLFW_KEY_X, GLFW.GLFW_KEY_C, GLFW.GLFW_KEY_B};
+
+    private static long ticks;
+
+    /** Поза навыка одного игрока. */
+    private static final class Anim {
+        final int skill;
+        final float start;
+        final float end;
+        float released = -1f;
+        float hit = -100f;
+
+        Anim(int skill, float start, float end) {
+            this.skill = skill;
+            this.start = start;
+            this.end = end;
+        }
+    }
+
+    private static final Map<Integer, Anim> ANIMS = new HashMap<>();
+    /** Перезарядка: навык → {начало, конец} в клиентских тиках. */
+    private static final Map<Skill, float[]> COOLDOWNS = new EnumMap<>(Skill.class);
+
+    private SkillClient() {
+    }
+
+    public static void init() {
+        for (int i = 0; i < KEYS.length; i++) {
+            KEYS[i] = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.basedefense.skill_" + (i + 1),
+                    InputUtil.Type.KEYSYM, DEFAULT_KEYS[i], "category.basedefense"));
+        }
+        ClientPlayNetworking.registerGlobalReceiver(Spirit.SYNC, (client, handler, buf, sender) -> {
+            int v = buf.readInt();
+            String[] s = new String[SLOTS.length];
+            for (int i = 0; i < s.length; i++) {
+                s[i] = buf.readString();
+            }
+            client.execute(() -> {
+                spirit = v;
+                System.arraycopy(s, 0, SLOTS, 0, s.length);
+            });
+        });
+        ClientPlayNetworking.registerGlobalReceiver(Skills.S2C_ANIM, (client, handler, buf, sender) -> {
+            int id = buf.readVarInt();
+            int skill = buf.readVarInt();
+            int duration = buf.readVarInt();
+            client.execute(() -> {
+                if (skill < 0) {
+                    Anim a = ANIMS.get(id);
+                    if (a != null && a.released < 0f) {
+                        a.released = ticks;
+                    }
+                } else {
+                    ANIMS.put(id, new Anim(skill, ticks, ticks + duration));
+                }
+            });
+        });
+        ClientPlayNetworking.registerGlobalReceiver(Skills.S2C_HIT, (client, handler, buf, sender) -> {
+            int id = buf.readVarInt();
+            client.execute(() -> {
+                Anim a = ANIMS.get(id);
+                if (a != null) {
+                    a.hit = ticks;
+                }
+            });
+        });
+        ClientPlayNetworking.registerGlobalReceiver(Skills.S2C_CD, (client, handler, buf, sender) -> {
+            int skill = buf.readVarInt();
+            int t = buf.readVarInt();
+            client.execute(() -> {
+                Skill s = Skill.byOrdinal(skill);
+                if (s != null) {
+                    COOLDOWNS.put(s, new float[]{ticks, ticks + t});
+                }
+            });
+        });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            ANIMS.clear();
+            COOLDOWNS.clear();
+            spirit = 0;
+        });
+        ClientTickEvents.START_CLIENT_TICK.register(SkillClient::lockInput);
+        ClientTickEvents.END_CLIENT_TICK.register(SkillClient::tick);
+        SpiritHud.init();
+        SkillOverlay.init();
+    }
+
+    // ------------------------------------------------------------------ ввод
+
+    private static void tick(MinecraftClient client) {
+        ticks++;
+        ANIMS.entrySet().removeIf(e -> e.getValue().released >= 0f ? ticks - e.getValue().released > 8
+                : ticks > e.getValue().end + 40);
+        if (client.player == null || client.world == null) {
+            ANIMS.clear();
+            return;
+        }
+        for (int i = 0; i < KEYS.length; i++) {
+            while (KEYS[i].wasPressed()) {
+                tryUse(client.player, i);
+            }
+        }
+    }
+
+    private static void tryUse(ClientPlayerEntity p, int slot) {
+        Skill s = Skill.byId(SLOTS[slot]);
+        if (s == null || p.isSpectator() || casting(p.getId()) || p.hasStatusEffect(SkillEffects.DAZE) || cooldownLeft(s) > 0f) {
+            return;
+        }
+        PacketByteBuf buf = PacketByteBufs.create();
+        buf.writeVarInt(slot);
+        ClientPlayNetworking.send(Skills.C2S_USE, buf);
+    }
+
+    /** В стойке или оглушён: удар, использование и (при оглушении) прыжок отключены — как на сервере. */
+    private static void lockInput(MinecraftClient client) {
+        ClientPlayerEntity p = client.player;
+        if (p == null) {
+            return;
+        }
+        boolean daze = p.hasStatusEffect(SkillEffects.DAZE);
+        if (!daze && !casting(p.getId())) {
+            return;
+        }
+        client.options.attackKey.setPressed(false);
+        client.options.useKey.setPressed(false);
+        while (client.options.attackKey.wasPressed()) {
+            // съедаем нажатия
+        }
+        while (client.options.useKey.wasPressed()) {
+            // съедаем нажатия
+        }
+        if (daze) {
+            client.options.jumpKey.setPressed(false);
+            while (client.options.jumpKey.wasPressed()) {
+                // съедаем нажатия
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ состояние
+
+    private static float now() {
+        return ticks + MinecraftClient.getInstance().getTickDelta();
+    }
+
+    private static float smooth(float t) {
+        t = Math.max(0f, Math.min(1f, t));
+        return t * t * (3f - 2f * t);
+    }
+
+    /** Навык игрока идёт (стойка держится, ещё не отпущена). */
+    public static boolean casting(int entityId) {
+        Anim a = ANIMS.get(entityId);
+        return a != null && a.released < 0f && ticks <= a.end + 4;
+    }
+
+    /** Номер навыка, который сейчас играет у сущности (или −1). */
+    public static int skillOf(int entityId) {
+        Anim a = ANIMS.get(entityId);
+        return a == null ? -1 : a.skill;
+    }
+
+    /** Вес позы 0..1: входит за 5 тиков, отпускается за 6. */
+    public static float weight(int entityId) {
+        Anim a = ANIMS.get(entityId);
+        if (a == null) {
+            return 0f;
+        }
+        float now = now();
+        float in = smooth((now - a.start) / 5f);
+        float rel = a.released >= 0f ? a.released : (now > a.end + 4f ? a.end : -1f);
+        float out = rel >= 0f ? smooth((now - rel) / 6f) : 0f;
+        return in * (1f - out);
+    }
+
+    /** Толчок рук при приёме удара: 0 → 1 → 0 за 6 тиков. */
+    public static float pulse(int entityId) {
+        Anim a = ANIMS.get(entityId);
+        if (a == null) {
+            return 0f;
+        }
+        float age = now() - a.hit;
+        return age < 0f || age > 6f ? 0f : (float) Math.sin(age / 6f * Math.PI);
+    }
+
+    /** Сколько тиков осталось до конца перезарядки (0 — готов). */
+    public static float cooldownLeft(Skill s) {
+        float[] c = COOLDOWNS.get(s);
+        return c == null ? 0f : Math.max(0f, c[1] - now());
+    }
+
+    /** Доля перезарядки, что ещё осталась: 1 — только что, 0 — готов. */
+    public static float cooldownFraction(Skill s) {
+        float[] c = COOLDOWNS.get(s);
+        return c == null || c[1] <= c[0] ? 0f : Math.max(0f, Math.min(1f, (c[1] - now()) / (c[1] - c[0])));
+    }
+
+    public static KeyBinding key(int slot) {
+        return KEYS[slot];
+    }
+}

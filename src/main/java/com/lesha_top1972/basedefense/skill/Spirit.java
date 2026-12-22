@@ -1,0 +1,128 @@
+package com.lesha_top1972.basedefense.skill;
+
+import com.lesha_top1972.basedefense.Basedefense;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.network.PacketByteBuf;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.MathHelper;
+
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Сила духа (СД): число от −100 до 100.
+ * <ul>
+ *   <li>0…50 — без эффекта; 50…100 — «Повышение урона» (1 стак);</li>
+ *   <li>ниже 0 — «Сдавливание» (1 стак); ниже −95 — мгновенное «Оглушение» на 5 с, после него СД сбрасывается в 0.</li>
+ * </ul>
+ * Значение и ячейки навыков хранятся в {@link SpiritState}, клиенту уходит пакет {@link #SYNC}.
+ */
+public final class Spirit {
+
+    public static final int MIN = -100;
+    public static final int MAX = 100;
+    public static final int BONUS_FROM = 50;
+    public static final int DAZE_BELOW = -95;
+    public static final int DAZE_TICKS = 100;
+
+    /** S2C: int СД + 4 строки (id навыков в ячейках, "" — пусто). */
+    public static final Identifier SYNC = new Identifier(Basedefense.MOD_ID, "spirit_sync");
+
+    /** Игрок → тик, когда оглушение от СД закончится и СД сбросится в 0. */
+    private static final Map<UUID, Integer> DAZE_UNTIL = new HashMap<>();
+
+    private Spirit() {
+    }
+
+    public static void init() {
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> sync(handler.player));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> DAZE_UNTIL.remove(handler.player.getUuid()));
+        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+            DAZE_UNTIL.remove(newPlayer.getUuid());
+            set(newPlayer, 0);                                  // после смерти СД с нуля
+        });
+        ServerTickEvents.END_SERVER_TICK.register(Spirit::tick);
+    }
+
+    public static int get(ServerPlayerEntity p) {
+        return SpiritState.get(p.getServer()).value.getOrDefault(p.getUuid(), 0);
+    }
+
+    public static void add(ServerPlayerEntity p, int n) {
+        set(p, get(p) + n);
+    }
+
+    public static void set(ServerPlayerEntity p, int v) {
+        SpiritState st = SpiritState.get(p.getServer());
+        int clamped = MathHelper.clamp(v, MIN, MAX);
+        if (st.value.getOrDefault(p.getUuid(), 0) != clamped) {
+            st.value.put(p.getUuid(), clamped);
+            st.markDirty();
+        }
+        if (clamped < DAZE_BELOW && !DAZE_UNTIL.containsKey(p.getUuid())) {       // мгновенное оглушение
+            p.addStatusEffect(new StatusEffectInstance(SkillEffects.DAZE, DAZE_TICKS, 0, false, false, true));
+            DAZE_UNTIL.put(p.getUuid(), p.getServer().getTicks() + DAZE_TICKS);
+        }
+        sync(p);
+    }
+
+    public static String[] loadout(ServerPlayerEntity p) {
+        return SpiritState.get(p.getServer()).slots(p.getUuid());
+    }
+
+    public static void setSlot(ServerPlayerEntity p, int slot, String skillId) {
+        SpiritState st = SpiritState.get(p.getServer());
+        st.slots(p.getUuid())[slot] = skillId;
+        st.markDirty();
+        sync(p);
+    }
+
+    public static void sync(ServerPlayerEntity p) {
+        PacketByteBuf buf = PacketByteBufs.create();
+        buf.writeInt(SpiritState.get(p.getServer()).value.getOrDefault(p.getUuid(), 0));
+        for (String s : loadout(p)) {
+            buf.writeString(s);
+        }
+        ServerPlayNetworking.send(p, SYNC, buf);
+    }
+
+    private static void tick(MinecraftServer server) {
+        int now = server.getTicks();
+        if (!DAZE_UNTIL.isEmpty()) {
+            Iterator<Map.Entry<UUID, Integer>> it = DAZE_UNTIL.entrySet().iterator();
+            while (it.hasNext()) {
+                Map.Entry<UUID, Integer> e = it.next();
+                if (now >= e.getValue()) {
+                    it.remove();
+                    ServerPlayerEntity p = server.getPlayerManager().getPlayer(e.getKey());
+                    if (p != null) {
+                        set(p, 0);
+                    }
+                }
+            }
+        }
+        if (now % 10 != 0) {
+            return;
+        }
+        for (ServerPlayerEntity p : server.getPlayerManager().getPlayerList()) {
+            if (!p.isAlive() || p.isSpectator()) {
+                continue;
+            }
+            int v = get(p);
+            if (v >= BONUS_FROM) {
+                SkillEffects.hold(p, SkillEffects.DAMAGE_UP);
+            } else if (v < 0) {
+                SkillEffects.hold(p, SkillEffects.OPPRESSION);
+            }
+        }
+    }
+}

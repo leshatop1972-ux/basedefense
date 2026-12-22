@@ -35,7 +35,8 @@ public abstract class HeldItemRendererMixin {
             matrices.translate(0f, -0.12f * dash, 0.12f * dash);
             matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-12f * dash));
         }
-        if (KatanaRender.renderFirstPerson(player, hand, item, equipProgress, matrices, vertexConsumers, light)
+        if (com.lesha_top1972.basedefense.client.skill.SkillPose.renderFirstPerson(player, hand, matrices, vertexConsumers, light)
+                || KatanaRender.renderFirstPerson(player, hand, item, equipProgress, matrices, vertexConsumers, light)
                 || CleaverRender.renderFirstPerson(player, hand, item, equipProgress, matrices, vertexConsumers, light)
                 || BloodSwordRender.renderFirstPerson(player, hand, item, equipProgress, matrices, vertexConsumers, light)) {
             ci.cancel();

@@ -83,6 +83,10 @@ public abstract class LivingEntityCombatMixin implements ShieldBlocker {
                 }
             }
         }
+        if (!self.getWorld().isClient) {
+            // навыки и эффекты: повышение/понижение урона, уязвимость, оглушение, стойка «Блок»
+            amount = com.lesha_top1972.basedefense.skill.SkillHooks.modifyDamage(self, source, amount);
+        }
         this.basedefense$partial = false;
         if (!self.getWorld().isClient && amount > 0 && self instanceof net.minecraft.entity.player.PlayerEntity player) {
             // катана: блок на ПКМ ослабляет удар спереди на 65%, без отброса
@@ -134,7 +138,8 @@ public abstract class LivingEntityCombatMixin implements ShieldBlocker {
     private void basedefense$stunnedAttacker(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
         LivingEntity self = (LivingEntity) (Object) this;
         if (!self.getWorld().isClient
-                && com.lesha_top1972.basedefense.artifact.ArtifactPowers.isStunned(source.getAttacker())) {
+                && (com.lesha_top1972.basedefense.artifact.ArtifactPowers.isStunned(source.getAttacker())
+                || com.lesha_top1972.basedefense.skill.SkillHooks.attackerDazed(source.getAttacker()))) {
             cir.setReturnValue(false);
         }
     }
@@ -148,6 +153,14 @@ public abstract class LivingEntityCombatMixin implements ShieldBlocker {
                 && com.lesha_top1972.basedefense.artifact.ArtifactPowers.blocksEffect(self, effect)) {
             cir.setReturnValue(false);
         }
+    }
+
+    /** «Сдавливание»: лечение слабее (−30% за стак). */
+    @ModifyVariable(method = "heal", at = @At("HEAD"), argsOnly = true)
+    private float basedefense$modifyHeal(float amount) {
+        LivingEntity self = (LivingEntity) (Object) this;
+        return self.getWorld().isClient ? amount
+                : com.lesha_top1972.basedefense.skill.SkillHooks.modifyHeal(self, amount);
     }
 
     /** Смерть слуги Набата выпускает душу «Реквиема». */

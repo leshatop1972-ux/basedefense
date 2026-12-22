@@ -32,6 +32,7 @@ public class Basedefense implements ModInitializer {
         com.lesha_top1972.basedefense.weapon.KatanaCombat.init();
         com.lesha_top1972.basedefense.weapon.KatanaPower.init();   // катана: серия, блок, «Иссэн»; древняя сила
         com.lesha_top1972.basedefense.weapon.CleaverCombat.init(); // тесак Громового тигра: серия, взрывные удары, особые атаки
+        com.lesha_top1972.basedefense.skill.Skills.init();         // Сила духа, эффекты и навыки (пока «Блок»)
         // «Шум» игроков в бою с Набатом
         ServerTickEvents.END_SERVER_TICK.register(NabatNoise::tick);
     }
