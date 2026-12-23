@@ -24,6 +24,10 @@ public abstract class HeldItemFeatureRendererMixin {
     private void basedefense$bloodSword(LivingEntity entity, ItemStack stack, ModelTransformationMode mode, Arm arm,
                                         MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light,
                                         CallbackInfo ci) {
+        if (com.lesha_top1972.basedefense.client.skill.SkillRig.overrides(entity)) {   // руки заняты позой навыка — предмет не рисуем
+            ci.cancel();
+            return;
+        }
         if (KatanaRender.renderThirdPerson(entity, stack, arm, matrices, vertexConsumers, light)
                 || CleaverRender.renderThirdPerson(entity, stack, arm, matrices, vertexConsumers, light)) {
             ci.cancel();

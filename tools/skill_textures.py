@@ -157,6 +157,8 @@ def main():
     os.makedirs(os.path.join(ROOT, "gui", "skill"), exist_ok=True)
     block_icon().save(os.path.join(ROOT, "gui", "skill", "block.png"))
     block_tremor_icon().save(os.path.join(ROOT, "gui", "skill", "block_tremor.png"))
+    os.makedirs(os.path.join(ROOT, "fx"), exist_ok=True)
+    Image.new("RGBA", (2, 2), (255, 255, 255, 255)).save(os.path.join(ROOT, "fx", "skill_white.png"))   # белый пиксель для светящихся лент
     imgs = [block_icon(), block_tremor_icon()]
     for name, fn in EFFECTS.items():
         im = fn()

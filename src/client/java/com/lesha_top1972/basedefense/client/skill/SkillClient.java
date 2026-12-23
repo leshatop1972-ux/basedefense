@@ -61,6 +61,7 @@ public final class SkillClient {
     }
 
     public static void init() {
+        SkillRig.init();
         for (int i = 0; i < KEYS.length; i++) {
             KEYS[i] = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.basedefense.skill_" + (i + 1),
                     InputUtil.Type.KEYSYM, DEFAULT_KEYS[i], "category.basedefense"));
