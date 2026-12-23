@@ -27,7 +27,8 @@ public final class SpiritState extends PersistentState {
         return loadout.computeIfAbsent(id, k -> {
             String[] s = new String[SLOTS];
             java.util.Arrays.fill(s, "");
-            s[0] = Skill.BLOCK.id;                       // пока навык один — он в первой ячейке
+            s[0] = Skill.BLOCK.id;                       // пока навыков два — они в первых ячейках
+            s[1] = Skill.BLOCK_TREMOR.id;
             return s;
         });
     }

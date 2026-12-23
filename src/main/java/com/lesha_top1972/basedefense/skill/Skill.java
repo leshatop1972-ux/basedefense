@@ -3,7 +3,12 @@ package com.lesha_top1972.basedefense.skill;
 /** Навыки игрока. Порядковый номер (ordinal) уходит по сети — порядок не менять, новые навыки добавлять в конец. */
 public enum Skill {
     /** «Блок» (жёлтый): 4 с стойки со скрещёнными руками, урон −60%, ударившему — 3 Дрожи, игроку +5 СД. */
-    BLOCK("block", 300, 80, 0xE8C23A);
+    BLOCK("block", 300, 80, 0xE8C23A, 0),
+    /**
+     * «Блок‑Тремор» (красный): 4 с стойка кулаками у лица, урон НЕ снижает. Принятый удар вызывает контратаку кулаком
+     * (1.5 с): 10 урона, 6 Тремора, «Провокация тремора». −5 СД при использовании, КД 25 с.
+     */
+    BLOCK_TREMOR("block_tremor", 500, 80, 0xD03A3A, -5);
 
     public final String id;
     /** Перезарядка, тики (считается от начала навыка). */
@@ -12,8 +17,11 @@ public enum Skill {
     public final int duration;
     /** Цвет навыка (рамка в панели). */
     public final int color;
+    /** Сколько СД меняется при использовании (отрицательное — тратится). */
+    public final int spiritOnUse;
 
-    Skill(String id, int cooldown, int duration, int color) {
+    Skill(String id, int cooldown, int duration, int color, int spiritOnUse) {
+        this.spiritOnUse = spiritOnUse;
         this.id = id;
         this.cooldown = cooldown;
         this.duration = duration;

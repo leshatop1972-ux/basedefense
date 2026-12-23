@@ -33,6 +33,8 @@ public final class SkillHooks {
             Skills.Active a = Skills.active(sp);
             if (a != null && a.skill == Skill.BLOCK) {
                 amount = BlockSkill.onHit(sp, a, source, amount);
+            } else if (a != null && a.skill == Skill.BLOCK_TREMOR) {
+                BlockTremorSkill.onHit(sp, a, source, amount);       // урон не снижает, но запускает контратаку
             }
         }
         return amount;

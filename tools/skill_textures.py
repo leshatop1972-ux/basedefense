@@ -1,7 +1,6 @@
 """
 Текстуры системы навыков (рисуются кодом, PNG вручную не правим). Запуск: python tools/skill_textures.py [--preview]
-  → textures/gui/spirit.png (16×16, значок Силы духа)
-  → textures/gui/skill/block.png (16×16, навык «Блок»)
+  → textures/gui/skill/block.png, block_tremor.png (16×16, навыки «Блок» и «Блок‑Тремор»)
   → textures/mob_effect/{damage_up,damage_down,oppression,rush,binding,daze,vulnerable,tremor_burn}.png (18×18)
 --preview — ещё /tmp/skill_icons.png (увеличенный лист).
 """
@@ -131,15 +130,34 @@ def block_icon():
     return img
 
 
+def block_tremor_icon():
+    """«Блок‑Тремор»: красный кулак (вид спереди: четыре костяшки, большой палец сбоку) и штрихи дрожи."""
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    O, R, L, S = (52, 10, 16, 255), (224, 66, 72, 255), (255, 150, 140, 255), (140, 26, 36, 255)
+    d.rectangle((3, 2, 12, 13), fill=O)                         # контур
+    d.rectangle((4, 3, 11, 12), fill=R)
+    d.rectangle((4, 3, 11, 4), fill=L)                          # верх костяшек
+    for x in (6, 8, 10):                                        # щели между пальцами
+        d.line((x, 4, x, 7), fill=S)
+    d.line((4, 8, 11, 8), fill=S)                               # сгиб
+    d.rectangle((4, 9, 8, 11), fill=(238, 100, 98, 255))        # ладонь светлее
+    d.rectangle((9, 9, 11, 11), fill=S)                         # тень
+    d.rectangle((2, 8, 4, 10), fill=O)                          # большой палец
+    d.rectangle((3, 9, 4, 9), fill=L)
+    d.point([(0, 4), (0, 9), (15, 4), (15, 9), (1, 13), (14, 13)], fill=(255, 190, 160, 255))   # дрожь
+    return img
+
+
 EFFECTS = dict(damage_up=damage_up, damage_down=damage_down, oppression=oppression, rush=rush,
                binding=binding, daze=daze, vulnerable=vulnerable, tremor_burn=tremor_burn)
 
 
 def main():
     os.makedirs(os.path.join(ROOT, "gui", "skill"), exist_ok=True)
-    spirit().save(os.path.join(ROOT, "gui", "spirit.png"))
     block_icon().save(os.path.join(ROOT, "gui", "skill", "block.png"))
-    imgs = [spirit(), block_icon()]
+    block_tremor_icon().save(os.path.join(ROOT, "gui", "skill", "block_tremor.png"))
+    imgs = [block_icon(), block_tremor_icon()]
     for name, fn in EFFECTS.items():
         im = fn()
         im.save(os.path.join(ROOT, "mob_effect", name + ".png"))

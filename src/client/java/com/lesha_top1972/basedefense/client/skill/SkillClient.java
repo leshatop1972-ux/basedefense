@@ -29,7 +29,7 @@ public final class SkillClient {
 
     /** Текущая СД и id навыков в ячейках (приходят с сервера). */
     public static int spirit;
-    public static final String[] SLOTS = {"block", "", "", ""};
+    public static final String[] SLOTS = {"block", "block_tremor", "", ""};
 
     private static final KeyBinding[] KEYS = new KeyBinding[4];
     private static final int[] DEFAULT_KEYS = {GLFW.GLFW_KEY_Z, GLFW.GLFW_KEY_X, GLFW.GLFW_KEY_C, GLFW.GLFW_KEY_B};
@@ -43,6 +43,8 @@ public final class SkillClient {
         final float end;
         float released = -1f;
         float hit = -100f;
+        /** Начало контратаки «Блок‑Тремора» (тик клиента), −100 — нет. */
+        float counter = -100f;
 
         Anim(int skill, float start, float end) {
             this.skill = skill;
@@ -95,6 +97,16 @@ public final class SkillClient {
                 Anim a = ANIMS.get(id);
                 if (a != null) {
                     a.hit = ticks;
+                }
+            });
+        });
+        ClientPlayNetworking.registerGlobalReceiver(Skills.S2C_PHASE, (client, handler, buf, sender) -> {
+            int id = buf.readVarInt();
+            int phase = buf.readVarInt();
+            client.execute(() -> {
+                Anim a = ANIMS.get(id);
+                if (a != null && phase == 1) {
+                    a.counter = ticks;
                 }
             });
         });
@@ -202,7 +214,7 @@ public final class SkillClient {
             return 0f;
         }
         float now = now();
-        float in = smooth((now - a.start) / 5f);
+        float in = smooth((now - a.start) / (a.skill == Skill.BLOCK_TREMOR.ordinal() ? 10f : 5f));
         float rel = a.released >= 0f ? a.released : (now > a.end + 4f ? a.end : -1f);
         float out = rel >= 0f ? smooth((now - rel) / 6f) : 0f;
         return in * (1f - out);
@@ -216,6 +228,16 @@ public final class SkillClient {
         }
         float age = now() - a.hit;
         return age < 0f || age > 6f ? 0f : (float) Math.sin(age / 6f * Math.PI);
+    }
+
+    /** Сколько тиков идёт контратака «Блок‑Тремора» (−1 — её нет). */
+    public static float counterTime(int entityId) {
+        Anim a = ANIMS.get(entityId);
+        if (a == null) {
+            return -1f;
+        }
+        float t = now() - a.counter;
+        return t < 0f || t > 30f ? -1f : t;
     }
 
     /** Сколько тиков осталось до конца перезарядки (0 — готов). */

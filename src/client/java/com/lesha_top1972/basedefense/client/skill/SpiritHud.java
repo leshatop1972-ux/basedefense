@@ -2,7 +2,6 @@ package com.lesha_top1972.basedefense.client.skill;
 
 import com.lesha_top1972.basedefense.Basedefense;
 import com.lesha_top1972.basedefense.skill.Skill;
-import com.lesha_top1972.basedefense.skill.Spirit;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
@@ -13,12 +12,10 @@ import net.minecraft.util.Identifier;
 import java.util.Locale;
 
 /**
- * Справа от хотбара: окошко «Сила духа» (значок, число и полоска от центра) и четыре ячейки навыков
+ * Справа от хотбара: «Сила духа» — просто цветное число (справа от полоски еды) и четыре ячейки навыков
  * с буквой клавиши и шторкой перезарядки.
  */
 final class SpiritHud {
-
-    private static final Identifier ICON = new Identifier(Basedefense.MOD_ID, "textures/gui/spirit.png");
 
     private SpiritHud() {
     }
@@ -56,29 +53,9 @@ final class SpiritHud {
         int h = ctx.getScaledWindowHeight();
         // вторая рука игрока-левши стоит справа от хотбара — сдвигаемся
         int x0 = w / 2 + 95 + (c.options.getMainArm().getValue() == Arm.LEFT ? 30 : 0);
-        int boxW = 4 * 20 - 2;
-        int y0 = h - 45;
-        // окошко СД
+        // Сила духа — просто цифра справа от полоски еды
         int v = SkillClient.spirit;
-        int col = color(v);
-        ctx.fill(x0, y0, x0 + boxW, y0 + 22, 0xC0100C18);
-        frame(ctx, x0, y0, boxW, 22, 0xFF4A4458);
-        ctx.drawTexture(ICON, x0 + 2, y0 + 1, 0, 0, 16, 16, 16, 16);
-        String s = Integer.toString(v);
-        ctx.drawText(c.textRenderer, s, x0 + boxW - 3 - c.textRenderer.getWidth(s), y0 + 5, col, true);
-        // полоска от центра: вправо — плюс (золото), влево — минус (лиловый → красный)
-        int mid = x0 + boxW / 2;
-        int half = boxW / 2 - 2;
-        ctx.fill(x0 + 2, y0 + 18, x0 + boxW - 2, y0 + 20, 0xFF2A2634);
-        int len = Math.round(half * Math.abs(v) / (float) Spirit.MAX);
-        if (len > 0) {
-            if (v > 0) {
-                ctx.fill(mid, y0 + 18, mid + len, y0 + 20, col);
-            } else {
-                ctx.fill(mid - len, y0 + 18, mid, y0 + 20, col);
-            }
-        }
-        ctx.fill(mid, y0 + 17, mid + 1, y0 + 21, 0xFF9A94A8);
+        ctx.drawText(c.textRenderer, Integer.toString(v), x0 + 1, h - 38, color(v), true);
         // ячейки навыков
         for (int i = 0; i < 4; i++) {
             int x = x0 + i * 20;

@@ -42,6 +42,8 @@ public final class Skills {
     public static final Identifier S2C_ANIM = new Identifier(Basedefense.MOD_ID, "skill_anim");
     /** S2C: varInt entityId — удар приняла стойка. */
     public static final Identifier S2C_HIT = new Identifier(Basedefense.MOD_ID, "skill_hit");
+    /** S2C: varInt entityId, varInt фаза навыка (1 — началась контратака «Блок‑Тремора»). */
+    public static final Identifier S2C_PHASE = new Identifier(Basedefense.MOD_ID, "skill_phase");
     /** S2C: varInt номер навыка, varInt тиков перезарядки. */
     public static final Identifier S2C_CD = new Identifier(Basedefense.MOD_ID, "skill_cd");
 
@@ -52,6 +54,10 @@ public final class Skills {
         public final int end;
         /** Когда последний раз сработал «приём удара» (чтобы один взмах не считался дважды). */
         public int lastHit = -100;
+        /** «Блок‑Тремор»: тик начала контратаки (−1 — её нет), ударила ли уже, и кого бьёт. */
+        public int counterStart = -1;
+        public boolean counterHit;
+        public UUID counterTarget;
 
         Active(Skill skill, int start, int end) {
             this.skill = skill;
@@ -124,6 +130,9 @@ public final class Skills {
             return;
         }
         cds.put(skill, now + skill.cooldown);
+        if (skill.spiritOnUse != 0) {
+            Spirit.add(p, skill.spiritOnUse);
+        }
         ACTIVE.put(p.getUuid(), new Active(skill, now, now + skill.duration));
         p.getServerWorld().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ITEM_ARMOR_EQUIP_IRON,
                 SoundCategory.PLAYERS, 1.0f, 0.7f);
@@ -150,8 +159,22 @@ public final class Skills {
         for (UUID id : new ArrayList<>(ACTIVE.keySet())) {
             Active a = ACTIVE.get(id);
             ServerPlayerEntity p = server.getPlayerManager().getPlayer(id);
-            if (a == null || p == null || !p.isAlive() || p.isSpectator() || now >= a.end || SkillEffects.isDazed(p)
+            if (a == null || p == null || !p.isAlive() || p.isSpectator() || SkillEffects.isDazed(p)
                     || ModEffects.isFrozen(p) || ModEffects.isStunned(p)) {
+                end(server, id);
+                continue;
+            }
+            if (a.counterStart >= 0) {                       // контратака «Блок‑Тремора»
+                int age = now - a.counterStart;
+                if (!a.counterHit && age >= BlockTremorSkill.HIT_TICK) {
+                    a.counterHit = true;
+                    BlockTremorSkill.strike(p, a);
+                }
+                if (age >= BlockTremorSkill.COUNTER_TICKS) {
+                    a.counterStart = -1;
+                }
+            }
+            if (now >= a.end && a.counterStart < 0) {
                 end(server, id);
             }
         }
@@ -169,6 +192,17 @@ public final class Skills {
             buf.writeVarInt(skillOrdinal);
             buf.writeVarInt(duration);
             ServerPlayNetworking.send(other, S2C_ANIM, buf);
+        }
+    }
+
+    static void sendPhase(ServerPlayerEntity p, int phase) {
+        ArrayList<ServerPlayerEntity> to = new ArrayList<>(PlayerLookup.tracking(p));
+        to.add(p);
+        for (ServerPlayerEntity other : to) {
+            PacketByteBuf buf = PacketByteBufs.create();
+            buf.writeVarInt(p.getId());
+            buf.writeVarInt(phase);
+            ServerPlayNetworking.send(other, S2C_PHASE, buf);
         }
     }
 
