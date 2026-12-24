@@ -46,12 +46,15 @@ public final class Skills {
     public static final Identifier S2C_PHASE = new Identifier(Basedefense.MOD_ID, "skill_phase");
     /** S2C: varInt номер навыка, varInt тиков перезарядки. */
     public static final Identifier S2C_CD = new Identifier(Basedefense.MOD_ID, "skill_cd");
+    /** S2C: double x, y, z цели, float высота, varInt число стаков ожога — «Провокация тремора» сработала. */
+    public static final Identifier S2C_PROVOKE = new Identifier(Basedefense.MOD_ID, "skill_provoke");
 
     /** Идущий навык игрока. */
     public static final class Active {
         public final Skill skill;
         public final int start;
-        public final int end;
+        /** Когда стойка кончится (сдвигается раньше, если она приняла удар). */
+        public int end;
         /** Когда последний раз сработал «приём удара» (чтобы один взмах не считался дважды). */
         public int lastHit = -100;
         /** «Блок‑Тремор»: тик начала контратаки (−1 — её нет), ударила ли уже, и кого бьёт. */
@@ -172,6 +175,7 @@ public final class Skills {
                 }
                 if (age >= BlockTremorSkill.COUNTER_TICKS) {
                     a.counterStart = -1;
+                    a.end = now;                             // контратака отыграла — стойка сбрасывается
                 }
             }
             if (now >= a.end && a.counterStart < 0) {
@@ -203,6 +207,24 @@ public final class Skills {
             buf.writeVarInt(p.getId());
             buf.writeVarInt(phase);
             ServerPlayNetworking.send(other, S2C_PHASE, buf);
+        }
+    }
+
+    /** Стойка приняла удар: через несколько тиков (пока играет толчок рук) она сбрасывается. */
+    static void dropSoon(MinecraftServer server, Active a) {
+        a.end = Math.min(a.end, server.getTicks() + 7);
+    }
+
+    /** «Провокация тремора» сработала на цели — громкий эффект всем рядом. */
+    static void sendProvoke(net.minecraft.server.world.ServerWorld w, net.minecraft.entity.LivingEntity target, int burn) {
+        for (ServerPlayerEntity other : PlayerLookup.around(w, target.getPos(), 80.0)) {
+            PacketByteBuf buf = PacketByteBufs.create();
+            buf.writeDouble(target.getX());
+            buf.writeDouble(target.getY());
+            buf.writeDouble(target.getZ());
+            buf.writeFloat(target.getHeight());
+            buf.writeVarInt(burn);
+            ServerPlayNetworking.send(other, S2C_PROVOKE, buf);
         }
     }
 

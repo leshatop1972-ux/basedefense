@@ -58,6 +58,9 @@ TP = {
     "BT_WIND": P((-5.6, 4.0, -2.6), (0.0, -0.12, -1.0), (0.0, -1.0, 0.0),
                  (3.0, -2.2, -6.0), (0.0, -1.0, -0.4), (0.55, 0.0, -1.0),
                  lean=0.18, twist=0.62, ll=-0.45, lr=0.38, lroll=-0.12, rroll=0.12, drop=1.8),
+    # середина замаха: управляющая точка дуги кулака (рука идёт по дуге наружу, а не по прямой)
+    "BT_MID": P((-6.4, 3.4, -6.8), (0.0, -0.10, -1.0), (0.0, -1.0, 0.0), (3.2, -2.2, -5.6), (0.0, -1.0, -0.4), (0.55, 0.0, -1.0),
+                lean=0.26, twist=0.05, ll=-0.48, lr=0.40, lroll=-0.12, rroll=0.12, drop=1.9),
     # удар: плечо вперёд, рука прямая, корпус на цели
     "BT_STRIKE": P((-2.2, -1.2, -11.2), (0.0, -0.05, -1.0), (0.0, -1.0, 0.0),
                    (3.4, -1.6, -4.6), (0.0, -1.0, -0.3), (0.55, 0.0, -1.0),
@@ -74,6 +77,8 @@ FP = {
                 + list(v3(-0.13, -0.11, -0.62)) + list(nrm(v3(0.05, 0.9, -0.4))) + list(nrm(v3(-0.85, 0.1, -0.5))),
     "BT_WIND": list(v3(0.36, -0.40, -0.30)) + list(nrm(v3(0, 0.1, -1))) + list(nrm(v3(0, 1, 0)))
                + list(v3(-0.13, -0.11, -0.62)) + list(nrm(v3(0.05, 0.9, -0.4))) + list(nrm(v3(-0.85, 0.1, -0.5))),
+    "BT_MID": list(v3(0.42, -0.30, -0.66)) + list(nrm(v3(0, 0.08, -1))) + list(nrm(v3(0, 1, 0)))
+              + list(v3(-0.13, -0.11, -0.62)) + list(nrm(v3(0.05, 0.9, -0.4))) + list(nrm(v3(-0.85, 0.1, -0.5))),
     "BT_STRIKE": list(v3(0.05, -0.12, -0.95)) + list(nrm(v3(0, 0.05, -1))) + list(nrm(v3(0, 1, 0)))
                  + list(v3(-0.18, -0.12, -0.52)) + list(nrm(v3(0.05, 0.9, -0.4))) + list(nrm(v3(-0.85, 0.1, -0.5))),
 }
@@ -88,13 +93,62 @@ def blend(a, b, t):
     return [x + (y - x) * t for x, y in zip(a, b)]
 
 
-def counter_pose(table, guard, w, u, e):
-    """Как Java: REST→guard по w, затем + (замах−guard)·u + (удар−guard)·e."""
-    base = blend(table["REST"], table[guard], w)
-    if u <= 0 and e <= 0:
-        return base
-    g = table[guard]
-    return [base[i] + (table["BT_WIND"][i] - g[i]) * u + (table["BT_STRIKE"][i] - g[i]) * e for i in range(len(base))]
+def ease_out(p):
+    p = min(1.0, max(0.0, p))
+    return 1 - (1 - p) * (1 - p)
+
+
+def ease_in(p):
+    p = min(1.0, max(0.0, p))
+    return p * p * p
+
+
+def bez(a, c, b, p):
+    return (1 - p) * (1 - p) * a + 2 * (1 - p) * p * c + p * p * b
+
+
+def lerp(a, b, t):
+    return a + (b - a) * t
+
+
+def bt_pose(table, w, ct):
+    """«Блок‑Тремор»: стойка + контратака по времени ct (тики с её начала, −1 — нет). Как Java SkillRig.btPose.
+    Руки (0..17) и тело (18..) идут по своим кривым: тело ведёт, рука запаздывает и «хлещет» по дуге; после удара — перелёт и возврат.
+    0–2 реакция (отшатывание), 2–8 замах (нагрузка), 8–8.6 пик, 8.6–11.5 разгон, 11.5–16 удержание с перелётом, 16–30 возврат."""
+    rest, g0, wi, mi, st = (table[k] for k in ("REST", "BT_GUARD", "BT_WIND", "BT_MID", "BT_STRIKE"))
+    n = len(rest)
+    G = [rest[i] + (g0[i] - rest[i]) * w for i in range(n)]
+    if ct < 0:
+        return G
+    v = []
+    for i in range(n):
+        if i < 18:                                      # рука
+            if ct < 2:
+                x = G[i]
+            elif ct < 8.6:
+                x = lerp(G[i], wi[i], smooth((ct - 2) / 6))
+            elif ct < 11.5:
+                x = bez(wi[i], mi[i], st[i], ease_in((ct - 8.6) / 2.9))
+            elif ct < 16:
+                x = st[i] + (st[i] - mi[i]) * 0.12 * math.exp(-(ct - 11.5) * 0.9)
+            else:
+                x = lerp(st[i], G[i], smooth((ct - 16) / 14))
+        else:                                           # тело
+            if ct < 2:
+                x = G[i]
+            elif ct < 7.8:
+                x = lerp(G[i], wi[i], smooth((ct - 2) / 5.8))
+            elif ct < 11.4:
+                x = lerp(wi[i], st[i], ease_out((ct - 7.8) / 3.6))
+            elif ct < 15.5:
+                x = st[i] + (st[i] - wi[i]) * 0.08 * math.exp(-(ct - 11.4) * 0.8)
+            else:
+                x = lerp(st[i], G[i], smooth((ct - 15.5) / 14.5))
+        v.append(x)
+    if n > 18:
+        v[18] -= 0.16 * math.sin(math.pi * min(1.0, max(0.0, ct / 3.5)))     # отшатывание от удара
+        v[24] += 1.1 * min(1.0, max(0.0, 1 - abs(ct - 11.8) / 2.5))          # проседание в момент удара
+    return v
 
 
 # ----------------------------------------------------------------------------- 3‑е лицо: решение (как Java SkillRig.applyModel)
@@ -190,7 +244,7 @@ def write_java():
          " * 3‑е лицо: px модели от шеи, y вниз, вперёд −z; вектор: gR hR bR gL hL bL (по 3), lean, twist, legLpitch, legRpitch,",
          " * legLroll, legRroll, drop, 0. 1‑е лицо: блоки в камере; вектор: gR hR bR gL hL bL.", " */",
          "final class SkillRigKeys {", "", "    private SkillRigKeys() {", "    }", ""]
-    names = ["REST", "BLOCK", "BT_GUARD", "BT_WIND", "BT_STRIKE"]
+    names = ["REST", "BLOCK", "BT_GUARD", "BT_WIND", "BT_STRIKE", "BT_MID"]
     for i, n in enumerate(names):
         s.append("    static final int %s = %d;" % (n, i))
     s.append("")
@@ -220,16 +274,15 @@ def main():
     if "--preview" not in sys.argv:
         return
     skin = fv.make_skin()
-    steps = [("REST", 0, 0, 0), ("BLOCK", 1, 0, 0), ("BT_GUARD", 1, 0, 0), ("BT_GUARD", 1, 1, 0), ("BT_GUARD", 1, 0, 1)]
-    tp_vecs = [counter_pose(TP, g, 1.0 if i else 0.0, u, e) for i, (g, w, u, e) in enumerate(steps)]
-    tp_vecs[0] = TP["REST"]
-    sheet = Image.new("RGBA", (240 * 5, 300 * 2), (120, 160, 200, 255))
-    for i, (v, (g, *_)) in enumerate(zip(tp_vecs, steps)):
+    cts = [-1, 5, 8.3, 10.0, 11.6, 14.0, 22.0]
+    tp_vecs = [bt_pose(TP, 1.0, c) for c in cts]
+    sheet = Image.new("RGBA", (240 * len(cts), 300 * 2), (120, 160, 200, 255))
+    for i, v in enumerate(tp_vecs):
         sheet.alpha_composite(render_tp(v, skin, yaw=0.0).convert("RGBA"), (i * 240, 0))
         sheet.alpha_composite(render_tp(v, skin, yaw=math.radians(-75)).convert("RGBA"), (i * 240, 300))
     sheet.convert("RGB").save("/tmp/rig_tp.png")
-    frames = [render_fp(counter_pose(FP, g, 1.0 if g != "REST" else 0.0, u, e), skin) for g, w, u, e in steps]
-    fv.sheet(frames, 3, label=["rest", "block", "guard", "windup", "strike"], scale=0.6).save("/tmp/rig_fp.png")
+    frames = [render_fp(bt_pose(FP, 1.0, c), skin) for c in cts]
+    fv.sheet(frames, 4, label=["guard", "t5", "t8.3", "t10", "t11.6", "t14", "t22"], scale=0.5).save("/tmp/rig_fp.png")
 
 
 main()

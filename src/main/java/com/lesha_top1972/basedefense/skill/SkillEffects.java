@@ -2,6 +2,7 @@ package com.lesha_top1972.basedefense.skill;
 
 import com.lesha_top1972.basedefense.Basedefense;
 import com.lesha_top1972.basedefense.effect.MarkerEffect;
+import com.lesha_top1972.basedefense.fx.Shake;
 import com.lesha_top1972.basedefense.effect.ModEffects;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
@@ -170,14 +171,16 @@ public final class SkillEffects {
         addUncapped(target, ModEffects.TREMOR, -PROVOKE_COST);
         int burn = stacks(target, TREMOR_BURN);
         if (target.getWorld() instanceof ServerWorld sw) {
-            sw.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.ENTITY_IRON_GOLEM_DAMAGE,
-                    SoundCategory.PLAYERS, 1.0f, 0.6f);
-            sw.spawnParticles(ParticleTypes.ELECTRIC_SPARK, target.getX(), target.getBodyY(0.6), target.getZ(),
-                    20, 0.35, 0.5, 0.35, 0.25);
-            if (burn > 0) {
-                sw.spawnParticles(ParticleTypes.FLAME, target.getX(), target.getBodyY(0.6), target.getZ(),
-                        6 + Math.min(burn, 20), 0.3, 0.4, 0.3, 0.06);
-            }
+            double x = target.getX();
+            double y = target.getY();
+            double z = target.getZ();
+            // громко: раскат, удар по наковальне и звуковой хлопок
+            sw.playSound(null, x, y, z, SoundEvents.ENTITY_GENERIC_EXPLODE, SoundCategory.PLAYERS, 1.6f, 0.9f);
+            sw.playSound(null, x, y, z, SoundEvents.BLOCK_ANVIL_LAND, SoundCategory.PLAYERS, 1.4f, 0.55f);
+            sw.playSound(null, x, y, z, SoundEvents.ENTITY_WARDEN_SONIC_BOOM, SoundCategory.PLAYERS, 1.2f, 1.5f);
+            sw.playSound(null, x, y, z, SoundEvents.ENTITY_IRON_GOLEM_DAMAGE, SoundCategory.PLAYERS, 1.2f, 0.5f);
+            Shake.send(sw, target.getPos(), 18.0, 0.65f, 12);
+            Skills.sendProvoke(sw, target, burn);              // кольца, столб света, трещины, пыль — рисует клиент
         }
         if (burn > 0) {
             target.timeUntilRegen = 0;                     // доп. урон проходит сквозь «кадры неуязвимости»

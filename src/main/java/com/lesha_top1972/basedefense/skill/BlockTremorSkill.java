@@ -1,5 +1,6 @@
 package com.lesha_top1972.basedefense.skill;
 
+import com.lesha_top1972.basedefense.fx.Shake;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
@@ -14,18 +15,18 @@ import net.minecraft.util.math.MathHelper;
 import org.joml.Vector3f;
 
 /**
- * «Блок‑Тремор»: стойка 4 с (урон не снижается). Удар по игроку запускает контратаку кулаком (30 тиков):
- * реакция 0–2, замах 2–8, удар с 8‑го тика (урон в {@link #HIT_TICK}), возвращение в стойку к 30‑му.
+ * «Блок‑Тремор»: стойка до 4 с (урон не снижается). Удар по игроку запускает контратаку кулаком (30 тиков):
+ * реакция 0–2, замах 2–8, разгон и удар (урон в {@link #HIT_TICK}), возвращение к 30‑му. После контратаки стойка сбрасывается.
  * Контратака: 10 урона, 6 Тремора, «Провокация тремора» (сработает, если на цели набралось ≥10).
- * Во время контратаки новые не запускаются; после неё стойка продолжается до конца 4 с.
+ * Во время контратаки новые не запускаются. Если удар принят, а достать обидчика нельзя, стойка тоже сбрасывается.
  */
 final class BlockTremorSkill {
 
     static final float DAMAGE = 10f;
     static final int TREMOR = 6;
     static final int COUNTER_TICKS = 30;
-    /** На каком тике контратаки кулак попадает (0.45 с). */
-    static final int HIT_TICK = 9;
+    /** На каком тике контратаки кулак попадает: замах 2–8, разгон 8.6–11.5, попадание на 11‑м (0.55 с). */
+    static final int HIT_TICK = 11;
     /** Контратака начинается, только если ударивший не дальше этого (блоков). */
     static final double START_REACH = 4.5;
     /** …и кулак достаёт цель, если она не дальше этого к моменту удара. */
@@ -43,6 +44,7 @@ final class BlockTremorSkill {
         }
         if (!(source.getAttacker() instanceof LivingEntity attacker) || attacker == victim
                 || victim.squaredDistanceTo(attacker) > START_REACH * START_REACH) {
+            Skills.dropSoon(victim.getServer(), a);           // удар принят, контратаки не будет
             return;
         }
         a.counterStart = victim.getServer().getTicks();
@@ -65,6 +67,7 @@ final class BlockTremorSkill {
         ServerWorld w = p.getServerWorld();
         w.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ENTITY_PLAYER_ATTACK_STRONG,
                 SoundCategory.PLAYERS, 1.0f, 0.8f);
+        Shake.send(w, p.getPos(), 10.0, 0.3f, 5);
         Entity e = a.counterTarget == null ? null : w.getEntity(a.counterTarget);
         if (!(e instanceof LivingEntity target) || !target.isAlive() || p.squaredDistanceTo(target) > HIT_REACH * HIT_REACH) {
             return;                                           // цель ушла или умерла — кулак бьёт воздух

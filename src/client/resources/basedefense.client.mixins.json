@@ -10,6 +10,7 @@
     "BossBarHudMixin",
     "CameraMixin",
     "ClientWorldSkyMixin",
+    "EntityRenderDispatcherMixin",
     "GameRendererMixin",
     "HeldItemFeatureRendererMixin",
     "HeldItemRendererMixin",

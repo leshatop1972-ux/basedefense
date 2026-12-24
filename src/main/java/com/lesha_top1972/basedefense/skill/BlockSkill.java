@@ -12,7 +12,7 @@ import net.minecraft.sound.SoundEvents;
 import org.joml.Vector3f;
 
 /**
- * «Блок»: пока идёт стойка (4 с) входящий урон −60% (кроме падения, голода и подобного).
+ * «Блок»: пока идёт стойка (до 4 с) входящий урон −60% (кроме падения, голода и подобного); приняв удар, стойка сбрасывается.
  * Каждый приём удара: ударившему +3 Дрожи, игроку +5 СД, звук и жёлтые искры.
  */
 final class BlockSkill {
@@ -46,6 +46,7 @@ final class BlockSkill {
             w.spawnParticles(GOLD, victim.getX(), victim.getBodyY(0.7), victim.getZ(), 14, 0.35, 0.3, 0.35, 0.05);
             w.spawnParticles(ParticleTypes.CRIT, victim.getX(), victim.getBodyY(0.7), victim.getZ(), 6, 0.3, 0.3, 0.3, 0.3);
             Skills.sendHit(victim);
+            Skills.dropSoon(victim.getServer(), a);              // принял удар — стойка сбрасывается
         }
         return amount * PASS;
     }

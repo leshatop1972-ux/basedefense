@@ -71,44 +71,87 @@ public final class SkillRig {
         return t * t * (3f - 2f * t);
     }
 
-    /**
-     * Контратака по времени t (тики с её начала): {замах 0..1, удар 0..1}.
-     * 0–2 реакция, 2–8 замах, 8–10.5 удар, держим до 16, 16–30 возвращение в стойку.
-     */
-    private static float[] counter(float t) {
-        if (t < 2f) {
-            return new float[]{0f, 0f};
-        }
-        if (t < 8f) {
-            return new float[]{smooth((t - 2f) / 6f), 0f};
-        }
-        float s = smooth((t - 8f) / 2.5f);
-        float e = t < 16f ? s : 1f - smooth((t - 16f) / 14f);
-        return new float[]{1f - s, e};
+    private static float easeOut(float p) {
+        p = Math.max(0f, Math.min(1f, p));
+        return 1f - (1f - p) * (1f - p);
     }
 
-    /** Поза из таблицы: покой → стойка по весу w (+ контратака «Блок‑Тремора»); push — толчок рук при приёме удара. */
+    private static float easeIn(float p) {
+        p = Math.max(0f, Math.min(1f, p));
+        return p * p * p;
+    }
+
+    private static float lerp(float a, float b, float t) {
+        return a + (b - a) * t;
+    }
+
+    private static float bez(float a, float c, float b, float p) {
+        return (1f - p) * (1f - p) * a + 2f * (1f - p) * p * c + p * p * b;
+    }
+
+    /**
+     * «Блок‑Тремор»: стойка + контратака по времени ct (тики с её начала, −1 — нет). Та же кривая — в tools/skill_rig_gen.py (bt_pose).
+     * Руки (0..17) и тело (18..) идут по своим кривым: тело ведёт, рука запаздывает и «хлещет» по дуге, после удара — перелёт и возврат.
+     * 0–2 реакция (отшатывание), 2–8 замах (нагрузка), 8–8.6 пик, 8.6–11.5 разгон (дуга через управляющую позу), 11.5–16
+     * удержание с перелётом, 16–30 возврат.
+     */
+    private static float[] btPose(float[][] t, float w, float ct, int n) {
+        float[] rest = t[SkillRigKeys.REST];
+        float[] g0 = t[SkillRigKeys.BT_GUARD];
+        float[] wi = t[SkillRigKeys.BT_WIND];
+        float[] mi = t[SkillRigKeys.BT_MID];
+        float[] st = t[SkillRigKeys.BT_STRIKE];
+        float[] v = new float[n];
+        for (int i = 0; i < n; i++) {
+            float g = rest[i] + (g0[i] - rest[i]) * w;
+            if (ct < 0f) {
+                v[i] = g;
+            } else if (i < 18) {                                   // рука
+                if (ct < 2f) {
+                    v[i] = g;
+                } else if (ct < 8.6f) {
+                    v[i] = lerp(g, wi[i], smooth((ct - 2f) / 6f));
+                } else if (ct < 11.5f) {
+                    v[i] = bez(wi[i], mi[i], st[i], easeIn((ct - 8.6f) / 2.9f));
+                } else if (ct < 16f) {
+                    v[i] = st[i] + (st[i] - mi[i]) * 0.12f * (float) Math.exp(-(ct - 11.5f) * 0.9f);
+                } else {
+                    v[i] = lerp(st[i], g, smooth((ct - 16f) / 14f));
+                }
+            } else {                                               // тело, ноги
+                if (ct < 2f) {
+                    v[i] = g;
+                } else if (ct < 7.8f) {
+                    v[i] = lerp(g, wi[i], smooth((ct - 2f) / 5.8f));
+                } else if (ct < 11.4f) {
+                    v[i] = lerp(wi[i], st[i], easeOut((ct - 7.8f) / 3.6f));
+                } else if (ct < 15.5f) {
+                    v[i] = st[i] + (st[i] - wi[i]) * 0.08f * (float) Math.exp(-(ct - 11.4f) * 0.8f);
+                } else {
+                    v[i] = lerp(st[i], g, smooth((ct - 15.5f) / 14.5f));
+                }
+            }
+        }
+        if (ct >= 0f && n > 18) {
+            v[18] -= 0.16f * (float) Math.sin(Math.PI * Math.max(0f, Math.min(1f, ct / 3.5f)));      // отшатывание от удара
+            v[24] += 1.1f * Math.max(0f, Math.min(1f, 1f - Math.abs(ct - 11.8f) / 2.5f));            // проседание в момент удара
+        }
+        return v;
+    }
+
+    /** Поза из таблицы: покой → стойка по весу w (у «Блок‑Тремора» — ещё контратака); push — толчок рук при приёме удара. */
     private static float[] pose(float[][] table, int skill, float w, float ct, float push, int n) {
+        if (skill == Skill.BLOCK_TREMOR.ordinal()) {
+            return btPose(table, w, ct, n);
+        }
         float[] v = new float[n];
         float[] rest = table[SkillRigKeys.REST];
-        float pulse = push;
-        if (skill == Skill.BLOCK.ordinal()) {
-            float[] g = table[SkillRigKeys.BLOCK];
-            for (int i = 0; i < n; i++) {
-                v[i] = rest[i] + (g[i] - rest[i]) * w;
-            }
-        } else {
-            float[] g = table[SkillRigKeys.BT_GUARD];
-            float[] wind = table[SkillRigKeys.BT_WIND];
-            float[] strike = table[SkillRigKeys.BT_STRIKE];
-            float[] c = counter(ct);
-            for (int i = 0; i < n; i++) {
-                v[i] = rest[i] + (g[i] - rest[i]) * w + (wind[i] - g[i]) * c[0] + (strike[i] - g[i]) * c[1];
-            }
-            pulse = 0f;
+        float[] g = table[SkillRigKeys.BLOCK];
+        for (int i = 0; i < n; i++) {
+            v[i] = rest[i] + (g[i] - rest[i]) * w;
         }
-        v[2] -= pulse;
-        v[11] -= pulse;
+        v[2] -= push;
+        v[11] -= push;
         return v;
     }
 
@@ -271,7 +314,7 @@ public final class SkillRig {
             float now = pl.age + tickDelta;
             float ct = st.counter;
             int rgb = Skill.BLOCK_TREMOR.color;
-            if (ct >= 2f && ct <= 16f) {                     // шлейф правого кулака
+            if (ct >= 8.4f && ct <= 14.5f) {                 // шлейф правого кулака — только на самом ударе
                 float[] last = st.trail.peekLast();
                 if (last == null || now - last[0] > 0.04f) {
                     Vector3f t = st.r.t;
@@ -285,9 +328,9 @@ public final class SkillRig {
             if (st.trail.size() >= 2) {
                 SkillFx.ribbon(st.trail, now, rgb, matrices, vcp);
             }
-            if (ct >= 8f && ct <= 13.5f) {                   // вспышка у кулака в момент удара
-                float k = 1f - (ct - 8f) / 5.5f;
-                SkillFx.burst(st.r.t, 4f + 5f * (1f - k), k, rgb, matrices, vcp);
+            if (ct >= 10.8f && ct <= 16f) {                  // вспышка у кулака в момент удара
+                float k = 1f - (ct - 10.8f) / 5.2f;
+                SkillFx.burst(st.r.t, 4f + 6f * (1f - k), k, rgb, matrices, vcp);
             }
         } else {
             st.trail.clear();

@@ -26,13 +26,4 @@ public abstract class LivingEntityRendererMixin {
             cir.setReturnValue(OverlayTexture.packUv(OverlayTexture.getU(whiteOverlayProgress), OverlayTexture.getV(false)));
         }
     }
-
-    /** Значки эффектов навыков (Тремор, Оглушение и т.п.) над врагами и кольцо/аура стойки навыка у игроков. */
-    @Inject(method = "render(Lnet/minecraft/entity/LivingEntity;FFLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;I)V",
-            at = @At("TAIL"))
-    private void basedefense$effectIcons(LivingEntity entity, float yaw, float tickDelta, MatrixStack matrices,
-                                         VertexConsumerProvider vertexConsumers, int light, CallbackInfo ci) {
-        com.lesha_top1972.basedefense.client.skill.EffectBillboard.render(entity, matrices, vertexConsumers);
-        com.lesha_top1972.basedefense.client.skill.SkillRig.renderAura(entity, tickDelta, matrices, vertexConsumers);
-    }
 }
