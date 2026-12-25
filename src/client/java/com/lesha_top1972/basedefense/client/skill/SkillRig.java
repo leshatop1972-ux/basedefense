@@ -167,7 +167,8 @@ public final class SkillRig {
         st.hipY = hipY;
         st.hipZ = hipZ;
         st.stance = w*(skill == Skill.BLOCK_TREMOR.ordinal() ? 1f : .55f);
-        float lean = v[18] + model.body.pitch;
+        float impact = SkillClient.impact(id)*w;
+        float lean = v[18] + model.body.pitch - .042f*impact;
         float twist = v[19];
         Matrix3f r = new Matrix3f().rotateY(twist).rotateX(lean);
         Vector3f neck = new Vector3f(0, hipY, hipZ).add(r.transform(new Vector3f(0, -12, 0)));
@@ -181,7 +182,7 @@ public final class SkillRig {
         Vector3f jR = r.transform(vec(SkillRigKeys.SH_R)).add(neck);
         Vector3f jL = r.transform(vec(SkillRigKeys.SH_L)).add(neck);
         float reach = Motion.SHOULDER.at(ct)*w;
-        jR.z += reach;
+        jR.z += reach + .46f*impact;
         jL.z -= reach*.36f;
         st.r.wrist = Motion.WRIST.at(ct)*w;
         float tip = SkillRigKeys.TIP;
@@ -308,7 +309,7 @@ public final class SkillRig {
             float now = pl.age + tickDelta;
             float ct = st.counter;
             int rgb = Skill.BLOCK_TREMOR.color;
-            if (ct >= 8.4f && ct <= 14.5f) {                 // шлейф правого кулака — только на самом ударе
+            if (ct >= 9f && ct <= 11.5f) {                 // шлейф правого кулака — только на самом ударе
                 float[] last = st.trail.peekLast();
                 if (last == null || now - last[0] > 0.04f) {
                     Vector3f t = st.r.t;
@@ -316,15 +317,11 @@ public final class SkillRig {
                     st.trail.addLast(new float[]{now, t.x, t.y, t.z, b.x, b.y, b.z});
                 }
             }
-            while (!st.trail.isEmpty() && now - st.trail.peekFirst()[0] > 3.5f) {
+            while (!st.trail.isEmpty() && now - st.trail.peekFirst()[0] > 1.5f) {
                 st.trail.removeFirst();
             }
             if (st.trail.size() >= 2) {
                 SkillFx.ribbon(st.trail, now, rgb, matrices, vcp);
-            }
-            if (SkillClient.contact(pl.getId()) && ct >= 11f && ct <= 16f) {                  // вспышка у кулака в момент удара
-                float k = 1f - (ct - 10.8f) / 5.2f;
-                SkillFx.burst(st.r.t, 4f + 6f * (1f - k), k, rgb, matrices, vcp);
             }
         } else {
             st.trail.clear();
@@ -352,7 +349,6 @@ public final class SkillRig {
         Skill s = Skill.byOrdinal(skill);
         if (skill == Skill.BLOCK_TREMOR.ordinal()) {
             SkillFx.ground(true, s.color, w, time, matrices, vcp);
-            SkillFx.alert(e, SkillClient.counterTime(id), matrices, vcp);
         } else {
             SkillFx.ground(false, s.color, w * (0.7f + 0.6f * SkillClient.pulse(id)), time, matrices, vcp);
         }
@@ -378,27 +374,34 @@ public final class SkillRig {
         if (hand != Hand.MAIN_HAND) {
             return true;                                   // обе руки рисуются одним вызовом
         }
-        float[] v = pose(SkillRigKeys.FP, skill, w, SkillClient.counterTime(id), 0.07f * SkillClient.pulse(id), 18);
+        float ct = SkillClient.counterTime(id);
+        float[] v = pose(SkillRigKeys.FP, skill, w, ct, 0.07f * SkillClient.pulse(id), 18);
         float unit = SkillRigKeys.FP_UNIT;
         float lm = SkillRigKeys.FP_LM;
         float tip = SkillRigKeys.TIP * unit * lm;
         Vector3f tR = vec(v, 0).add(vec(v, 3).normalize().mul(tip));
         Vector3f tL = vec(v, 9).add(vec(v, 12).normalize().mul(tip));
-        float ct = SkillClient.counterTime(id);
         FP_R.wrist = -Motion.WRIST.at(ct)*w;
         Vector3f shoulder = vec(SkillRigKeys.FP_ANCHOR_R);
-        shoulder.z += Motion.SHOULDER.at(ct)*unit*w;
-        shoulder.x += Motion.TRANSFER.at(ct)*unit*w;
-        BlockyArm.solve(shoulder, tR, vec(SkillRigKeys.FP_POLE_R), unit, lm, FP_R);
-        BlockyArm.solve(vec(SkillRigKeys.FP_ANCHOR_L), tL, vec(SkillRigKeys.FP_POLE_L), unit, lm, FP_L);
+        Vector3f pole = vec(SkillRigKeys.FP_POLE_R);
+        if (skill == Skill.BLOCK_TREMOR.ordinal() && ct >= 0) {
+            ArmPath.CROSS.apply(ct,w,shoulder,pole,tR);
+            ArmPath.OFFHAND.add(tL,ct,w);
+            float impact = SkillClient.impact(id)*w;
+            shoulder.add(.012f*impact,-.012f*impact,.032f*impact);
+            tR.add(.016f*impact,.009f*impact,.049f*impact);
+        }
+        Vector3f left = vec(SkillRigKeys.FP_ANCHOR_L);
+        if (skill == Skill.BLOCK_TREMOR.ordinal()) {
+            ArmPath.soften(shoulder,tR,unit,lm);
+            ArmPath.soften(left,tL,unit,lm);
+        }
+        BlockyArm.solve(shoulder, tR, pole, unit, lm, FP_R);
+        BlockyArm.solve(left, tL, vec(SkillRigKeys.FP_POLE_L), unit, lm, FP_L);
         BlockyArm.draw(player, FP_R, new Vector3f(1, 0, 0), unit, true, SkillRigKeys.FP_WIDTH, lm, matrices, vcp, light,
                 OverlayTexture.DEFAULT_UV);
         BlockyArm.draw(player, FP_L, new Vector3f(-1, 0, 0), unit, false, SkillRigKeys.FP_WIDTH, lm, matrices, vcp, light,
                 OverlayTexture.DEFAULT_UV);
-        if (skill == Skill.BLOCK_TREMOR.ordinal() && ct>=11 && ct<15 && SkillClient.contact(id)) {
-            float fade = (15-ct)*.25f;
-            SkillFx.burst(FP_R.t,unit*(2+3*(1-fade)),fade*.38f,Skill.BLOCK_TREMOR.color,matrices,vcp);
-        }
         return true;
     }
 }

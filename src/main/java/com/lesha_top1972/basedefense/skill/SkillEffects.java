@@ -174,13 +174,9 @@ public final class SkillEffects {
             double x = target.getX();
             double y = target.getY();
             double z = target.getZ();
-            // громко: раскат, удар по наковальне и звуковой хлопок
-            sw.playSound(null, x, y, z, SoundEvents.ENTITY_GENERIC_EXPLODE, SoundCategory.PLAYERS, 1.6f, 0.9f);
-            sw.playSound(null, x, y, z, SoundEvents.BLOCK_ANVIL_LAND, SoundCategory.PLAYERS, 1.4f, 0.55f);
-            sw.playSound(null, x, y, z, SoundEvents.ENTITY_WARDEN_SONIC_BOOM, SoundCategory.PLAYERS, 1.2f, 1.5f);
-            sw.playSound(null, x, y, z, SoundEvents.ENTITY_IRON_GOLEM_DAMAGE, SoundCategory.PLAYERS, 1.2f, 0.5f);
-            Shake.send(sw, target.getPos(), 18.0, 0.65f, 12);
-            Skills.sendProvoke(sw, target, burn);              // кольца, столб света, трещины, пыль — рисует клиент
+            sw.playSound(null, x, y, z, SoundEvents.ENTITY_IRON_GOLEM_DAMAGE, SoundCategory.PLAYERS, .85f, .74f);
+            Shake.send(sw, target.getPos(), 12.0, .35f, 7);
+            Skills.sendProvoke(sw, target, burn);
         }
         if (burn > 0) {
             target.timeUntilRegen = 0;                     // доп. урон проходит сквозь «кадры неуязвимости»

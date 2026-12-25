@@ -4,7 +4,6 @@ import com.lesha_top1972.basedefense.fx.Shake;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.particle.DustParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.tag.DamageTypeTags;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -12,7 +11,6 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.MathHelper;
-import org.joml.Vector3f;
 
 /**
  * «Блок‑Тремор»: стойка до 4 с (урон не снижается). Удар по игроку запускает контратаку кулаком (30 тиков):
@@ -31,8 +29,6 @@ final class BlockTremorSkill {
     static final double START_REACH = 4.5;
     /** …и кулак достаёт цель, если она не дальше этого к моменту удара. */
     static final double HIT_REACH = 5.5;
-
-    private static final DustParticleEffect RED = new DustParticleEffect(new Vector3f(0.85f, 0.12f, 0.15f), 1.0f);
 
     private BlockTremorSkill() {
     }
@@ -73,22 +69,10 @@ final class BlockTremorSkill {
         }
         if (target.damage(p.getDamageSources().playerAttack(p), DAMAGE)) {
             Skills.sendPhase(p, 2);
-            // Bridge long-range hits visually without moving either hitbox.
-            double dx = target.getX()-p.getX(), dz = target.getZ()-p.getZ();
-            double distance = Math.sqrt(dx*dx+dz*dz);
-            if (distance > 1.6) {
-                double from = p.getBodyY(.72);
-                double dy = target.getBodyY(.6)-from;
-                for (double r=1.05; r<distance; r+=.24) {
-                    double u=r/distance;
-                    w.spawnParticles(RED,p.getX()+dx*u,from+dy*u+.12*Math.sin(u*Math.PI),
-                            p.getZ()+dz*u,1,.025,.025,.025,0);
-                }
-            }
-            Shake.send(w, p.getPos(), 10.0, 0.3f, 5);
+            w.spawnParticles(ParticleTypes.CRIT, target.getX(), target.getBodyY(0.64), target.getZ(),
+                    4, 0.14, 0.12, 0.14, 0.09);
+            Shake.send(w, p.getPos(), 8.0, 0.22f, 4);
         }
-        w.spawnParticles(RED, target.getX(), target.getBodyY(0.6), target.getZ(), 16, 0.3, 0.3, 0.3, 0.08);
-        w.spawnParticles(ParticleTypes.CRIT, target.getX(), target.getBodyY(0.6), target.getZ(), 8, 0.3, 0.3, 0.3, 0.3);
         if (!target.isAlive()) {
             return;
         }
