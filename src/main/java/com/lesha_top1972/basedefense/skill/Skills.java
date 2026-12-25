@@ -61,6 +61,8 @@ public final class Skills {
         public int counterStart = -1;
         SkillTimeline.Cursor contacts;
         public UUID counterTarget;
+        boolean steppedBack, lunged;
+        double counterFloor = Double.NaN;
 
         Active(Skill skill, int start, int end) {
             this.skill = skill;
@@ -170,6 +172,7 @@ public final class Skills {
             }
             if (a.counterStart >= 0) {                       // контратака «Блок‑Тремора»
                 int age = now - a.counterStart;
+                CounterStep.tick(p, a, age);
                 while (a.contacts.poll(age) >= 0) {
                     BlockTremorSkill.strike(p, a);
                 }

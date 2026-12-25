@@ -43,6 +43,7 @@ final class BlockTremorSkill {
         a.counterStart = victim.getServer().getTicks();
         a.contacts = SkillTimeline.COUNTER.start();
         a.counterTarget = attacker.getUuid();
+        if (victim.isOnGround()) a.counterFloor = victim.getY();
         // ударили сзади или сбоку — разворачиваемся к обидчику
         double dx = attacker.getX() - victim.getX();
         double dz = attacker.getZ() - victim.getZ();
@@ -61,13 +62,22 @@ final class BlockTremorSkill {
         w.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ENTITY_PLAYER_ATTACK_STRONG,
                 SoundCategory.PLAYERS, 1.0f, 0.8f);
         Entity e = a.counterTarget == null ? null : w.getEntity(a.counterTarget);
-        if (!(e instanceof LivingEntity target) || !target.isAlive() || p.squaredDistanceTo(target) > HIT_REACH * HIT_REACH) {
+        if (!(e instanceof LivingEntity target) || !target.isAlive() || !p.canSee(target) || p.squaredDistanceTo(target) > HIT_REACH * HIT_REACH) {
             return;                                           // цель ушла или умерла — кулак бьёт воздух
         }
         if (target.damage(p.getDamageSources().playerAttack(p), DAMAGE)) {
             Skills.sendPhase(p, 2);
+            // Spray from the near face, away from the fist, instead of hiding the sparks inside the mob.
+            var direction = target.getPos().subtract(p.getPos()).multiply(1,0,1).normalize();
+            var contact = target.getPos().subtract(direction.multiply(target.getWidth()*.48));
+            for (int i=-2; i<=2; i++) {
+                double lateral = i*.095;
+                w.spawnParticles(ParticleTypes.CRIT, contact.x, target.getBodyY(.68), contact.z,
+                        0, direction.x*.18-direction.z*lateral, .16-.055*Math.abs(i),
+                        direction.z*.18+direction.x*lateral, 1);
+            }
             w.spawnParticles(ParticleTypes.CRIT, target.getX(), target.getBodyY(0.64), target.getZ(),
-                    4, 0.14, 0.12, 0.14, 0.09);
+                    4, 0.17, 0.14, 0.17, 0.13);
             Shake.send(w, p.getPos(), 8.0, 0.22f, 4);
         }
         if (!target.isAlive()) {

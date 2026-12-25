@@ -1,0 +1,110 @@
+package com.lesha_top1972.basedefense.skill;
+
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.particle.BlockStateParticleEffect;
+import net.minecraft.particle.ParticleTypes;
+import net.minecraft.registry.tag.BlockTags;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvents;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Vec3d;
+
+/** Two discrete, server-authoritative steps. Never chase after the contact frame. */
+final class CounterStep {
+    private CounterStep() {}
+
+    static void tick(ServerPlayerEntity player, Skills.Active cast, int age) {
+        int hit = SkillTimeline.COUNTER.hit(0);
+        boolean back = age >= 4 && age <= hit-4 && !cast.steppedBack;
+        boolean forward = age >= hit-1 && age <= hit && !cast.lunged;
+        if (!back && !forward) return;
+        ServerWorld world = player.getServerWorld();
+        if (player.hasVehicle() || player.hasPassengers() || player.isFallFlying() || player.isSleeping()
+                || player.getAbilities().flying || player.isSwimming() || player.isTouchingWater()
+                || player.isInLava()) return;
+        // Vanilla knockback often leaves the defender above the ground on tick 10.
+        // Only finish the descent over the original floor, never bridge a drop.
+        double rise = player.isOnGround() ? 0 : player.getY() - cast.counterFloor;
+        if (!player.isOnGround() && (back || !(rise >= 0 && rise <= 1.05))) return;
+        if (!(world.getEntity(cast.counterTarget) instanceof LivingEntity enemy)
+                || !enemy.isAlive() || enemy.isSpectator() || !player.canSee(enemy)
+                || player.squaredDistanceTo(enemy) > BlockTremorSkill.HIT_REACH * BlockTremorSkill.HIT_REACH) return;
+
+        Vec3d start = player.getPos().subtract(0,rise,0);
+        Vec3d delta = enemy.getPos().subtract(start);
+        double distance = delta.horizontalLength();
+        if (distance < .01 || Math.abs(delta.y) > 1.5) return;
+        Vec3d axis = new Vec3d(delta.x / distance, 0, delta.z / distance);
+        double gap = .69 + (player.getWidth() + enemy.getWidth()) * .5;
+        double length = back ? Math.min(.85, BlockTremorSkill.HIT_REACH - player.distanceTo(enemy) - .1)
+                             : Math.min(3.65, distance - gap);
+        if (length < .12) return;
+        Vec3d step = axis.multiply((back ? -1 : 1) * length);
+        Vec3d end = sweep(world, player, start, step);
+        if (end.squaredDistanceTo(start) < .12*.12) return;
+
+        if (back) cast.steppedBack = true;
+        else cast.lunged = true;
+        player.networkHandler.requestTeleport(end.x, end.y, end.z, player.getYaw(), player.getPitch());
+        grit(world, start, back ? 3 : 10);
+        grit(world, end, back ? 5 : 7);
+        if (forward) {
+            world.playSound(null, start.x, start.y, start.z, SoundEvents.ENTITY_PLAYER_ATTACK_SWEEP,
+                    SoundCategory.PLAYERS, .66f, .72f);
+            if (start.distanceTo(end) > 1.3) grit(world, start.lerp(end, .42), 3);
+        }
+        var sound = world.getBlockState(BlockPos.ofFloored(end.x,end.y-.05,end.z)).getSoundGroup();
+        world.playSound(null, end.x, end.y, end.z, sound.getStepSound(), SoundCategory.PLAYERS,
+                back ? .52f : .85f, back ? .86f : .72f);
+    }
+
+    private static Vec3d sweep(ServerWorld world, ServerPlayerEntity player, Vec3d start, Vec3d step) {
+        int count = (int)Math.ceil(step.length() / .1);
+        Vec3d last = start;
+        Box origin = player.getBoundingBox().stretch(0,start.y-player.getY(),0);
+        Box previous = origin;
+        for (int i=1; i<=count; i++) {
+            Vec3d offset = step.multiply((double)i/count);
+            Vec3d next = start.add(offset);
+            Box body = origin.offset(offset);
+            Box swept = previous.union(body);
+            if (!world.getWorldBorder().contains(swept.minX,swept.minZ)
+                    || !world.getWorldBorder().contains(swept.maxX,swept.maxZ)) break;
+            boolean unsafe = false;
+            Box area = swept.stretch(0,-.06,0).contract(.001);
+            for (BlockPos pos : BlockPos.iterate(BlockPos.ofFloored(area.minX,area.minY,area.minZ),
+                    BlockPos.ofFloored(area.maxX,area.maxY,area.maxZ))) {
+                if (!world.isChunkLoaded(pos) || dangerous(world.getBlockState(pos))) {
+                    unsafe = true;
+                    break;
+                }
+            }
+            if (unsafe || !world.isSpaceEmpty(player,swept)
+                    || !world.getOtherEntities(player,swept,e -> e instanceof LivingEntity && e.isAlive()
+                            && !e.isSpectator() && !e.getBoundingBox().intersects(player.getBoundingBox())).isEmpty()) break;
+            Box sole = new Box(next.x-.09,next.y-.06,next.z-.09,next.x+.09,next.y,next.z+.09);
+            if (!world.getBlockCollisions(player,sole).iterator().hasNext()) break;
+            previous = body;
+            last = next;
+        }
+        return last;
+    }
+
+    private static boolean dangerous(BlockState s) {
+        return !s.getFluidState().isEmpty() || s.isIn(BlockTags.FIRE) || s.isOf(Blocks.POWDER_SNOW)
+                || s.isOf(Blocks.MAGMA_BLOCK) || s.isOf(Blocks.CACTUS) || s.isOf(Blocks.SWEET_BERRY_BUSH)
+                || s.isOf(Blocks.CAMPFIRE) || s.isOf(Blocks.SOUL_CAMPFIRE) || s.isOf(Blocks.WITHER_ROSE)
+                || s.isOf(Blocks.NETHER_PORTAL) || s.isOf(Blocks.END_PORTAL);
+    }
+
+    private static void grit(ServerWorld world, Vec3d point, int amount) {
+        BlockState floor = world.getBlockState(BlockPos.ofFloored(point.x,point.y-.05,point.z));
+        if (!floor.isAir()) world.spawnParticles(new BlockStateParticleEffect(ParticleTypes.BLOCK, floor),
+                point.x,point.y+.08,point.z,amount,.19,.035,.19,.095);
+    }
+}

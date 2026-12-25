@@ -24,12 +24,23 @@ public abstract class CameraMixin {
     @Shadow
     protected abstract void setRotation(float yaw, float pitch);
 
+    @Shadow
+    protected abstract void setPos(double x, double y, double z);
+
+    @Shadow
+    public abstract net.minecraft.util.math.Vec3d getPos();
+
     @Inject(method = "update", at = @At("TAIL"))
     private void basedefense$shake(BlockView area, Entity focusedEntity, boolean thirdPerson, boolean inverseView,
                                    float tickDelta, CallbackInfo ci) {
         float dy = CameraShake.yaw(tickDelta);
         float dp = CameraShake.pitch(tickDelta);
         if (!inverseView && focusedEntity != null && focusedEntity == net.minecraft.client.MinecraftClient.getInstance().player) {
+            if (!thirdPerson) {
+                float dip = MotionStudio.dip(focusedEntity.getId());
+                var pos = getPos();
+                if (dip != 0) setPos(pos.x, pos.y + dip, pos.z);
+            }
             dy += MotionStudio.camera(focusedEntity.getId(),true,thirdPerson);
             dp += MotionStudio.camera(focusedEntity.getId(),false,thirdPerson);
         }

@@ -65,6 +65,11 @@ public final class MotionStudio {
         return speed==0 ? frame : Math.min(COUNTER.duration(), (frame+(SkillClient.now()-start)*speed)%(COUNTER.duration()+10));
     }
 
+    public static float dip(int id) {
+        if (intensity==0 || SkillClient.skillOf(id)!=Skill.BLOCK_TREMOR.ordinal()) return 0;
+        return Motion.DIP.at(SkillClient.counterTime(id))*intensity*SkillClient.weight(id);
+    }
+
     public static float camera(int id, boolean yaw, boolean third) {
         if (intensity==0 || SkillClient.skillOf(id)<0) return 0;
         float t = SkillClient.counterTime(id);

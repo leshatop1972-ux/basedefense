@@ -159,11 +159,11 @@ final class BlockyArm {
 
     /** Continuous skin strip from hip to ankle. Bend toward the toes, pin the sole. */
     static void leg(AbstractClientPlayerEntity player, boolean right, float hipY, float hipZ,
-                    float footZ, float spread, MatrixStack matrices, VertexConsumerProvider vcp,
+                    float footZ, float lift, float spread, MatrixStack matrices, VertexConsumerProvider vcp,
                     int light, int overlay) {
         float side = right ? -1 : 1;
         Vector3f hip = new Vector3f(side*1.9f, hipY, hipZ);
-        Vector3f ankle = new Vector3f(side*(1.9f+spread), 22, footZ);
+        Vector3f ankle = new Vector3f(side*(1.9f+spread), 22-lift, footZ);
         Vector3f axis = new Vector3f(ankle).sub(hip);
         float bend = (float)Math.sqrt(Math.max(0,25-axis.lengthSquared()*.25f));
         Vector3f pole = perp(new Vector3f(.18f*side,0,-1),axis.normalize(),new Vector3f(0,0,-1));

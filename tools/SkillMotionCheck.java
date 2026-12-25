@@ -53,6 +53,15 @@ public final class SkillMotionCheck {
             arm(sign,1);
             arm(sign,SkillRigKeys.FP_UNIT*SkillRigKeys.FP_LM);
         }
+        int contact = SkillTimeline.COUNTER.hit(0);
+        require(Motion.LEAD_UP.at(9)>2 && Motion.LEAD_UP.at(contact)==0, "plant before contact");
+        require(Motion.REAR_UP.at(contact)>0 && Motion.REAR_UP.at(16)==0, "rear recovery");
+        require(Motion.BANK.at(7)<0 && Motion.BANK.at(13)>0, "weight transfer");
+        require(Motion.FOLLOW.at(contact)==0 && Motion.FOLLOW.at(14)>0, "follow through");
+        for (Motion.Track track : new Motion.Track[]{Motion.REAR, Motion.LEAD, Motion.REAR_UP,
+                Motion.LEAD_UP, Motion.BANK, Motion.FOLLOW, Motion.DIP}) {
+            require(track.at(-1)==0 && track.at(SkillTimeline.COUNTER.duration())==0, "reset");
+        }
         SkillTimeline timeline = new SkillTimeline(55,3,5,12,20,28,33,35,37,39,41,43,45,47,49,52);
         var a = timeline.start();
         var b = timeline.start();

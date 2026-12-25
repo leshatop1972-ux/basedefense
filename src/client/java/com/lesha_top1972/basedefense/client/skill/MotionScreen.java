@@ -19,11 +19,13 @@ final class MotionScreen extends Screen {
             ArmPath.CROSS.shoulder().x(),ArmPath.CROSS.shoulder().y(),ArmPath.CROSS.shoulder().z(),
             ArmPath.CROSS.pole().x(),ArmPath.CROSS.pole().y(),ArmPath.CROSS.pole().z(),
             ArmPath.CROSS.tip().x(),ArmPath.CROSS.tip().y(),ArmPath.CROSS.tip().z(),
-            ArmPath.OFFHAND.x(),ArmPath.OFFHAND.y(),ArmPath.OFFHAND.z()};
+            ArmPath.OFFHAND.x(),ArmPath.OFFHAND.y(),ArmPath.OFFHAND.z(),
+            Motion.REAR, Motion.LEAD, Motion.REAR_UP, Motion.LEAD_UP, Motion.BANK, Motion.FOLLOW, Motion.DIP};
     private static final String[] LABELS = {"Таз","Корпус","Кулак","Защита","Вес","Плечо","Кисть",
             "Отдача","Камера X","Камера Y",
             "1Л плечо X","1Л плечо Y","1Л плечо Z","1Л локоть X","1Л локоть Y","1Л локоть Z",
-            "1Л кулак X","1Л кулак Y","1Л кулак Z","1Л левая X","1Л левая Y","1Л левая Z"};
+            "1Л кулак X","1Л кулак Y","1Л кулак Z","1Л левая X","1Л левая Y","1Л левая Z",
+            "Шаг П","Шаг Л","Подъём П","Подъём Л","Крен","Доводка","Просадка"};
     private record State(int channel, int key, float tick, float[][] curves) {}
     private final ArrayDeque<State> undo = new ArrayDeque<>(), redo = new ArrayDeque<>();
     private int channel, key=1;
@@ -61,8 +63,8 @@ final class MotionScreen extends Screen {
         try {
             if (text.length()>32768) throw new IllegalArgumentException();
             String[] lines=text.strip().split("\\R");
-            if (lines.length!=CHANNELS.length) throw new IllegalArgumentException();
-            float[][] values=new float[lines.length][];
+            if (lines.length!=22 && lines.length!=CHANNELS.length) throw new IllegalArgumentException();
+            float[][] values=snapshot().curves;
             for (int i=0;i<lines.length;i++) {
                 String prefix=LABELS[i]+" = [";
                 if (!lines[i].startsWith(prefix) || !lines[i].endsWith("]")) throw new IllegalArgumentException();
@@ -109,7 +111,7 @@ final class MotionScreen extends Screen {
     private void change(float delta) {
         if (track()==Motion.FIST && track().tick(key)==COUNTER.hit(0)) {status="Тик удара фиксирован";return;}
         checkpoint();
-        track().edit(key,track().value(key)+(channel>=10 ? delta*.2f : delta));
+        track().edit(key,track().value(key)+((channel>=10 && channel<22) || channel>=26 ? delta*.2f : delta));
         seek(track().tick(key));
         status="Локальная правка";
     }

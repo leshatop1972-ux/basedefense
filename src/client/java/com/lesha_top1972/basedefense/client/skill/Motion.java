@@ -60,15 +60,24 @@ final class Motion {
 
     // Values 0, 1, 2 select guard, load, contact. The pelvis initiates the turn.
     static final Track HIPS = new Track(0,0, 2,.28f, 6.9f,1, 9.95f,2, 14,2.04f, 21,.48f, 30,0);
-    static final Track SPINE = new Track(0,0, 2,.12f, 8.2f,1, 10.65f,2, 14,2.06f, 20,.74f, 30,0);
-    static final Track FIST = new Track(0,0, 2,0, 8.75f,1, 9.55f,1.16f, 10.55f,1.86f, COUNTER.hit(0),2, 14,2.025f, 18,.68f, 25,0);
+    static final Track SPINE = new Track(0,0, 2,.12f, 8.2f,1, 10.65f,2, 14,2.14f, 20,.64f, 30,0);
+    static final Track FIST = new Track(0,0, 2,0, 8.75f,1, 9.55f,1.16f, 10.55f,1.86f, COUNTER.hit(0),2, 14,1.68f, 18,.34f, 25,0);
     static final Track GUARD = new Track(0,0, 2,.5f, 7,1, 10.3f,2, 14,1.9f, 22,0);
-    static final Track TRANSFER = new Track(0,0, 2,.65f, 7,1.85f, 8.6f,1.35f, 10.75f,-3.1f, 13,-3.32f, 22,.16f, 30,0);
+    static final Track TRANSFER = new Track(0,0, 2,.65f, 7,2.38f, 8.6f,1.35f, 10.75f,-3.1f, 13,-3.65f, 22,.16f, 30,0);
     static final Track SHOULDER = new Track(0,0, 2,.4f, 8.6f,1f, 11,-1.85f, 14,-1.9f, 21,.22f, 30,0);
     static final Track WRIST = new Track(0,0, 8,-.14f, 10,.12f, 11,.38f, 14,.4f, 21,.2f, 28,0);
     static final Track RECOIL = new Track(0,0, 1.6f,-.19f, 5,0, 11,.04f, 14,.065f, 24,0);
-    static final Track YAW = new Track(0,0, 2,.6f, 8.4f,3.35f, 10.85f,-2.55f, 13,-2.75f, 18,.38f, 29,0);
-    static final Track PITCH = new Track(0,0, 1.5f,-1.3f, 7,.65f, 10.85f,-.96f, 13,.53f, 18,-.16f, 26,0);
+    static final Track YAW = new Track(0,0, 2,.6f, 8.4f,5.6f, 10.85f,-1.85f, 13,-4.35f, 18,.38f, 29,0);
+    static final Track PITCH = new Track(0,0, 1.5f,-1.3f, 7,2.45f, 10.85f,-1.65f, 13,1.45f, 18,-.16f, 26,0);
+
+    // Step back onto the rear foot, drive off it, plant the lead foot and catch up.
+    static final Track REAR = new Track(0,0, 2,0, 5.5f,2, 9,2, 13,0, 16,-2.4f, 25,0);
+    static final Track LEAD = new Track(0,0, 6,1.5f, 8,1.1f, 10.6f,-3.5f, 17,-3.5f, 24,0);
+    static final Track REAR_UP = new Track(0,0, 1,0, 3.6f,1.7f, 5.5f,0, 9,0, 12,1.25f, 16,0, 26,0);
+    static final Track LEAD_UP = new Track(0,0, 6,0, 8.8f,2.7f, 10.6f,0, 17,0, 20,1.55f, 24,0);
+    static final Track BANK = new Track(0,0, 3,-.085f, 7.5f,-.2f, 10,.035f, 13,.21f, 19,-.045f, 27,0);
+    static final Track FOLLOW = new Track(0,0, 11,0, 14,1, 19,0);
+    static final Track DIP = new Track(0,0, 2,-.035f, 7,-.16f, 10,-.02f, 12,-.095f, 19,-.02f, 27,0);
 
     // Sample in real animation time: the shoulder absorbs load even during hit stop.
     private static final Track IMPACT = new Track(0,0, .85f,1, 2.3f,-.16f, 4.5f,0);

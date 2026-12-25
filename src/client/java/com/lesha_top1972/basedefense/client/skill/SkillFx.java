@@ -76,7 +76,7 @@ final class SkillFx {
     }
 
     private static float fade(float age) {
-        float x = 1f - age / 1.5f;
-        return x <= 0f ? 0f : x * x * .17f;
+        float x = 1f - age / 2f;
+        return x <= 0f ? 0f : x * x * .26f;
     }
 }

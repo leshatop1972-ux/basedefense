@@ -54,7 +54,7 @@ public final class SkillRig {
         boolean planted, torso;
         final Vector3f neck = new Vector3f();
         float pelvis;
-        float hipY, hipZ, stance;
+        float hipY, hipZ, stance, leftFoot, rightFoot, leftLift, rightLift;
         /** Шлейф кулака: {время, кулак xyz, основание xyz}. */
         final ArrayDeque<float[]> trail = new ArrayDeque<>();
     }
@@ -152,6 +152,7 @@ public final class SkillRig {
         float[] v = pose(SkillRigKeys.TP, skill, w, ct, 1.2f * SkillClient.pulse(id), 26);
 
         float walk = MathHelper.clamp(1f - pl.limbAnimator.getSpeed() * 1.5f, 0f, 1f);   // на ходу ноги — свои
+        if (ct >= 0 && ct < 24 && pl.isOnGround() && !pl.isSneaking()) walk = 1;
         float legL = v[20] * walk;
         float legR = v[21] * walk;
         float drop = 12f * (1f - MathHelper.cos((Math.abs(legL) + Math.abs(legR)) * 0.5f)) + v[24] * walk;
@@ -167,10 +168,15 @@ public final class SkillRig {
         st.hipY = hipY;
         st.hipZ = hipZ;
         st.stance = w*(skill == Skill.BLOCK_TREMOR.ordinal() ? 1f : .55f);
+        st.leftFoot = -3.2f*st.stance + Motion.LEAD.at(ct)*w;
+        st.rightFoot = 2.6f*st.stance + Motion.REAR.at(ct)*w;
+        st.leftLift = Motion.LEAD_UP.at(ct)*w;
+        st.rightLift = Motion.REAR_UP.at(ct)*w;
         float impact = SkillClient.impact(id)*w;
         float lean = v[18] + model.body.pitch - .042f*impact;
         float twist = v[19];
-        Matrix3f r = new Matrix3f().rotateY(twist).rotateX(lean);
+        float bank = Motion.BANK.at(ct)*w;
+        Matrix3f r = new Matrix3f().rotateZ(bank).rotateY(twist).rotateX(lean);
         Vector3f neck = new Vector3f(0, hipY, hipZ).add(r.transform(new Vector3f(0, -12, 0)));
         st.torso = st.planted && pl.getEquippedStack(net.minecraft.entity.EquipmentSlot.CHEST).isEmpty();
         st.neck.set(neck);
@@ -193,6 +199,10 @@ public final class SkillRig {
         tR.x += (neck.x-1.2f-tR.x)*extension;
         // Compensate for the deeper lean so the cross stays at shoulder height.
         tR.y += (jR.y-.65f-tR.y)*extension;
+        tR.z += (jR.z-9.15f-tR.z)*extension;
+        float follow = Motion.FOLLOW.at(ct)*w;
+        tR.add(3.2f*follow, 1.25f*follow, 1.7f*follow);
+        tL.add(1.25f*extension, 1.5f*extension, 2.1f*extension);
         Vector3f forward = r.transform(new Vector3f(0,0,-1));
         r.transform(st.outR.set(-1, 0, 0));
         r.transform(st.outL.set(1, 0, 0));
@@ -204,7 +214,7 @@ public final class SkillRig {
         model.body.pivotZ = neck.z;
         model.body.pitch = lean;
         model.body.yaw = twist;
-        model.body.roll = 0f;
+        model.body.roll = bank;
         model.head.pivotX = neck.x;
         model.head.pivotY = neck.y;
         model.head.pivotZ = neck.z;
@@ -236,8 +246,8 @@ public final class SkillRig {
         model.rightLeg.roll += v[23] * walk;
         if (armoredLegs) {
             // Keep vanilla armor layers, dyes, trims and glint on the same axes as the skin.
-            fitGreave(model.leftLeg, hipZ, -3.2f*st.stance, -.085f*st.stance);
-            fitGreave(model.rightLeg, hipZ, 2.6f*st.stance, .085f*st.stance);
+            fitGreave(model.leftLeg, hipZ, st.leftFoot,st.leftLift, -.085f*st.stance);
+            fitGreave(model.rightLeg, hipZ, st.rightFoot,st.rightLift, .085f*st.stance);
         }
         pm.jacket.copyTransform(model.body);
         pm.rightSleeve.visible = false;
@@ -247,11 +257,11 @@ public final class SkillRig {
         st.posed = true;
     }
 
-    private static void fitGreave(ModelPart leg, float hipZ, float footZ, float roll) {
+    private static void fitGreave(ModelPart leg, float hipZ, float footZ, float lift, float roll) {
         leg.pivotZ = hipZ;
         leg.yaw = 0;
         leg.roll = roll;
-        float dy = (24f - leg.pivotY) / MathHelper.cos(roll);
+        float dy = (24f - lift*.65f - leg.pivotY) / MathHelper.cos(roll);
         float dz = footZ - hipZ;
         leg.pitch = (float)Math.atan2(dz, dy);
         leg.yScale = (float)Math.hypot(dy, dz) / 12f;
@@ -300,8 +310,8 @@ public final class SkillRig {
         matrices.scale(1f / 16f, 1f / 16f, 1f / 16f);
         if (st.torso && !pl.isInvisible()) BlockyArm.torso(pl,st,matrices,vcp,light,overlay);
         if (st.planted && !pl.isInvisible()) {
-            BlockyArm.leg(pl,true,st.hipY,st.hipZ,2.6f*st.stance,.85f*st.stance,matrices,vcp,light,overlay);
-            BlockyArm.leg(pl,false,st.hipY,st.hipZ,-3.2f*st.stance,.85f*st.stance,matrices,vcp,light,overlay);
+            BlockyArm.leg(pl,true,st.hipY,st.hipZ,st.rightFoot,st.rightLift,.85f*st.stance,matrices,vcp,light,overlay);
+            BlockyArm.leg(pl,false,st.hipY,st.hipZ,st.leftFoot,st.leftLift,.85f*st.stance,matrices,vcp,light,overlay);
         }
         BlockyArm.draw(pl, st.r, 1f, true, 1f, 1f, matrices, vcp, light, overlay);
         BlockyArm.draw(pl, st.l, 1f, false, 1f, 1f, matrices, vcp, light, overlay);
@@ -309,7 +319,7 @@ public final class SkillRig {
             float now = pl.age + tickDelta;
             float ct = st.counter;
             int rgb = Skill.BLOCK_TREMOR.color;
-            if (ct >= 9f && ct <= 11.5f) {                 // шлейф правого кулака — только на самом ударе
+            if (ct >= 9f && ct <= 13f) {                 // шлейф правого кулака — только на самом ударе
                 float[] last = st.trail.peekLast();
                 if (last == null || now - last[0] > 0.04f) {
                     Vector3f t = st.r.t;
@@ -317,7 +327,7 @@ public final class SkillRig {
                     st.trail.addLast(new float[]{now, t.x, t.y, t.z, b.x, b.y, b.z});
                 }
             }
-            while (!st.trail.isEmpty() && now - st.trail.peekFirst()[0] > 1.5f) {
+            while (!st.trail.isEmpty() && now - st.trail.peekFirst()[0] > 2f) {
                 st.trail.removeFirst();
             }
             if (st.trail.size() >= 2) {
