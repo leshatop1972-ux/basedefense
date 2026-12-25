@@ -408,7 +408,6 @@
   "hud.basedefense.ancient_power": "Ancient Power",
   "subtitles.basedefense.katana.block": "Katana blocks",
   "subtitles.basedefense.katana.rift": "Space is cut",
-  "tooltip.basedefense.raincoat": "Rain and snow don't make you colder",
   "item.basedefense.tiger_cleaver": "Thunder Tiger's Cleaver",
   "item.basedefense.tiger_cleaver.rounds": "Rounds: %s / %s",
   "item.basedefense.tiger_cleaver.tip1": "LMB - 3-hit combo: 6 / 6 / 9, applies Tremor",
