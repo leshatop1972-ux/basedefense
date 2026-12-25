@@ -1,5 +1,7 @@
 package com.lesha_top1972.basedefense.client.skill;
 
+import static com.lesha_top1972.basedefense.skill.SkillTimeline.COUNTER;
+
 import com.lesha_top1972.basedefense.skill.Skill;
 import com.mojang.brigadier.arguments.FloatArgumentType;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
@@ -29,7 +31,7 @@ public final class MotionStudio {
                 .then(literal("stop").executes(c -> stop()))
                 .then(literal("block").executes(c -> show(Skill.BLOCK,-1,0)))
                 .then(literal("guard").executes(c -> show(Skill.BLOCK_TREMOR,-1,0)))
-                .then(literal("frame").then(argument("tick",FloatArgumentType.floatArg(0,30))
+                .then(literal("frame").then(argument("tick",FloatArgumentType.floatArg(0,COUNTER.duration()))
                     .executes(c -> show(Skill.BLOCK_TREMOR,FloatArgumentType.getFloat(c,"tick"),0))))
                 .then(literal("play").executes(c -> show(Skill.BLOCK_TREMOR,0,1))
                     .then(argument("speed",FloatArgumentType.floatArg(.1f,2))
@@ -60,7 +62,7 @@ public final class MotionStudio {
     }
 
     static float time() {
-        return speed==0 ? frame : Math.min(30, ((SkillClient.now()-start)*speed)%40);
+        return speed==0 ? frame : Math.min(COUNTER.duration(), (frame+(SkillClient.now()-start)*speed)%(COUNTER.duration()+10));
     }
 
     public static float camera(int id, boolean yaw, boolean third) {

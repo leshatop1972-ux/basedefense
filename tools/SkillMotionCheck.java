@@ -1,0 +1,73 @@
+package com.lesha_top1972.basedefense.client.skill;
+
+import com.lesha_top1972.basedefense.skill.SkillTimeline;
+import org.joml.Vector3f;
+
+/**
+ * Headless regression checks. Compile and run with the Loom client runtime
+ * classpath, including compiled main and client classes. No world required.
+ */
+public final class SkillMotionCheck {
+    private static void require(boolean valid, String name) {
+        if (!valid) throw new AssertionError(name);
+    }
+
+    private static void arm(int sign, float scale) {
+        Vector3f shoulder = new Vector3f();
+        Vector3f forward = new Vector3f(0,0,-1);
+        Vector3f outer = new Vector3f(sign,0,0);
+        Vector3f pole = new Vector3f(.45f*sign,1,-.15f);
+        Vector3f previous = null;
+        // Move straight through alignment with the elbow hint, at maximum
+        // twist. A projected pole alone flips at the midpoint.
+        for (int i=-500; i<=500; i++) {
+            Vector3f tip = new Vector3f(pole).add(sign*i*.001f,0,0).normalize().mul(6*scale);
+            BlockyArm.Sol arm = new BlockyArm.Sol();
+            arm.wrist = sign*3f;
+            BlockyArm.solve(shoulder,tip,pole,forward,outer,scale,1,arm);
+            require(arm.valid, "non-finite solution");
+            Vector3f upper = new Vector3f(arm.e).sub(arm.s);
+            Vector3f lower = new Vector3f(arm.t).sub(arm.e);
+            require(Math.abs(upper.length()-4*scale)<.0001f, "upper arm length");
+            require(Math.abs(lower.length()-6*scale)<.0001f, "forearm length");
+            upper.normalize();
+            lower.normalize();
+            require(Math.abs(upper.dot(arm.side))<.0001f, "shoulder shear");
+            require(Math.abs(lower.dot(arm.foreSide))<.0001f, "forearm shear");
+            Vector3f untwisted = new org.joml.Quaternionf().rotationTo(upper,lower)
+                    .transform(new Vector3f(arm.side));
+            require(untwisted.angle(arm.foreSide)<=BlockyArm.MAX_ROLL+.001f, "wrist roll");
+            if (previous!=null) require(previous.dot(arm.foreSide)>.999f, "pole flip");
+            previous = arm.foreSide;
+        }
+        for (float length : new float[]{0,.001f,1,9,10,100}) {
+            var result = BlockyArm.solve(shoulder,new Vector3f(0,0,-length*scale),pole,
+                    forward,outer,scale,1,new BlockyArm.Sol());
+            require(result.valid, "unreachable goal");
+            require(result.e.angle(new Vector3f(result.t).sub(result.e))<=BlockyArm.MAX_FLEX+.001, "flex");
+        }
+    }
+
+    public static void main(String[] args) {
+        for (int sign : new int[]{-1,1}) {
+            arm(sign,1);
+            arm(sign,SkillRigKeys.FP_UNIT*SkillRigKeys.FP_LM);
+        }
+        SkillTimeline timeline = new SkillTimeline(55,3,5,12,20,28,33,35,37,39,41,43,45,47,49,52);
+        var a = timeline.start();
+        var b = timeline.start();
+        require(a.poll(2)==-1 && a.poll(3)==0 && a.poll(3)==-1, "duplicate marker");
+        for (int i=1; i<timeline.count(); i++) require(a.poll(54)==i, "skipped marker");
+        require(a.poll(55)==-1 && b.poll(3)==0, "cast isolation");
+        for (int confirmation=-1; confirmation<=18; confirmation++) {
+            float previous = -1;
+            for (int i=0; i<=3000; i++) {
+                float t = i/100f;
+                float sampled = Motion.contactTime(t,confirmation);
+                require(sampled>=previous && sampled<=t+.0001f, "clock rewind");
+                previous = sampled;
+            }
+        }
+        System.out.println("Skill motion checks passed");
+    }
+}

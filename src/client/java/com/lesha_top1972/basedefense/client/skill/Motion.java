@@ -1,5 +1,7 @@
 package com.lesha_top1972.basedefense.client.skill;
 
+import static com.lesha_top1972.basedefense.skill.SkillTimeline.COUNTER;
+
 /** A scalar track in fractional server ticks. No mutable playback cursor: safe for
  * multiple players, render passes, slow motion and backward scrubbing. */
 final class Motion {
@@ -13,10 +15,16 @@ final class Motion {
         float value(int key) { return keys[key*2+1]; }
         void reset() { System.arraycopy(defaults,0,keys,0,keys.length); }
         float[] snapshot() { return keys.clone(); }
+        boolean accepts(int i, float value) {
+            if (!Float.isFinite(value)) return false;
+            if ((i&1)==0 || i==1 || i==keys.length-1 || (this==FIST && tick(i/2)==COUNTER.hit(0)))
+                return value==defaults[i];
+            return value>=defaults[i]-.35f && value<=defaults[i]+.35f;
+        }
         void edit(int key, float v) {
             if (key<=0 || key>=count()-1 || !Float.isFinite(v)) return;
             int i=key*2+1;
-            if (this==FIST && tick(key)==11) return; // keep the server contact pose locked
+            if (this==FIST && tick(key)==COUNTER.hit(0)) return; // keep the server contact pose locked
             keys[i]=Math.max(defaults[i]-.35f,Math.min(defaults[i]+.35f,v));
         }
         Track(float... pairs) {
@@ -53,7 +61,7 @@ final class Motion {
     // Values 0, 1, 2 select guard, load, contact. The pelvis initiates the turn.
     static final Track HIPS = new Track(0,0, 2,.28f, 6.9f,1, 9.95f,2, 14,2.04f, 21,.48f, 30,0);
     static final Track SPINE = new Track(0,0, 2,.12f, 8.2f,1, 10.65f,2, 14,2.06f, 20,.74f, 30,0);
-    static final Track FIST = new Track(0,0, 2,0, 8.75f,1, 9.55f,1.16f, 10.55f,1.86f, 11,2, 14,2.025f, 18,.68f, 25,0);
+    static final Track FIST = new Track(0,0, 2,0, 8.75f,1, 9.55f,1.16f, 10.55f,1.86f, COUNTER.hit(0),2, 14,2.025f, 18,.68f, 25,0);
     static final Track GUARD = new Track(0,0, 2,.5f, 7,1, 10.3f,2, 14,1.9f, 22,0);
     static final Track TRANSFER = new Track(0,0, 2,.65f, 7,1.85f, 8.6f,1.35f, 10.75f,-3.1f, 13,-3.32f, 22,.16f, 30,0);
     static final Track SHOULDER = new Track(0,0, 2,.4f, 8.6f,1f, 11,-1.85f, 14,-1.9f, 21,.22f, 30,0);
@@ -65,13 +73,13 @@ final class Motion {
     // Sample in real animation time: the shoulder absorbs load even during hit stop.
     private static final Track IMPACT = new Track(0,0, .85f,1, 2.3f,-.16f, 4.5f,0);
     static float impact(float t, float confirmedAt) {
-        return confirmedAt < 0 || confirmedAt > 14 ? 0 : IMPACT.at(t-Math.max(11,confirmedAt));
+        return confirmedAt < 0 || confirmedAt > 14 ? 0 : IMPACT.at(t-Math.max(COUNTER.hit(0),confirmedAt));
     }
 
     static float contactTime(float t, float confirmedAt) {
-        if (confirmedAt < 0 || confirmedAt > 14 || t < 11 || t >= 18) return t;
+        if (confirmedAt < 0 || confirmedAt > 14 || t < COUNTER.hit(0) || t >= 18) return t;
         // Never rewind a punch when the confirmation arrives late.
-        float start = Math.max(11,confirmedAt);
+        float start = Math.max(COUNTER.hit(0),confirmedAt);
         if (t <= start) return t;
         return t < start+1.6f ? start : start+(t-start-1.6f)*(18-start)/(18-start-1.6f);
     }
@@ -84,7 +92,7 @@ final class Motion {
             float g = poses[SkillRigKeys.BT_GUARD][i], a = poses[SkillRigKeys.BT_WIND][i];
             float b = poses[SkillRigKeys.BT_STRIKE][i], value;
             if (p <= 1) value = g+(a-g)*p;
-            else if (i<9 && p<2 && t<=11) {
+            else if (i<9 && p<2 && t<=COUNTER.hit(0)) {
                 float u=p-1;
                 value = a*(1-u)*(1-u)+2*u*(1-u)*poses[SkillRigKeys.BT_MID][i]+b*u*u;
             } else value = a+(b-a)*(p-1);

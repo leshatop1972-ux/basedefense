@@ -51,23 +51,26 @@ def rot_to(a, b):
     return rot_axis(ax / s, math.atan2(s, c))
 
 
-def solve(S, T, pole, unit, lm=1.0):
+def solve(S, T, pole, unit, lm=1.0, forward=(0, 0, -1), wrist=0.0):
     """Плечо S, цель T (конец кулака), pole — куда смотрит локоть → dict(S, E, T, k)."""
     S, T, pole = (np.asarray(x, float) for x in (S, T, pole))
     a0, b0 = UP * lm * unit, FORE * lm * unit
     d = T - S
-    if np.dot(d, d) < 1e-10:
-        d = np.array([0., 1e-5, 0.])
+    forward = np.asarray(forward, float)
     dist = float(np.linalg.norm(d))
     k = 1.0
     a, b = a0, b0
-    dc = max(abs(a - b) + 1e-4, min(dist, (a + b) * 0.999))
-    dn = d / dist
+    limit = math.sqrt(a*a+b*b+2*a*b*math.cos(math.radians(145)))
+    dc = max(limit, min(dist, (a + b) * 0.999))
+    dn = d / dist if dist >= 1e-6 else forward
     ca = max(-1.0, min(1.0, (a * a + dc * dc - b * b) / (2 * a * dc)))
     sa = math.sqrt(max(0.0, 1 - ca * ca))
-    p = perp(pole, dn, np.array([0.0, -1.0, 0.0]))
+    aim = rot_to(forward, dn)
+    bend = aim @ perp(pole, forward, np.array([1., 0., 0.]))
+    steer = nrm(pole)
+    p = nrm(bend + .72 * (steer - dn * np.dot(dn, steer)))
     E = S + dn * (a * ca) + p * (a * sa)
-    return dict(S=S, E=E, T=S + dn * dc, k=k, a=a, b=b)
+    return dict(S=S, E=E, T=S + dn * dc, k=k, a=a, b=b, aim=aim, dn=dn, wrist=np.clip(wrist,-math.radians(48),math.radians(48)))
 
 
 def flat(c, u, s, hw, hd):
@@ -82,12 +85,13 @@ def mesh(sol, outer, unit, right, wscale=1.0, lm=1.0, slim=False, infl=0.0, slee
     u2v = T - E
     fl = float(np.linalg.norm(u2v))
     u2 = nrm(u2v)
-    s1 = perp(np.asarray(outer, float), u1, np.array([1.0, 0, 0]))
-    s2 = rot_to(u1, u2) @ s1
+    side = sol["aim"] @ np.asarray(outer, float)
+    s1 = rot_to(sol["dn"], u1) @ side
+    s2 = rot_axis(u2, sol["wrist"]) @ rot_to(sol["dn"], u2) @ side
     hw = ((1.5 if slim else 2.0) * wscale + infl) * unit
     hd = (2.0 * wscale + infl) * unit
     mid = nrm(u1 + u2)
-    sm = rot_to(u1, mid) @ s1
+    sm = rot_axis(mid, sol["wrist"]*.5) @ rot_to(sol["dn"], mid) @ side
     rings = [
         (flat(S - u1 * (CAP * lm * unit), u1, s1, hw, hd), 0.0),
         (flat(E, u1, s1, hw, hd), 5.75),

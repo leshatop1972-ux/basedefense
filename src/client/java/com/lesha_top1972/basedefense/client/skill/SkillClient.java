@@ -1,5 +1,7 @@
 package com.lesha_top1972.basedefense.client.skill;
 
+import static com.lesha_top1972.basedefense.skill.SkillTimeline.COUNTER;
+
 import com.lesha_top1972.basedefense.skill.Skill;
 import com.lesha_top1972.basedefense.skill.SkillEffects;
 import com.lesha_top1972.basedefense.skill.Skills;
@@ -113,7 +115,7 @@ public final class SkillClient {
                 Anim a = ANIMS.get(id);
                 if (a != null && phase == 1) {
                     a.counter = ticks;
-                    a.end = ticks + 30;
+                    a.end = ticks + COUNTER.duration();
                     a.confirmedAt = -1;
                 } else if (a != null && phase == 2) {
                     a.confirmedAt = now()-a.counter;
@@ -249,7 +251,7 @@ public final class SkillClient {
         Anim a = ANIMS.get(entityId);
         if (a != null) return Motion.impact(now()-a.counter, a.confirmedAt);
         return MotionStudio.skill(entityId) == Skill.BLOCK_TREMOR.ordinal()
-                ? Motion.impact(MotionStudio.time(),11) : 0;
+                ? Motion.impact(MotionStudio.time(),COUNTER.hit(0)) : 0;
     }
 
     public static float counterTime(int entityId) {
@@ -259,7 +261,7 @@ public final class SkillClient {
             return -1f;
         }
         float t = now() - a.counter;
-        return t < 0f || t > 30f ? -1f : Motion.contactTime(t,a.confirmedAt);
+        return t < 0f || t > COUNTER.duration() ? -1f : Motion.contactTime(t,a.confirmedAt);
     }
 
     /** Сколько тиков осталось до конца перезарядки (0 — готов). */

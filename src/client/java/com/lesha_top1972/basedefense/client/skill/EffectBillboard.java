@@ -27,7 +27,7 @@ import java.util.WeakHashMap;
 public final class EffectBillboard {
     private record Badge(Identifier texture, String text, int priority) {}
     private static final Map<LivingEntity, List<Badge>> ACTIVE = new WeakHashMap<>();
-    private static final float PIXEL = .014f;
+    private static final float PIXEL = .0154f;
     private static final int ICON = 10;
     private static final int STEP = 15;
     private static final int COLUMNS = 4;

@@ -176,8 +176,8 @@ def tp_solve(v):
     hip = v3(0, 12 + drop, 0)
     neck = hip + R @ v3(0, -12, 0)
     sR, sL = neck + R @ SH_R, neck + R @ SH_L
-    right = BA.solve(sR, neck + R @ (g_r + h_r * TIP), R @ POLE_R, 1.0, 1.0)
-    left = BA.solve(sL, neck + R @ (g_l + h_l * TIP), R @ POLE_L, 1.0, 1.0)
+    right = BA.solve(sR, neck + R @ (g_r + h_r * TIP), R @ POLE_R, 1.0, 1.0, R @ v3(0, 0, -1))
+    left = BA.solve(sL, neck + R @ (g_l + h_l * TIP), R @ POLE_L, 1.0, 1.0, R @ v3(0, 0, -1))
     return dict(R=R, neck=neck, hip=hip, right=right, left=left, bn_r=R @ b_r, bn_l=R @ b_l, out_r=R @ v3(-1, 0, 0),
                 out_l=R @ v3(1, 0, 0), ll=ll, lr=lr, lroll=lroll, rroll=rroll)
 

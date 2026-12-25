@@ -59,7 +59,7 @@ public final class Skills {
         public int lastHit = -100;
         /** «Блок‑Тремор»: тик начала контратаки (−1 — её нет), ударила ли уже, и кого бьёт. */
         public int counterStart = -1;
-        public boolean counterHit;
+        SkillTimeline.Cursor contacts;
         public UUID counterTarget;
 
         Active(Skill skill, int start, int end) {
@@ -170,11 +170,10 @@ public final class Skills {
             }
             if (a.counterStart >= 0) {                       // контратака «Блок‑Тремора»
                 int age = now - a.counterStart;
-                if (!a.counterHit && age >= BlockTremorSkill.HIT_TICK) {
-                    a.counterHit = true;
+                while (a.contacts.poll(age) >= 0) {
                     BlockTremorSkill.strike(p, a);
                 }
-                if (age >= BlockTremorSkill.COUNTER_TICKS) {
+                if (age >= SkillTimeline.COUNTER.duration()) {
                     a.counterStart = -1;
                     a.end = now;                             // контратака отыграла — стойка сбрасывается
                 }

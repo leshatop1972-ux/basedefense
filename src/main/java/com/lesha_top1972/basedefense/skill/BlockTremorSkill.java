@@ -14,7 +14,7 @@ import net.minecraft.util.math.MathHelper;
 
 /**
  * «Блок‑Тремор»: стойка до 4 с (урон не снижается). Удар по игроку запускает контратаку кулаком (30 тиков):
- * реакция 0–2, замах 2–8, разгон и удар (урон в {@link #HIT_TICK}), возвращение к 30‑му. После контратаки стойка сбрасывается.
+ * реакция 0–2, замах 2–8, разгон и удар (урон в {@link SkillTimeline#COUNTER}), возвращение к 30‑му. После контратаки стойка сбрасывается.
  * Контратака: 10 урона, 6 Тремора, «Провокация тремора» (сработает, если на цели набралось ≥10).
  * Во время контратаки новые не запускаются. Если удар принят, а достать обидчика нельзя, стойка тоже сбрасывается.
  */
@@ -22,9 +22,6 @@ final class BlockTremorSkill {
 
     static final float DAMAGE = 10f;
     static final int TREMOR = 6;
-    static final int COUNTER_TICKS = 30;
-    /** На каком тике контратаки кулак попадает: замах 2–8, разгон 8.6–11.5, попадание на 11‑м (0.55 с). */
-    static final int HIT_TICK = 11;
     /** Контратака начинается, только если ударивший не дальше этого (блоков). */
     static final double START_REACH = 4.5;
     /** …и кулак достаёт цель, если она не дальше этого к моменту удара. */
@@ -44,7 +41,7 @@ final class BlockTremorSkill {
             return;
         }
         a.counterStart = victim.getServer().getTicks();
-        a.counterHit = false;
+        a.contacts = SkillTimeline.COUNTER.start();
         a.counterTarget = attacker.getUuid();
         // ударили сзади или сбоку — разворачиваемся к обидчику
         double dx = attacker.getX() - victim.getX();
@@ -58,7 +55,7 @@ final class BlockTremorSkill {
         Skills.sendPhase(victim, 1);
     }
 
-    /** Кулак попал (вызывается на тике HIT_TICK контратаки). */
+    /** Кулак попал (вызывается на отметке контакта контратаки). */
     static void strike(ServerPlayerEntity p, Skills.Active a) {
         ServerWorld w = p.getServerWorld();
         w.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ENTITY_PLAYER_ATTACK_STRONG,

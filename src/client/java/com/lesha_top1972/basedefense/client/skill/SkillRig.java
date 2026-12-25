@@ -193,10 +193,11 @@ public final class SkillRig {
         tR.x += (neck.x-1.2f-tR.x)*extension;
         // Compensate for the deeper lean so the cross stays at shoulder height.
         tR.y += (jR.y-.65f-tR.y)*extension;
-        BlockyArm.solve(jR, tR, r.transform(vec(SkillRigKeys.POLE_R)), 1f, 1f, st.r);
-        BlockyArm.solve(jL, tL, r.transform(vec(SkillRigKeys.POLE_L)), 1f, 1f, st.l);
+        Vector3f forward = r.transform(new Vector3f(0,0,-1));
         r.transform(st.outR.set(-1, 0, 0));
         r.transform(st.outL.set(1, 0, 0));
+        BlockyArm.solve(jR,tR,r.transform(vec(SkillRigKeys.POLE_R)),forward,st.outR,1,1,st.r);
+        BlockyArm.solve(jL,tL,r.transform(vec(SkillRigKeys.POLE_L)),forward,st.outL,1,1,st.l);
 
         model.body.pivotX = neck.x;
         model.body.pivotY = neck.y;
@@ -211,13 +212,12 @@ public final class SkillRig {
         DIRTY.add(model);
         // ванильные руки спрятаны (рисует SkillArmsFeature); их поворот — от плеча к локтю и вдвое короче:
         // так наплечники брони и рукава одежды садятся на плечо
-        Vector3f xRef = r.transform(new Vector3f(1, 0, 0));
         Matrix3f m = new Matrix3f();
         Vector3f eu = new Vector3f();
-        basis(new Vector3f(st.r.e).sub(st.r.s), xRef, m);
+        basis(new Vector3f(st.r.e).sub(st.r.s), new Vector3f(st.r.side).negate(), m);
         euler(m, eu);
         set(new Vector3f(jR).add(m.getColumn(0, new Vector3f())), eu, model.rightArm);
-        basis(new Vector3f(st.l.e).sub(st.l.s), xRef, m);
+        basis(new Vector3f(st.l.e).sub(st.l.s), st.l.side, m);
         euler(m, eu);
         set(new Vector3f(jL).sub(m.getColumn(0, new Vector3f())), eu, model.leftArm);
         model.rightArm.yScale = 0.5f;
@@ -303,8 +303,8 @@ public final class SkillRig {
             BlockyArm.leg(pl,true,st.hipY,st.hipZ,2.6f*st.stance,.85f*st.stance,matrices,vcp,light,overlay);
             BlockyArm.leg(pl,false,st.hipY,st.hipZ,-3.2f*st.stance,.85f*st.stance,matrices,vcp,light,overlay);
         }
-        BlockyArm.draw(pl, st.r, st.outR, 1f, true, 1f, 1f, matrices, vcp, light, overlay);
-        BlockyArm.draw(pl, st.l, st.outL, 1f, false, 1f, 1f, matrices, vcp, light, overlay);
+        BlockyArm.draw(pl, st.r, 1f, true, 1f, 1f, matrices, vcp, light, overlay);
+        BlockyArm.draw(pl, st.l, 1f, false, 1f, 1f, matrices, vcp, light, overlay);
         if (st.skill == Skill.BLOCK_TREMOR.ordinal() && !pl.isInvisible()) {
             float now = pl.age + tickDelta;
             float ct = st.counter;
@@ -396,11 +396,12 @@ public final class SkillRig {
             ArmPath.soften(shoulder,tR,unit,lm);
             ArmPath.soften(left,tL,unit,lm);
         }
-        BlockyArm.solve(shoulder, tR, pole, unit, lm, FP_R);
-        BlockyArm.solve(left, tL, vec(SkillRigKeys.FP_POLE_L), unit, lm, FP_L);
-        BlockyArm.draw(player, FP_R, new Vector3f(1, 0, 0), unit, true, SkillRigKeys.FP_WIDTH, lm, matrices, vcp, light,
+        Vector3f forward = new Vector3f(0,0,-1);
+        BlockyArm.solve(shoulder,tR,pole,forward,new Vector3f(1,0,0),unit,lm,FP_R);
+        BlockyArm.solve(left, tL, vec(SkillRigKeys.FP_POLE_L), forward, new Vector3f(-1,0,0), unit, lm, FP_L);
+        BlockyArm.draw(player, FP_R, unit, true, SkillRigKeys.FP_WIDTH, lm, matrices, vcp, light,
                 OverlayTexture.DEFAULT_UV);
-        BlockyArm.draw(player, FP_L, new Vector3f(-1, 0, 0), unit, false, SkillRigKeys.FP_WIDTH, lm, matrices, vcp, light,
+        BlockyArm.draw(player, FP_L, unit, false, SkillRigKeys.FP_WIDTH, lm, matrices, vcp, light,
                 OverlayTexture.DEFAULT_UV);
         return true;
     }

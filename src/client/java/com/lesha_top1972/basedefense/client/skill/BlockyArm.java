@@ -31,6 +31,10 @@ final class BlockyArm {
         final Vector3f s = new Vector3f();
         final Vector3f e = new Vector3f();
         final Vector3f t = new Vector3f();
+        final Vector3f side = new Vector3f();
+        final Vector3f foreSide = new Vector3f();
+        final Vector3f middleSide = new Vector3f();
+        final Vector3f middleAxis = new Vector3f();
         boolean valid;
         float wrist;
     }
@@ -52,31 +56,56 @@ final class BlockyArm {
         return p.normalize();
     }
 
-    /**
-     * @param shoulder плечевой сустав
-     * @param tip      куда должен дотянуться конец кулака
-     * @param pole     куда смотрит локоть
-     * @param unit     длина 1 px
-     * @param lm       множитель длины костей
-     */
-    static Sol solve(Vector3f shoulder, Vector3f tip, Vector3f pole, float unit, float lm, Sol out) {
-        float a0 = UP * lm * unit;
-        float b0 = FORE * lm * unit;
-        Vector3f d = new Vector3f(tip).sub(shoulder);
-        if (d.lengthSquared() < 1e-10f) d.set(0, 1e-5f, 0);
-        float dist = d.length();
-        float a = a0;
-        float b = b0;
-        float dc = Math.max(Math.abs(a - b) + 1e-4f, Math.min(dist, (a + b) * 0.999f));
-        Vector3f dn = new Vector3f(d).div(dist);
-        float ca = Math.max(-1f, Math.min(1f, (a * a + dc * dc - b * b) / (2f * a * dc)));
-        float sa = (float) Math.sqrt(Math.max(0f, 1f - ca * ca));
-        Vector3f p = perp(pole, dn, new Vector3f(0f, -1f, 0f));
+    // A bent arm cannot fold through its own thickness. Limit flexion to 145°
+    // and distribute axial rotation across the elbow bevel.
+    static final float MAX_FLEX = (float)Math.toRadians(145);
+    static final float MAX_ROLL = (float)Math.toRadians(48);
+
+    /** Carry a bind frame along the aim, then around the elbow hinge.
+     * No previous-frame state: seeking, different FPS and extra render passes agree. */
+    static Sol solve(Vector3f shoulder, Vector3f tip, Vector3f pole, Vector3f forward,
+                     Vector3f outer, float unit, float lm, Sol out) {
+        out.valid = false;
+        float a = UP*lm*unit, b = FORE*lm*unit;
+        if (!shoulder.isFinite() || !tip.isFinite() || !pole.isFinite() ||
+                !Float.isFinite(out.wrist) || !(a>0) || !(b>0)) return out;
+        Vector3f axis = new Vector3f(tip).sub(shoulder);
+        float distance = axis.length();
+        if (distance < 1e-6f) axis.set(forward);
+        else axis.div(distance);
+        float floor = (float)Math.sqrt(a*a+b*b+2*a*b*Math.cos(MAX_FLEX));
+        float reach = Math.max(floor,Math.min(distance,(a+b)*.999f));
+        float cosine = Math.max(-1f,Math.min(1f,(a*a+reach*reach-b*b)/(2*a*reach)));
+        float sine = (float)Math.sqrt(Math.max(0,1-cosine*cosine));
+
+        Quaternionf aim = new Quaternionf().rotationTo(forward,axis);
+        Vector3f side = aim.transform(new Vector3f(outer));
+        // A pure projection flips sign if the aim passes through the pole.
+        // Transport the reference first, then let the projected pole steer it.
+        Vector3f bend = aim.transform(perp(pole,forward,outer));
+        if (pole.lengthSquared()>1e-8f) {
+            Vector3f steer = new Vector3f(pole).normalize();
+            steer.fma(-steer.dot(axis),axis);
+            bend.fma(.72f,steer).normalize();
+        }
+        Vector3f upper = new Vector3f(axis).mul(cosine).fma(sine,bend).normalize();
         out.s.set(shoulder);
-        out.e.set(shoulder).add(new Vector3f(dn).mul(a * ca)).add(p.mul(a * sa));
-        out.t.set(shoulder).add(dn.mul(dc));
-        out.valid = true;
+        out.e.set(shoulder).fma(a,upper);
+        out.t.set(shoulder).fma(reach,axis);
+        Vector3f lower = new Vector3f(out.t).sub(out.e).normalize();
+        out.middleAxis.set(upper).add(lower).normalize();
+        float roll = Math.max(-MAX_ROLL,Math.min(MAX_ROLL,out.wrist));
+        transport(axis,upper,side,0,out.side);
+        transport(axis,out.middleAxis,side,roll*.5f,out.middleSide);
+        transport(axis,lower,side,roll,out.foreSide);
+        out.valid = out.side.isFinite() && out.foreSide.isFinite() && out.middleSide.isFinite();
         return out;
+    }
+
+    private static void transport(Vector3f from, Vector3f to, Vector3f side, float roll, Vector3f result) {
+        new Quaternionf().rotationTo(from,to).transform(side,result);
+        result.rotateAxis(roll,to.x,to.y,to.z);
+        result.fma(-result.dot(to),to).normalize();
     }
 
     private static Vector3f[] flat(Vector3f c, Vector3f u, Vector3f s, float hw, float hd) {
@@ -91,10 +120,9 @@ final class BlockyArm {
     /**
      * Один слой скина.
      *
-     * @param outer  «наружу от тела»
      * @param wscale толщина (доля от обычной), infl — прибавка px (рукав второго слоя)
      */
-    static void render(Sol sol, Vector3f outer, float unit, boolean right, boolean slim, float wscale, float infl, float lm,
+    static void render(Sol sol, float unit, boolean right, boolean slim, float wscale, float infl, float lm,
                        boolean sleeve, MatrixStack matrices, VertexConsumer vc, int light, int overlay) {
         if (!sol.valid) {
             return;
@@ -102,17 +130,14 @@ final class BlockyArm {
         Vector3f u1 = new Vector3f(sol.e).sub(sol.s).normalize();
         Vector3f fv = new Vector3f(sol.t).sub(sol.e);
         Vector3f u2 = new Vector3f(fv).normalize();
-        Vector3f s1 = perp(outer, u1, new Vector3f(1f, 0f, 0f));
-        Vector3f s2 = new Quaternionf().rotationTo(u1, u2).transform(new Vector3f(s1));
+        Vector3f s1 = sol.side, s2 = sol.foreSide;
         float hw = ((slim ? 1.5f : 2f) * wscale + infl) * unit;
         float hd = (2f * wscale + infl) * unit;
         // Two rigid sections. Sweep only the elbow around its hinge, never shear the fist.
-        Quaternionf half = new Quaternionf().slerp(new Quaternionf().rotationTo(u1, u2), .5f);
-        new Quaternionf().rotationAxis(sol.wrist, u2.x, u2.y, u2.z).transform(s2);
         Vector3f[][] rings = {
                 flat(new Vector3f(sol.s).fma(-CAP * lm * unit, u1), u1, s1, hw, hd),
                 flat(sol.e, u1, s1, hw, hd),
-                flat(sol.e, half.transform(new Vector3f(u1)), half.transform(new Vector3f(s1)), hw, hd),
+                flat(sol.e, sol.middleAxis, sol.middleSide, hw, hd),
                 flat(sol.e, u2, s2, hw, hd),
                 flat(sol.t, u2, s2, hw, hd)
         };
@@ -249,17 +274,17 @@ final class BlockyArm {
     }
 
     /** Рука игрока его скином: кожа и рукав второго слоя (если включён в настройках скина). */
-    static void draw(AbstractClientPlayerEntity player, Sol sol, Vector3f outer, float unit, boolean right, float wscale,
+    static void draw(AbstractClientPlayerEntity player, Sol sol, float unit, boolean right, float wscale,
                      float lm, MatrixStack matrices, VertexConsumerProvider vcp, int light, int overlay) {
         if (player.isInvisible() || !sol.valid) {
             return;
         }
         boolean slim = "slim".equals(player.getModel());
         Identifier skin = player.getSkinTexture();
-        render(sol, outer, unit, right, slim, wscale, 0f, lm, false, matrices,
+        render(sol, unit, right, slim, wscale, 0f, lm, false, matrices,
                 vcp.getBuffer(RenderLayer.getEntityCutoutNoCull(skin)), light, overlay);
         if (player.isPartVisible(right ? PlayerModelPart.RIGHT_SLEEVE : PlayerModelPart.LEFT_SLEEVE)) {
-            render(sol, outer, unit, right, slim, wscale, 0.25f, lm, true, matrices,
+            render(sol, unit, right, slim, wscale, 0.25f, lm, true, matrices,
                     vcp.getBuffer(RenderLayer.getEntityTranslucent(skin)), light, overlay);
         }
     }
