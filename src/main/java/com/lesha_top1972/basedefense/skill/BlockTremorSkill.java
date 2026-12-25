@@ -67,12 +67,26 @@ final class BlockTremorSkill {
         ServerWorld w = p.getServerWorld();
         w.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ENTITY_PLAYER_ATTACK_STRONG,
                 SoundCategory.PLAYERS, 1.0f, 0.8f);
-        Shake.send(w, p.getPos(), 10.0, 0.3f, 5);
         Entity e = a.counterTarget == null ? null : w.getEntity(a.counterTarget);
         if (!(e instanceof LivingEntity target) || !target.isAlive() || p.squaredDistanceTo(target) > HIT_REACH * HIT_REACH) {
             return;                                           // цель ушла или умерла — кулак бьёт воздух
         }
-        target.damage(p.getDamageSources().playerAttack(p), DAMAGE);
+        if (target.damage(p.getDamageSources().playerAttack(p), DAMAGE)) {
+            Skills.sendPhase(p, 2);
+            // Bridge long-range hits visually without moving either hitbox.
+            double dx = target.getX()-p.getX(), dz = target.getZ()-p.getZ();
+            double distance = Math.sqrt(dx*dx+dz*dz);
+            if (distance > 1.6) {
+                double from = p.getBodyY(.72);
+                double dy = target.getBodyY(.6)-from;
+                for (double r=1.05; r<distance; r+=.24) {
+                    double u=r/distance;
+                    w.spawnParticles(RED,p.getX()+dx*u,from+dy*u+.12*Math.sin(u*Math.PI),
+                            p.getZ()+dz*u,1,.025,.025,.025,0);
+                }
+            }
+            Shake.send(w, p.getPos(), 10.0, 0.3f, 5);
+        }
         w.spawnParticles(RED, target.getX(), target.getBodyY(0.6), target.getZ(), 16, 0.3, 0.3, 0.3, 0.08);
         w.spawnParticles(ParticleTypes.CRIT, target.getX(), target.getBodyY(0.6), target.getZ(), 8, 0.3, 0.3, 0.3, 0.3);
         if (!target.isAlive()) {

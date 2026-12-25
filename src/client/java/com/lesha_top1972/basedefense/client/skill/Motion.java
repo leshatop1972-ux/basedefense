@@ -1,0 +1,97 @@
+package com.lesha_top1972.basedefense.client.skill;
+
+/** A scalar track in fractional server ticks. No mutable playback cursor: safe for
+ * multiple players, render passes, slow motion and backward scrubbing. */
+final class Motion {
+    private Motion() {}
+
+    static final class Track {
+        private final float[] keys;
+        private final float[] defaults;
+        int count() { return keys.length/2; }
+        float tick(int key) { return keys[key*2]; }
+        float value(int key) { return keys[key*2+1]; }
+        void reset() { System.arraycopy(defaults,0,keys,0,keys.length); }
+        float[] snapshot() { return keys.clone(); }
+        void edit(int key, float v) {
+            if (key<=0 || key>=count()-1 || !Float.isFinite(v)) return;
+            int i=key*2+1;
+            if (this==FIST && tick(key)==11) return; // keep the server contact pose locked
+            keys[i]=Math.max(defaults[i]-.35f,Math.min(defaults[i]+.35f,v));
+        }
+        Track(float... pairs) {
+            if (pairs.length < 4 || pairs.length % 2 != 0) throw new IllegalArgumentException("time/value pairs");
+            keys = pairs.clone();
+            defaults = pairs.clone();
+            for (int i = 0; i < keys.length; i++) {
+                if (!Float.isFinite(keys[i]) || (i >= 2 && i % 2 == 0 && keys[i] <= keys[i-2]))
+                    throw new IllegalArgumentException("invalid key " + i);
+            }
+        }
+
+        // Monotone cubic Hermite: no overshoot beyond an authored extremum.
+        private float slope(int i) {
+            if (i == 0 || i + 2 >= keys.length) return 0;
+            float a = (keys[i+1]-keys[i-1])/(keys[i]-keys[i-2]);
+            float b = (keys[i+3]-keys[i+1])/(keys[i+2]-keys[i]);
+            return a*b <= 0 ? 0 : 2*a*b/(a+b);
+        }
+
+        float at(float t) {
+            if (t <= keys[0]) return keys[1];
+            for (int i = 2; i < keys.length; i += 2) {
+                if (t > keys[i]) continue;
+                float d = keys[i]-keys[i-2], u = (t-keys[i-2])/d;
+                float a = keys[i-1], b = keys[i+1];
+                return a + (b-a)*u*u*(3-2*u) +
+                        d*u*(1-u)*((1-u)*slope(i-2)-u*slope(i));
+            }
+            return keys[keys.length-1];
+        }
+    }
+
+    // Values 0, 1, 2 select guard, load, contact. The pelvis initiates the turn.
+    static final Track HIPS = new Track(0,0, 2,.28f, 6,1, 9.8f,2, 13,2.04f, 21,.48f, 30,0);
+    static final Track SPINE = new Track(0,0, 2,.12f, 7.6f,1, 10.7f,2, 13,2.06f, 20,.74f, 30,0);
+    static final Track FIST = new Track(0,0, 2,0, 8.2f,1, 9.5f,1.23f, 11,2, 13,2.03f, 18,1.2f, 27,0);
+    static final Track GUARD = new Track(0,0, 2,.5f, 7,1, 10.3f,2, 14,1.9f, 22,0);
+    static final Track TRANSFER = new Track(0,0, 2,.65f, 6,1.15f, 10.5f,-1.65f, 14,-1.85f, 22,.16f, 30,0);
+    static final Track SHOULDER = new Track(0,0, 2,.4f, 8,.8f, 11,-1.65f, 14,-1.7f, 21,.22f, 30,0);
+    static final Track WRIST = new Track(0,0, 8,-.24f, 10,.33f, 11,.94f, 14,1, 21,.2f, 28,0);
+    static final Track RECOIL = new Track(0,0, 1.6f,-.19f, 5,0, 11,.04f, 14,.065f, 24,0);
+    static final Track YAW = new Track(0,0, 2,.6f, 8,2.1f, 11,-1.5f, 14,-1.8f, 22,.22f, 29,0);
+    static final Track PITCH = new Track(0,0, 1.5f,-1.3f, 7,1, 11,-.85f, 15,.46f, 26,0);
+
+    static float contactTime(float t, float confirmedAt) {
+        if (confirmedAt < 0 || confirmedAt > 14 || t < 11 || t >= 18) return t;
+        // Never rewind a punch when the confirmation arrives late.
+        float start = Math.max(11,confirmedAt);
+        if (t <= start) return t;
+        return t < start+1.6f ? start : start+(t-start-1.6f)*(18-start)/(18-start-1.6f);
+    }
+
+    static float[] sample(float[][] poses, float weight, float t, int size) {
+        float[] v = new float[size];
+        float fist = FIST.at(t), guard = GUARD.at(t), spine = SPINE.at(t), hips = HIPS.at(t);
+        for (int i=0; i<size; i++) {
+            float p = i<9 ? fist : i<18 ? guard : i<20 ? spine : hips;
+            float g = poses[SkillRigKeys.BT_GUARD][i], a = poses[SkillRigKeys.BT_WIND][i];
+            float b = poses[SkillRigKeys.BT_STRIKE][i], value;
+            if (p <= 1) value = g+(a-g)*p;
+            else if (i<9 && p<2 && t<=11) {
+                float u=p-1;
+                value = a*(1-u)*(1-u)+2*u*(1-u)*poses[SkillRigKeys.BT_MID][i]+b*u*u;
+            } else value = a+(b-a)*(p-1);
+            // Recover directly to guard instead of replaying the windup backwards.
+            if (t>14 && i<9) {
+                float f = Math.min(1,(t-14)/13);
+                float end = a+(b-a)*(FIST.at(14)-1);
+                value = end+(g-end)*f*f*(3-2*f);
+            }
+            float rest = poses[SkillRigKeys.REST][i];
+            v[i] = rest+(value-rest)*weight;
+        }
+        if (size>18) v[18]+=RECOIL.at(t)*weight;
+        return v;
+    }
+}

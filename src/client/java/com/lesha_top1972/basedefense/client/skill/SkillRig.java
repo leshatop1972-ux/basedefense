@@ -51,12 +51,18 @@ public final class SkillRig {
         int skill = -1;
         float counter = -1f;
         float weight;
+        boolean planted, torso;
+        final Vector3f neck = new Vector3f();
+        float pelvis;
+        float hipY, hipZ, stance;
         /** Шлейф кулака: {время, кулак xyz, основание xyz}. */
         final ArrayDeque<float[]> trail = new ArrayDeque<>();
     }
 
     private SkillRig() {
     }
+
+    static void clear() { STATES.clear(); }
 
     public static void init() {
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, entityRenderer, helper, context) -> {
@@ -66,83 +72,10 @@ public final class SkillRig {
         });
     }
 
-    private static float smooth(float t) {
-        t = Math.max(0f, Math.min(1f, t));
-        return t * t * (3f - 2f * t);
-    }
-
-    private static float easeOut(float p) {
-        p = Math.max(0f, Math.min(1f, p));
-        return 1f - (1f - p) * (1f - p);
-    }
-
-    private static float easeIn(float p) {
-        p = Math.max(0f, Math.min(1f, p));
-        return p * p * p;
-    }
-
-    private static float lerp(float a, float b, float t) {
-        return a + (b - a) * t;
-    }
-
-    private static float bez(float a, float c, float b, float p) {
-        return (1f - p) * (1f - p) * a + 2f * (1f - p) * p * c + p * p * b;
-    }
-
-    /**
-     * «Блок‑Тремор»: стойка + контратака по времени ct (тики с её начала, −1 — нет). Та же кривая — в tools/skill_rig_gen.py (bt_pose).
-     * Руки (0..17) и тело (18..) идут по своим кривым: тело ведёт, рука запаздывает и «хлещет» по дуге, после удара — перелёт и возврат.
-     * 0–2 реакция (отшатывание), 2–8 замах (нагрузка), 8–8.6 пик, 8.6–11.5 разгон (дуга через управляющую позу), 11.5–16
-     * удержание с перелётом, 16–30 возврат.
-     */
-    private static float[] btPose(float[][] t, float w, float ct, int n) {
-        float[] rest = t[SkillRigKeys.REST];
-        float[] g0 = t[SkillRigKeys.BT_GUARD];
-        float[] wi = t[SkillRigKeys.BT_WIND];
-        float[] mi = t[SkillRigKeys.BT_MID];
-        float[] st = t[SkillRigKeys.BT_STRIKE];
-        float[] v = new float[n];
-        for (int i = 0; i < n; i++) {
-            float g = rest[i] + (g0[i] - rest[i]) * w;
-            if (ct < 0f) {
-                v[i] = g;
-            } else if (i < 18) {                                   // рука
-                if (ct < 2f) {
-                    v[i] = g;
-                } else if (ct < 8.6f) {
-                    v[i] = lerp(g, wi[i], smooth((ct - 2f) / 6f));
-                } else if (ct < 11.5f) {
-                    v[i] = bez(wi[i], mi[i], st[i], easeIn((ct - 8.6f) / 2.9f));
-                } else if (ct < 16f) {
-                    v[i] = st[i] + (st[i] - mi[i]) * 0.12f * (float) Math.exp(-(ct - 11.5f) * 0.9f);
-                } else {
-                    v[i] = lerp(st[i], g, smooth((ct - 16f) / 14f));
-                }
-            } else {                                               // тело, ноги
-                if (ct < 2f) {
-                    v[i] = g;
-                } else if (ct < 7.8f) {
-                    v[i] = lerp(g, wi[i], smooth((ct - 2f) / 5.8f));
-                } else if (ct < 11.4f) {
-                    v[i] = lerp(wi[i], st[i], easeOut((ct - 7.8f) / 3.6f));
-                } else if (ct < 15.5f) {
-                    v[i] = st[i] + (st[i] - wi[i]) * 0.08f * (float) Math.exp(-(ct - 11.4f) * 0.8f);
-                } else {
-                    v[i] = lerp(st[i], g, smooth((ct - 15.5f) / 14.5f));
-                }
-            }
-        }
-        if (ct >= 0f && n > 18) {
-            v[18] -= 0.16f * (float) Math.sin(Math.PI * Math.max(0f, Math.min(1f, ct / 3.5f)));      // отшатывание от удара
-            v[24] += 1.1f * Math.max(0f, Math.min(1f, 1f - Math.abs(ct - 11.8f) / 2.5f));            // проседание в момент удара
-        }
-        return v;
-    }
-
     /** Поза из таблицы: покой → стойка по весу w (у «Блок‑Тремора» — ещё контратака); push — толчок рук при приёме удара. */
     private static float[] pose(float[][] table, int skill, float w, float ct, float push, int n) {
         if (skill == Skill.BLOCK_TREMOR.ordinal()) {
-            return btPose(table, w, ct, n);
+            return Motion.sample(table, w, ct, n);
         }
         float[] v = new float[n];
         float[] rest = table[SkillRigKeys.REST];
@@ -150,6 +83,14 @@ public final class SkillRig {
         for (int i = 0; i < n; i++) {
             v[i] = rest[i] + (g[i] - rest[i]) * w;
         }
+        // Sweep out and forward before crossing, with a staggered leading arm.
+        float arc = 4*w*(1-w);
+        float side = n==18 ? .105f : -1.7f;
+        v[0] += side*arc;
+        v[9] -= side*arc;
+        v[10] += (n==18 ? .055f : -1.1f)*arc;
+        v[2] -= (n==18 ? .105f : 2.1f)*arc;
+        v[11] -= (n==18 ? .08f : 1.45f)*arc;
         v[2] -= push;
         v[11] -= push;
         return v;
@@ -204,6 +145,7 @@ public final class SkillRig {
         float ct = SkillClient.counterTime(id);
         st.skill = skill;
         st.weight = w;
+        if (ct < st.counter || ct < 0) st.trail.clear();
         st.counter = skill == Skill.BLOCK_TREMOR.ordinal() ? ct : -1f;
         float[] v = pose(SkillRigKeys.TP, skill, w, ct, 1.2f * SkillClient.pulse(id), 26);
 
@@ -213,15 +155,37 @@ public final class SkillRig {
         float drop = 12f * (1f - MathHelper.cos((Math.abs(legL) + Math.abs(legR)) * 0.5f)) + v[24] * walk;
         float hipY = (model.rightLeg.pivotY + model.leftLeg.pivotY) * 0.5f + drop;
         float hipZ = (model.rightLeg.pivotZ + model.leftLeg.pivotZ) * 0.5f;
+        float drive = Motion.TRANSFER.at(ct)*w*walk;
+        hipZ += drive;
+        st.planted = walk > .98f && pl.isOnGround() && !pl.isSneaking()
+                && pl.getEquippedStack(net.minecraft.entity.EquipmentSlot.LEGS).isEmpty()
+                && pl.getEquippedStack(net.minecraft.entity.EquipmentSlot.FEET).isEmpty();
+        st.hipY = hipY;
+        st.hipZ = hipZ;
+        st.stance = w*(skill == Skill.BLOCK_TREMOR.ordinal() ? 1f : .55f);
         float lean = v[18] + model.body.pitch;
         float twist = v[19];
         Matrix3f r = new Matrix3f().rotateY(twist).rotateX(lean);
         Vector3f neck = new Vector3f(0, hipY, hipZ).add(r.transform(new Vector3f(0, -12, 0)));
+        st.torso = st.planted && pl.getEquippedStack(net.minecraft.entity.EquipmentSlot.CHEST).isEmpty();
+        st.neck.set(neck);
+        st.pelvis = twist*.32f + (Motion.HIPS.at(ct)-Motion.SPINE.at(ct))*.32f*w;
+        if (st.torso) {
+            model.body.visible = false;
+            pm.jacket.visible = false;
+        }
         Vector3f jR = r.transform(vec(SkillRigKeys.SH_R)).add(neck);
         Vector3f jL = r.transform(vec(SkillRigKeys.SH_L)).add(neck);
+        float reach = Motion.SHOULDER.at(ct)*w;
+        jR.z += reach;
+        jL.z -= reach*.36f;
+        st.r.wrist = Motion.WRIST.at(ct)*w;
         float tip = SkillRigKeys.TIP;
         Vector3f tR = r.transform(vec(v, 0).add(vec(v, 3).normalize().mul(tip))).add(neck);
         Vector3f tL = r.transform(vec(v, 9).add(vec(v, 12).normalize().mul(tip))).add(neck);
+        // Avoid sending a local-space jab sideways when the chest turns.
+        float extension = MathHelper.clamp(Motion.FIST.at(ct)-1f,0f,1f)*w;
+        tR.x += (neck.x-1.2f-tR.x)*extension;
         BlockyArm.solve(jR, tR, r.transform(vec(SkillRigKeys.POLE_R)), 1f, 1f, st.r);
         BlockyArm.solve(jL, tL, r.transform(vec(SkillRigKeys.POLE_L)), 1f, 1f, st.l);
         r.transform(st.outR.set(-1, 0, 0));
@@ -253,6 +217,10 @@ public final class SkillRig {
         model.leftArm.yScale = 0.5f;
         model.rightArm.visible = false;
         model.leftArm.visible = false;
+        if (st.planted) {
+            model.leftLeg.visible = model.rightLeg.visible = false;
+            pm.leftPants.visible = pm.rightPants.visible = false;
+        }
         model.leftLeg.pivotY += drop;
         model.rightLeg.pivotY += drop;
         model.leftLeg.pitch += legL;
@@ -308,9 +276,14 @@ public final class SkillRig {
         int overlay = LivingEntityRenderer.getOverlay(pl, 0f);
         matrices.push();
         matrices.scale(1f / 16f, 1f / 16f, 1f / 16f);
+        if (st.torso && !pl.isInvisible()) BlockyArm.torso(pl,st,matrices,vcp,light,overlay);
+        if (st.planted && !pl.isInvisible()) {
+            BlockyArm.leg(pl,true,st.hipY,st.hipZ,2.6f*st.stance,.85f*st.stance,matrices,vcp,light,overlay);
+            BlockyArm.leg(pl,false,st.hipY,st.hipZ,-3.2f*st.stance,.85f*st.stance,matrices,vcp,light,overlay);
+        }
         BlockyArm.draw(pl, st.r, st.outR, 1f, true, 1f, 1f, matrices, vcp, light, overlay);
         BlockyArm.draw(pl, st.l, st.outL, 1f, false, 1f, 1f, matrices, vcp, light, overlay);
-        if (st.skill == Skill.BLOCK_TREMOR.ordinal()) {
+        if (st.skill == Skill.BLOCK_TREMOR.ordinal() && !pl.isInvisible()) {
             float now = pl.age + tickDelta;
             float ct = st.counter;
             int rgb = Skill.BLOCK_TREMOR.color;
@@ -328,7 +301,7 @@ public final class SkillRig {
             if (st.trail.size() >= 2) {
                 SkillFx.ribbon(st.trail, now, rgb, matrices, vcp);
             }
-            if (ct >= 10.8f && ct <= 16f) {                  // вспышка у кулака в момент удара
+            if (SkillClient.contact(pl.getId()) && ct >= 11f && ct <= 16f) {                  // вспышка у кулака в момент удара
                 float k = 1f - (ct - 10.8f) / 5.2f;
                 SkillFx.burst(st.r.t, 4f + 6f * (1f - k), k, rgb, matrices, vcp);
             }
@@ -390,12 +363,21 @@ public final class SkillRig {
         float tip = SkillRigKeys.TIP * unit * lm;
         Vector3f tR = vec(v, 0).add(vec(v, 3).normalize().mul(tip));
         Vector3f tL = vec(v, 9).add(vec(v, 12).normalize().mul(tip));
-        BlockyArm.solve(vec(SkillRigKeys.FP_ANCHOR_R), tR, vec(SkillRigKeys.FP_POLE_R), unit, lm, FP_R);
+        float ct = SkillClient.counterTime(id);
+        FP_R.wrist = -Motion.WRIST.at(ct)*w;
+        Vector3f shoulder = vec(SkillRigKeys.FP_ANCHOR_R);
+        shoulder.z += Motion.SHOULDER.at(ct)*unit*w;
+        shoulder.x += Motion.TRANSFER.at(ct)*unit*w;
+        BlockyArm.solve(shoulder, tR, vec(SkillRigKeys.FP_POLE_R), unit, lm, FP_R);
         BlockyArm.solve(vec(SkillRigKeys.FP_ANCHOR_L), tL, vec(SkillRigKeys.FP_POLE_L), unit, lm, FP_L);
         BlockyArm.draw(player, FP_R, new Vector3f(1, 0, 0), unit, true, SkillRigKeys.FP_WIDTH, lm, matrices, vcp, light,
                 OverlayTexture.DEFAULT_UV);
         BlockyArm.draw(player, FP_L, new Vector3f(-1, 0, 0), unit, false, SkillRigKeys.FP_WIDTH, lm, matrices, vcp, light,
                 OverlayTexture.DEFAULT_UV);
+        if (skill == Skill.BLOCK_TREMOR.ordinal() && ct>=11 && ct<15 && SkillClient.contact(id)) {
+            float fade = (15-ct)*.25f;
+            SkillFx.burst(FP_R.t,unit*(2+3*(1-fade)),fade*.65f,Skill.BLOCK_TREMOR.color,matrices,vcp);
+        }
         return true;
     }
 }

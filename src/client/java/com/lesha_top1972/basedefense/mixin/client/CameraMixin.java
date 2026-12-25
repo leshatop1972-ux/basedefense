@@ -1,5 +1,6 @@
 package com.lesha_top1972.basedefense.mixin.client;
 
+import com.lesha_top1972.basedefense.client.skill.MotionStudio;
 import com.lesha_top1972.basedefense.client.fx.CameraShake;
 import net.minecraft.client.render.Camera;
 import net.minecraft.entity.Entity;
@@ -28,6 +29,10 @@ public abstract class CameraMixin {
                                    float tickDelta, CallbackInfo ci) {
         float dy = CameraShake.yaw(tickDelta);
         float dp = CameraShake.pitch(tickDelta);
+        if (!inverseView && focusedEntity != null && focusedEntity == net.minecraft.client.MinecraftClient.getInstance().player) {
+            dy += MotionStudio.camera(focusedEntity.getId(),true,thirdPerson);
+            dp += MotionStudio.camera(focusedEntity.getId(),false,thirdPerson);
+        }
         if (dy != 0f || dp != 0f) {
             this.setRotation(this.getYaw() + dy, this.getPitch() + dp);
         }

@@ -40,7 +40,8 @@ public final class SkillClient {
     private static final class Anim {
         final int skill;
         final float start;
-        final float end;
+        float end;
+        float confirmedAt = -1;
         float released = -1f;
         float hit = -100f;
         /** Начало контратаки «Блок‑Тремора» (тик клиента), −100 — нет. */
@@ -62,6 +63,7 @@ public final class SkillClient {
 
     public static void init() {
         SkillRig.init();
+        MotionStudio.init();
         ProvokeFx.init();
         for (int i = 0; i < KEYS.length; i++) {
             KEYS[i] = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.basedefense.skill_" + (i + 1),
@@ -89,6 +91,7 @@ public final class SkillClient {
                         a.released = ticks;
                     }
                 } else {
+                    if (client.player != null && client.player.getId()==id) MotionStudio.stop();
                     ANIMS.put(id, new Anim(skill, ticks, ticks + duration));
                 }
             });
@@ -109,6 +112,10 @@ public final class SkillClient {
                 Anim a = ANIMS.get(id);
                 if (a != null && phase == 1) {
                     a.counter = ticks;
+                    a.end = ticks + 30;
+                    a.confirmedAt = -1;
+                } else if (a != null && phase == 2) {
+                    a.confirmedAt = now()-a.counter;
                 }
             });
         });
@@ -124,6 +131,8 @@ public final class SkillClient {
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             ANIMS.clear();
+            MotionStudio.stop();
+            SkillRig.clear();
             COOLDOWNS.clear();
             spirit = 0;
         });
@@ -141,6 +150,8 @@ public final class SkillClient {
                 : ticks > e.getValue().end + 40);
         if (client.player == null || client.world == null) {
             ANIMS.clear();
+            MotionStudio.stop();
+            SkillRig.clear();
             return;
         }
         for (int i = 0; i < KEYS.length; i++) {
@@ -188,7 +199,7 @@ public final class SkillClient {
 
     // ------------------------------------------------------------------ состояние
 
-    private static float now() {
+    static float now() {
         return ticks + MinecraftClient.getInstance().getTickDelta();
     }
 
@@ -206,17 +217,18 @@ public final class SkillClient {
     /** Номер навыка, который сейчас играет у сущности (или −1). */
     public static int skillOf(int entityId) {
         Anim a = ANIMS.get(entityId);
-        return a == null ? -1 : a.skill;
+        return a == null ? MotionStudio.skill(entityId) : a.skill;
     }
 
-    /** Вес позы 0..1: входит за 5 тиков, отпускается за 6. */
+    /** Вес позы 0..1: входит за 10 тиков, отпускается за 6. */
     public static float weight(int entityId) {
+        if (!ANIMS.containsKey(entityId) && MotionStudio.skill(entityId)>=0) return 1;
         Anim a = ANIMS.get(entityId);
         if (a == null) {
             return 0f;
         }
         float now = now();
-        float in = smooth((now - a.start) / (a.skill == Skill.BLOCK_TREMOR.ordinal() ? 10f : 5f));
+        float in = smooth((now - a.start) / 10f);
         float rel = a.released >= 0f ? a.released : (now > a.end + 4f ? a.end : -1f);
         float out = rel >= 0f ? smooth((now - rel) / 6f) : 0f;
         return in * (1f - out);
@@ -232,14 +244,19 @@ public final class SkillClient {
         return age < 0f || age > 6f ? 0f : (float) Math.sin(age / 6f * Math.PI);
     }
 
-    /** Сколько тиков идёт контратака «Блок‑Тремора» (−1 — её нет). */
+    static boolean contact(int entityId) {
+        Anim a = ANIMS.get(entityId);
+        return a != null ? a.confirmedAt >= 0 : MotionStudio.skill(entityId)>=0;
+    }
+
     public static float counterTime(int entityId) {
+        if (!ANIMS.containsKey(entityId) && MotionStudio.skill(entityId)>=0) return MotionStudio.time();
         Anim a = ANIMS.get(entityId);
         if (a == null) {
             return -1f;
         }
         float t = now() - a.counter;
-        return t < 0f || t > 30f ? -1f : t;
+        return t < 0f || t > 30f ? -1f : Motion.contactTime(t,a.confirmedAt);
     }
 
     /** Сколько тиков осталось до конца перезарядки (0 — готов). */
