@@ -51,15 +51,15 @@ final class Motion {
     }
 
     // Values 0, 1, 2 select guard, load, contact. The pelvis initiates the turn.
-    static final Track HIPS = new Track(0,0, 2,.28f, 6,1, 9.8f,2, 13,2.04f, 21,.48f, 30,0);
-    static final Track SPINE = new Track(0,0, 2,.12f, 7.6f,1, 10.7f,2, 13,2.06f, 20,.74f, 30,0);
-    static final Track FIST = new Track(0,0, 2,0, 8.2f,1, 9.5f,1.23f, 11,2, 13,2.03f, 18,1.2f, 27,0);
+    static final Track HIPS = new Track(0,0, 2,.28f, 6.9f,1, 9.95f,2, 14,2.04f, 21,.48f, 30,0);
+    static final Track SPINE = new Track(0,0, 2,.12f, 8.2f,1, 10.65f,2, 14,2.06f, 20,.74f, 30,0);
+    static final Track FIST = new Track(0,0, 2,0, 8.75f,1, 9.75f,1.2f, 11,2, 14,2.03f, 18,1.2f, 27,0);
     static final Track GUARD = new Track(0,0, 2,.5f, 7,1, 10.3f,2, 14,1.9f, 22,0);
-    static final Track TRANSFER = new Track(0,0, 2,.65f, 6,1.15f, 10.5f,-1.65f, 14,-1.85f, 22,.16f, 30,0);
-    static final Track SHOULDER = new Track(0,0, 2,.4f, 8,.8f, 11,-1.65f, 14,-1.7f, 21,.22f, 30,0);
-    static final Track WRIST = new Track(0,0, 8,-.24f, 10,.33f, 11,.94f, 14,1, 21,.2f, 28,0);
+    static final Track TRANSFER = new Track(0,0, 2,.65f, 7,1.85f, 8.6f,1.35f, 10.75f,-3.1f, 13,-3.32f, 22,.16f, 30,0);
+    static final Track SHOULDER = new Track(0,0, 2,.4f, 8.6f,1f, 11,-1.85f, 14,-1.9f, 21,.22f, 30,0);
+    static final Track WRIST = new Track(0,0, 8,-.14f, 10,.12f, 11,.38f, 14,.4f, 21,.2f, 28,0);
     static final Track RECOIL = new Track(0,0, 1.6f,-.19f, 5,0, 11,.04f, 14,.065f, 24,0);
-    static final Track YAW = new Track(0,0, 2,.6f, 8,2.1f, 11,-1.5f, 14,-1.8f, 22,.22f, 29,0);
+    static final Track YAW = new Track(0,0, 2,.6f, 8.6f,2.8f, 11,-2.25f, 14,-1.8f, 22,.22f, 29,0);
     static final Track PITCH = new Track(0,0, 1.5f,-1.3f, 7,1, 11,-.85f, 15,.46f, 26,0);
 
     static float contactTime(float t, float confirmedAt) {
@@ -83,10 +83,11 @@ final class Motion {
                 value = a*(1-u)*(1-u)+2*u*(1-u)*poses[SkillRigKeys.BT_MID][i]+b*u*u;
             } else value = a+(b-a)*(p-1);
             // Recover directly to guard instead of replaying the windup backwards.
-            if (t>14 && i<9) {
-                float f = Math.min(1,(t-14)/13);
-                float end = a+(b-a)*(FIST.at(14)-1);
-                value = end+(g-end)*f*f*(3-2*f);
+            if (t>14) {
+                Track track = i<9 ? FIST : i<18 ? GUARD : i<20 ? SPINE : HIPS;
+                float peak = track.at(14);
+                float end = a+(b-a)*(peak-1);
+                value = g+(end-g)*Math.max(0,Math.min(1,p/peak));
             }
             float rest = poses[SkillRigKeys.REST][i];
             v[i] = rest+(value-rest)*weight;

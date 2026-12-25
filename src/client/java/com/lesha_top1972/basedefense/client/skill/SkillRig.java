@@ -125,6 +125,8 @@ public final class SkillRig {
         if (!(model instanceof PlayerEntityModel<?> pm) || !(entity instanceof AbstractClientPlayerEntity pl)) {
             return;
         }
+        // Models are shared by multiple players and armor passes.
+        if (DIRTY.contains(model)) model.leftLeg.yScale = model.rightLeg.yScale = 1f;
         int id = entity.getId();
         int skill = SkillClient.skillOf(id);
         float w = SkillClient.weight(id);
@@ -153,13 +155,15 @@ public final class SkillRig {
         float legL = v[20] * walk;
         float legR = v[21] * walk;
         float drop = 12f * (1f - MathHelper.cos((Math.abs(legL) + Math.abs(legR)) * 0.5f)) + v[24] * walk;
+        boolean braced = walk > .98f && pl.isOnGround() && !pl.isSneaking();
+        boolean armoredLegs = braced && (!pl.getEquippedStack(net.minecraft.entity.EquipmentSlot.LEGS).isEmpty()
+                || !pl.getEquippedStack(net.minecraft.entity.EquipmentSlot.FEET).isEmpty());
+        if (armoredLegs) drop *= .62f;
         float hipY = (model.rightLeg.pivotY + model.leftLeg.pivotY) * 0.5f + drop;
         float hipZ = (model.rightLeg.pivotZ + model.leftLeg.pivotZ) * 0.5f;
         float drive = Motion.TRANSFER.at(ct)*w*walk;
         hipZ += drive;
-        st.planted = walk > .98f && pl.isOnGround() && !pl.isSneaking()
-                && pl.getEquippedStack(net.minecraft.entity.EquipmentSlot.LEGS).isEmpty()
-                && pl.getEquippedStack(net.minecraft.entity.EquipmentSlot.FEET).isEmpty();
+        st.planted = braced && !armoredLegs;
         st.hipY = hipY;
         st.hipZ = hipZ;
         st.stance = w*(skill == Skill.BLOCK_TREMOR.ordinal() ? 1f : .55f);
@@ -186,6 +190,8 @@ public final class SkillRig {
         // Avoid sending a local-space jab sideways when the chest turns.
         float extension = MathHelper.clamp(Motion.FIST.at(ct)-1f,0f,1f)*w;
         tR.x += (neck.x-1.2f-tR.x)*extension;
+        // Compensate for the deeper lean so the cross stays at shoulder height.
+        tR.y += (jR.y-.65f-tR.y)*extension;
         BlockyArm.solve(jR, tR, r.transform(vec(SkillRigKeys.POLE_R)), 1f, 1f, st.r);
         BlockyArm.solve(jL, tL, r.transform(vec(SkillRigKeys.POLE_L)), 1f, 1f, st.l);
         r.transform(st.outR.set(-1, 0, 0));
@@ -209,10 +215,10 @@ public final class SkillRig {
         Vector3f eu = new Vector3f();
         basis(new Vector3f(st.r.e).sub(st.r.s), xRef, m);
         euler(m, eu);
-        set(r.transform(new Vector3f(-5, 2, 0)).add(neck), eu, model.rightArm);
+        set(new Vector3f(jR).add(m.getColumn(0, new Vector3f())), eu, model.rightArm);
         basis(new Vector3f(st.l.e).sub(st.l.s), xRef, m);
         euler(m, eu);
-        set(r.transform(new Vector3f(5, 2, 0)).add(neck), eu, model.leftArm);
+        set(new Vector3f(jL).sub(m.getColumn(0, new Vector3f())), eu, model.leftArm);
         model.rightArm.yScale = 0.5f;
         model.leftArm.yScale = 0.5f;
         model.rightArm.visible = false;
@@ -227,12 +233,27 @@ public final class SkillRig {
         model.rightLeg.pitch += legR;
         model.leftLeg.roll += v[22] * walk;
         model.rightLeg.roll += v[23] * walk;
+        if (armoredLegs) {
+            // Keep vanilla armor layers, dyes, trims and glint on the same axes as the skin.
+            fitGreave(model.leftLeg, hipZ, -3.2f*st.stance, -.085f*st.stance);
+            fitGreave(model.rightLeg, hipZ, 2.6f*st.stance, .085f*st.stance);
+        }
         pm.jacket.copyTransform(model.body);
         pm.rightSleeve.visible = false;
         pm.leftSleeve.visible = false;
         pm.leftPants.copyTransform(model.leftLeg);
         pm.rightPants.copyTransform(model.rightLeg);
         st.posed = true;
+    }
+
+    private static void fitGreave(ModelPart leg, float hipZ, float footZ, float roll) {
+        leg.pivotZ = hipZ;
+        leg.yaw = 0;
+        leg.roll = roll;
+        float dy = (24f - leg.pivotY) / MathHelper.cos(roll);
+        float dz = footZ - hipZ;
+        leg.pitch = (float)Math.atan2(dz, dy);
+        leg.yScale = (float)Math.hypot(dy, dz) / 12f;
     }
 
     private static void set(Vector3f pivot, Vector3f euler, ModelPart part) {
@@ -376,7 +397,7 @@ public final class SkillRig {
                 OverlayTexture.DEFAULT_UV);
         if (skill == Skill.BLOCK_TREMOR.ordinal() && ct>=11 && ct<15 && SkillClient.contact(id)) {
             float fade = (15-ct)*.25f;
-            SkillFx.burst(FP_R.t,unit*(2+3*(1-fade)),fade*.65f,Skill.BLOCK_TREMOR.color,matrices,vcp);
+            SkillFx.burst(FP_R.t,unit*(2+3*(1-fade)),fade*.38f,Skill.BLOCK_TREMOR.color,matrices,vcp);
         }
         return true;
     }

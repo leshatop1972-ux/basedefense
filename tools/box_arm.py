@@ -9,7 +9,6 @@ import math
 import numpy as np
 
 CAP, UP, FORE = 2.0, 4.0, 6.0
-STRETCH_MAX = 1.3
 CR = ((1, 1), (1, -1), (-1, -1), (-1, 1))
 
 
@@ -57,16 +56,18 @@ def solve(S, T, pole, unit, lm=1.0):
     S, T, pole = (np.asarray(x, float) for x in (S, T, pole))
     a0, b0 = UP * lm * unit, FORE * lm * unit
     d = T - S
-    dist = max(1e-5, float(np.linalg.norm(d)))
-    k = min(STRETCH_MAX, max(1.0, dist / ((a0 + b0) * 0.995)))
-    a, b = a0 * k, b0 * k
+    if np.dot(d, d) < 1e-10:
+        d = np.array([0., 1e-5, 0.])
+    dist = float(np.linalg.norm(d))
+    k = 1.0
+    a, b = a0, b0
     dc = max(abs(a - b) + 1e-4, min(dist, (a + b) * 0.999))
     dn = d / dist
     ca = max(-1.0, min(1.0, (a * a + dc * dc - b * b) / (2 * a * dc)))
     sa = math.sqrt(max(0.0, 1 - ca * ca))
     p = perp(pole, dn, np.array([0.0, -1.0, 0.0]))
     E = S + dn * (a * ca) + p * (a * sa)
-    return dict(S=S, E=E, T=T, k=k, a=a, b=b)
+    return dict(S=S, E=E, T=S + dn * dc, k=k, a=a, b=b)
 
 
 def flat(c, u, s, hw, hd):
@@ -85,17 +86,16 @@ def mesh(sol, outer, unit, right, wscale=1.0, lm=1.0, slim=False, infl=0.0, slee
     s2 = rot_to(u1, u2) @ s1
     hw = ((1.5 if slim else 2.0) * wscale + infl) * unit
     hd = (2.0 * wscale + infl) * unit
-    cos_t = max(-1.0, min(1.0, float(np.dot(u1, u2))))
-    theta = math.acos(cos_t)
-    ext = min(hw * math.tan(min(theta, 2.4) * 0.5), hw * 1.5)
+    mid = nrm(u1 + u2)
+    sm = rot_to(u1, mid) @ s1
     rings = [
         (flat(S - u1 * (CAP * lm * unit), u1, s1, hw, hd), 0.0),
-        (flat(E, u1, s1, hw, hd), 6.0),
-        (flat(E - u2 * ext, u2, s2, hw, hd), 6.5),
-        (flat(E, u2, s2, hw, hd), 6.5),
+        (flat(E, u1, s1, hw, hd), 5.75),
+        (flat(E, mid, sm, hw, hd), 6.0),
+        (flat(E, u2, s2, hw, hd), 6.25),
         (flat(E + u2 * fl, u2, s2, hw, hd), 12.0),
     ]
-    segs = [(0, 1), (2, 3), (3, 4)]
+    segs = [(0, 1), (1, 2), (2, 3), (3, 4)]
     w = 3 if slim else 4
     if right:
         bx, by = 40, (32 if sleeve else 16)

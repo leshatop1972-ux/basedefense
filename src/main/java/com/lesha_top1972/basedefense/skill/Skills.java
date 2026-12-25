@@ -77,6 +77,7 @@ public final class Skills {
 
     public static void init() {
         SkillEffects.init();
+        MobCounters.init();
         Spirit.init();
         ServerPlayNetworking.registerGlobalReceiver(C2S_USE, (server, player, handler, buf, sender) -> {
             int slot = buf.readVarInt();

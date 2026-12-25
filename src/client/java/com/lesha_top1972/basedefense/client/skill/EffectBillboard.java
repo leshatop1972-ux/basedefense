@@ -1,7 +1,8 @@
 package com.lesha_top1972.basedefense.client.skill;
 
-import com.lesha_top1972.basedefense.effect.ModEffects;
-import com.lesha_top1972.basedefense.skill.SkillEffects;
+import com.lesha_top1972.basedefense.Basedefense;
+import com.lesha_top1972.basedefense.skill.MobCounters;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.render.OverlayTexture;
@@ -10,10 +11,7 @@ import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.effect.StatusEffect;
-import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.registry.Registries;
 import net.minecraft.util.Identifier;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
@@ -21,21 +19,49 @@ import org.joml.Matrix4f;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Значки эффектов навыков над врагами (маленькие, лицом к камере, число — стаки, если их больше одного).
- * Рисуется из LivingEntityRendererMixin после самой сущности. Игроков и самого себя не трогаем.
- */
+import java.util.Comparator;
+import java.util.Map;
+import java.util.WeakHashMap;
+
+/** Server-owned counts, attached to one spawned entity only. */
 public final class EffectBillboard {
+    private record Badge(Identifier texture, String text, int priority) {}
+    private static final Map<LivingEntity, List<Badge>> ACTIVE = new WeakHashMap<>();
+    private static final float PIXEL = .014f;
+    private static final int ICON = 10;
+    private static final int STEP = 15;
+    private static final int COLUMNS = 4;
+    private static final int LIMIT = 8;
 
-    /** Что показываем и в каком порядке. */
-    private static final StatusEffect[] SHOWN = {
-            ModEffects.TREMOR, SkillEffects.TREMOR_BURN, SkillEffects.DAZE, SkillEffects.VULNERABLE,
-            SkillEffects.BINDING, SkillEffects.DAMAGE_DOWN, SkillEffects.OPPRESSION, SkillEffects.RUSH,
-            SkillEffects.DAMAGE_UP};
+    static void init() {
+        ClientPlayNetworking.registerGlobalReceiver(MobCounters.PACKET, (client, handler, buf, sender) -> {
+            int entityId = buf.readVarInt();
+            var uuid = buf.readUuid();
+            int n = buf.readVarInt();
+            List<Badge> badges = new ArrayList<>();
+            for (int i=0; i<n; i++) {
+                Identifier id = buf.readIdentifier();
+                int stacks = buf.readVarInt();
+                if (!Basedefense.MOD_ID.equals(id.getNamespace())) continue;
+                int priority = switch (id.getPath()) {
+                    case "tremor" -> 0;
+                    case "bleed" -> 1;
+                    default -> 2;
+                };
+                badges.add(new Badge(new Identifier(id.getNamespace(), "textures/mob_effect/" + id.getPath() + ".png"),
+                        Integer.toString(stacks), priority));
+            }
+            badges.sort(Comparator.comparingInt(Badge::priority).thenComparing(Badge::texture));
+            client.execute(() -> {
+                if (client.getNetworkHandler() != handler || client.world == null
+                        || !(client.world.getEntityById(entityId) instanceof LivingEntity mob)
+                        || !mob.getUuid().equals(uuid)) return;
+                if (badges.isEmpty()) ACTIVE.remove(mob);
+                else ACTIVE.put(mob, badges);
+            });
+        });
+    }
 
-    private static final float PIXEL = 0.02f;       // блоков в одном «пикселе» значка (значок 9×9 ≈ 0.18 блока)
-    private static final int ICON = 9;
-    private static final int STEP = 10;
     private static final int LIGHT = 0xF000F0;
     private static final double MAX_DIST = 24.0;
 
@@ -44,39 +70,27 @@ public final class EffectBillboard {
 
     public static void render(LivingEntity e, MatrixStack matrices, VertexConsumerProvider vcp) {
         MinecraftClient mc = MinecraftClient.getInstance();
-        if (e == mc.player || e instanceof PlayerEntity || e.isInvisible() || !e.isAlive()
-                || e.getActiveStatusEffects().isEmpty()) {
-            return;
-        }
-        if (mc.gameRenderer.getCamera().getPos().squaredDistanceTo(e.getPos()) > MAX_DIST * MAX_DIST) {
-            return;
-        }
-        List<StatusEffect> list = new ArrayList<>();
-        List<Integer> stacks = new ArrayList<>();
-        for (StatusEffect fx : SHOWN) {
-            StatusEffectInstance inst = e.getStatusEffect(fx);
-            if (inst != null) {
-                list.add(fx);
-                stacks.add(inst.getAmplifier() + 1);
-            }
-        }
-        if (list.isEmpty()) {
-            return;
-        }
+        List<Badge> list = ACTIVE.get(e);
+        if (list == null || mc.options.hudHidden || e instanceof PlayerEntity || e.isInvisible() || !e.isAlive()) return;
+        double dist = mc.gameRenderer.getCamera().getPos().distanceTo(e.getPos());
+        if (dist > MAX_DIST) return;
         TextRenderer tr = mc.textRenderer;
         matrices.push();
-        matrices.translate(0.0, e.getHeight() + 0.55, 0.0);
+        matrices.translate(0.0, e.getHeight() + (e.hasCustomName() ? .62 : .26), 0.0);
         matrices.multiply(mc.getEntityRenderDispatcher().getRotation());
-        matrices.scale(-PIXEL, -PIXEL, PIXEL);
-        int n = list.size();
+        float scale = PIXEL * (float)Math.min(1.55, Math.max(1, dist / 6));
+        matrices.scale(-scale, -scale, scale);
+        int n = Math.min(LIMIT, list.size());
         for (int i = 0; i < n; i++) {
-            Identifier id = Registries.STATUS_EFFECT.getId(list.get(i));
-            if (id == null) {
+            int cols = Math.min(COLUMNS, n - i / COLUMNS * COLUMNS);
+            float x = (i % COLUMNS - cols / 2f) * STEP + 1;
+            float y = -ICON - (i / COLUMNS) * 14;
+            if (i == LIMIT - 1 && list.size() > LIMIT) {
+                tr.draw("+" + (list.size() - i), x, y, 0xFFFFFFFF, true, matrices.peek().getPositionMatrix(),
+                        vcp, TextRenderer.TextLayerType.NORMAL, 0, LIGHT);
                 continue;
             }
-            Identifier tex = new Identifier(id.getNamespace(), "textures/mob_effect/" + id.getPath() + ".png");
-            float x = (i - n / 2f) * STEP + (STEP - ICON) / 2f;
-            float y = -ICON;
+            Identifier tex = list.get(i).texture();
             Matrix4f pos = matrices.peek().getPositionMatrix();
             Matrix3f nor = matrices.peek().getNormalMatrix();
             VertexConsumer vc = vcp.getBuffer(RenderLayer.getEntityCutoutNoCull(tex));
@@ -84,17 +98,14 @@ public final class EffectBillboard {
             vertex(vc, pos, nor, x, y + ICON, 0f, 1f);
             vertex(vc, pos, nor, x + ICON, y + ICON, 1f, 1f);
             vertex(vc, pos, nor, x + ICON, y, 1f, 0f);
-            int st = stacks.get(i);
-            if (st > 1) {
-                String t = Integer.toString(st);
-                float k = 0.6f;
-                matrices.push();
-                matrices.translate(x + ICON + 0.5f - tr.getWidth(t) * k, y + ICON - 8f * k + 0.5f, 0f);
-                matrices.scale(k, k, 1f);
-                tr.draw(t, 0f, 0f, 0xFFFFFFFF, true, matrices.peek().getPositionMatrix(), vcp,
-                        TextRenderer.TextLayerType.POLYGON_OFFSET, 0, LIGHT);
-                matrices.pop();
-            }
+            String t = list.get(i).text();
+            float k = t.length() > 2 ? .58f : .78f;
+            matrices.push();
+            matrices.translate(x + ICON + 3f - tr.getWidth(t) * k, y + ICON - 7f * k + 1f, .02f);
+            matrices.scale(k, k, 1f);
+            tr.draw(t, 0f, 0f, 0xFFFFFFFF, true, matrices.peek().getPositionMatrix(), vcp,
+                    TextRenderer.TextLayerType.POLYGON_OFFSET, 0, LIGHT);
+            matrices.pop();
         }
         matrices.pop();
     }

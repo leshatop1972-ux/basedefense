@@ -106,18 +106,18 @@ final class BlockyArm {
         Vector3f s2 = new Quaternionf().rotationTo(u1, u2).transform(new Vector3f(s1));
         float hw = ((slim ? 1.5f : 2f) * wscale + infl) * unit;
         float hd = (2f * wscale + infl) * unit;
-        float theta = (float) Math.acos(Math.max(-1f, Math.min(1f, u1.dot(u2))));
-        float ext = Math.min(hw * (float) Math.tan(Math.min(theta, 2.4f) * 0.5f), hw * 1.5f);   // добавка у локтя: прячет щель снаружи сгиба
-        Vector3f[][] rings = new Vector3f[6][];
-        float[] rows = {0f, 6f, 6.5f, 6.5f, 9f, 12f};
-        rings[0] = flat(new Vector3f(sol.s).sub(new Vector3f(u1).mul(CAP * lm * unit)), u1, s1, hw, hd);
-        rings[1] = flat(sol.e, u1, s1, hw, hd);
-        rings[2] = flat(new Vector3f(sol.e).sub(new Vector3f(u2).mul(ext)), u2, s2, hw, hd);
-        rings[3] = flat(sol.e, u2, s2, hw, hd);
-        rings[4] = flat(new Vector3f(sol.e).lerp(sol.t, .52f), u2, s2, hw, hd);
-        Vector3f knuckles = new Quaternionf().rotationAxis(sol.wrist, u2.x, u2.y, u2.z).transform(new Vector3f(s2));
-        rings[5] = flat(sol.t, u2, knuckles, hw, hd);
-        int[][] segs = {{0, 1}, {2, 3}, {3, 4}, {4, 5}};
+        // Two rigid sections. Sweep only the elbow around its hinge, never shear the fist.
+        Quaternionf half = new Quaternionf().slerp(new Quaternionf().rotationTo(u1, u2), .5f);
+        new Quaternionf().rotationAxis(sol.wrist, u2.x, u2.y, u2.z).transform(s2);
+        Vector3f[][] rings = {
+                flat(new Vector3f(sol.s).fma(-CAP * lm * unit, u1), u1, s1, hw, hd),
+                flat(sol.e, u1, s1, hw, hd),
+                flat(sol.e, half.transform(new Vector3f(u1)), half.transform(new Vector3f(s1)), hw, hd),
+                flat(sol.e, u2, s2, hw, hd),
+                flat(sol.t, u2, s2, hw, hd)
+        };
+        float[] rows = {0f, 5.75f, 6f, 6.25f, 12f};
+        int[][] segs = {{0, 1}, {1, 2}, {2, 3}, {3, 4}};
 
         int w = slim ? 3 : 4;
         int bx;

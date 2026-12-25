@@ -68,11 +68,9 @@ final class ProvokeFx {
         BLASTS.add(new Blast(p, h, burn, time(), w.random.nextFloat() * 100f));
         Random r = w.random;
         double cy = p.y + h * 0.5;
-        w.addParticle(ParticleTypes.FLASH, p.x, cy, p.z, 0, 0, 0);
-        w.addParticle(ParticleTypes.EXPLOSION_EMITTER, p.x, cy, p.z, 0, 0, 0);
         BlockStateParticleEffect rock = new BlockStateParticleEffect(ParticleTypes.BLOCK, Blocks.SANDSTONE.getDefaultState());
         BlockStateParticleEffect sand = new BlockStateParticleEffect(ParticleTypes.BLOCK, Blocks.SAND.getDefaultState());
-        for (int i = 0; i < 70; i++) {                         // осколки и песок во все стороны и вверх
+        for (int i = 0; i < 42; i++) {                         // осколки и песок во все стороны и вверх
             double a = r.nextDouble() * Math.PI * 2;
             double sp = 0.15 + r.nextDouble() * 0.5;
             w.addParticle(i % 3 == 0 ? rock : sand, p.x, p.y + 0.2, p.z, Math.cos(a) * sp, 0.25 + r.nextDouble() * 0.6, Math.sin(a) * sp);
@@ -85,7 +83,7 @@ final class ProvokeFx {
                 w.addParticle(ParticleTypes.CLOUD, p.x, p.y + 0.2, p.z, Math.cos(a) * sp * 0.7, 0.03, Math.sin(a) * sp * 0.7);
             }
         }
-        for (int i = 0; i < 36; i++) {                         // золотые искры столбом
+        for (int i = 0; i < 20; i++) {                         // золотые искры столбом
             double a = r.nextDouble() * Math.PI * 2;
             double d = r.nextDouble() * 0.5;
             w.addParticle(i % 2 == 0 ? GOLD : ParticleTypes.END_ROD, p.x + Math.cos(a) * d, p.y + 0.1, p.z + Math.sin(a) * d,
@@ -178,7 +176,7 @@ final class ProvokeFx {
         float up = (1f - (1f - Math.min(1f, p * 3f)) * (1f - Math.min(1f, p * 3f)));
         float top = (height + 5.5f) * up;
         float w = 0.55f * (1f - p * 0.7f);
-        float k = (1f - p) * (1f - p) * 1.2f;
+        float k = (1f - p) * (1f - p) * .56f;
         int blades = 6;
         for (int i = 0; i < blades; i++) {
             double a = i * Math.PI / blades + seed + age * 0.05;
@@ -226,11 +224,11 @@ final class ProvokeFx {
         if (age > 6f) {
             return;
         }
-        float g = 1f - age / 6f;
+        float g = MathHelper.clamp(age / 1.5f, 0f, 1f) * (1f - age / 6f);
         m.push();
         m.translate(0.0, height * 0.55, 0.0);
         m.multiply(ctx.camera().getRotation());
-        FX.star(vc, m, new Vector3f(0f, 0f, 0f), (2.2f + age * 0.5f), g * 1.2f, 1.0f, 0.88f, 0.5f);
+        FX.star(vc, m, new Vector3f(0f, 0f, 0f), (1.35f + age * .32f), g * .58f, 1.0f, 0.88f, 0.5f);
         m.pop();
     }
 }
