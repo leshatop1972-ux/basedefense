@@ -408,7 +408,6 @@
   "hud.basedefense.ancient_power": "Древняя сила",
   "subtitles.basedefense.katana.block": "Катана отбивает удар",
   "subtitles.basedefense.katana.rift": "Пространство разрезано",
-  "tooltip.basedefense.raincoat": "Под дождём и снегом не холоднее",
   "item.basedefense.tiger_cleaver": "Тесак Громового тигра",
   "item.basedefense.tiger_cleaver.rounds": "Патроны: %s / %s",
   "item.basedefense.tiger_cleaver.tip1": "ЛКМ — серия из 3 ударов: 6 / 6 / 9, вешают «Тремор»",
