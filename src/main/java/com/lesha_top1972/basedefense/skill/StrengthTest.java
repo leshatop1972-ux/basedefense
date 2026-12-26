@@ -28,10 +28,10 @@ import java.util.Map;
 import java.util.UUID;
 import static com.lesha_top1972.basedefense.skill.TestSequence.*;
 
-/** One committed target. Every blink sweeps the entire player volume and checks the floor. */
+/** One committed target. Every stride sweeps the entire player volume and checks the floor. */
 public final class StrengthTest {
     public static final Identifier FX = new Identifier(Basedefense.MOD_ID, "strength_test_fx");
-    private static final double[] ANGLE = {-12,36,-35,0,27};
+    private static final double[] ANGLE = {-16,44,-43,0,31};
     private static final UUID BRACE = UUID.fromString("663bfc96-6268-4f98-85fc-686f8fa91c48");
     private static Predicate<PlayerEntity> localBrace = player -> false;
 
@@ -70,6 +70,29 @@ public final class StrengthTest {
         if (owner.equals(HELD.get(target))) HELD.remove(target);
     }
 
+    public static final Identifier STRIDE = new Identifier(Basedefense.MOD_ID,"strength_stride");
+    private record Pending(ServerWorld world,Vec3d end,int expires) {}
+    private static final Map<ServerPlayerEntity,Pending> pending = new java.util.WeakHashMap<>();
+
+    // On the server thread only. Ignore in-flight positions until the client catches up.
+    public static boolean stale(ServerPlayerEntity p,net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket packet) {
+        Pending last=pending.get(p);
+        if (last==null) return false;
+        if (p.age>=last.expires || last.world!=p.getServerWorld() || !p.isAlive()
+                || last.end.squaredDistanceTo(p.getPos())>.04) {
+            pending.remove(p);
+            return false;
+        }
+        if (!packet.changesPosition()) return true;
+        double x=packet.getX(p.getX()), z=packet.getZ(p.getZ());
+        if (!Double.isFinite(x) || !Double.isFinite(z)) return false;
+        if (Math.hypot(x-last.end.x,z-last.end.z)>.06) return true;
+        pending.remove(p);
+        return false;
+    }
+
+    private Vec3d start,delta;
+    private int elapsed,duration,stage;
     boolean striking;
     private final SkillTimeline.Cursor contacts = TIMELINE.start();
     private int recoveryUntil = -1;
@@ -100,6 +123,7 @@ public final class StrengthTest {
     }
 
     static void release(ServerPlayerEntity p) {
+        pending.remove(p);
         var speed=p.getAttributeInstance(net.minecraft.entity.attribute.EntityAttributes.GENERIC_MOVEMENT_SPEED);
         if (speed!=null) speed.removeModifier(BRACE);
     }
@@ -162,7 +186,7 @@ public final class StrengthTest {
             // Make space for the thrust without ever backing over a ledge.
             double distance = t==53 ? 4.9 : 3.65;
             double back = Math.min(t==53 ? 3.1 : 1.9, distance + e.getWidth()*.5 - p.distanceTo(e));
-            if (back>.15) move(p,e,flat(e.getPos().subtract(p.getPos()),p).multiply(-back),-1);
+            if (back>.15) begin(p,flat(e.getPos().subtract(p.getPos()),p).multiply(-back),-1);
             if (t!=22) sound(p,ModSounds.CLEAVER_IGNITE,.64f,t==53?.86f:1.15f);
         }
         for (int i=0;i<COUNT;i++) {
@@ -170,11 +194,12 @@ public final class StrengthTest {
                 Vec3d facing = axis.rotateY((float)Math.toRadians(ANGLE[i]));
                 Vec3d desired = e.getPos().subtract(facing.multiply(1.42+e.getWidth()*.5));
                 Vec3d diff = desired.subtract(p.getPos());
-                move(p,e,new Vec3d(diff.x,0,diff.z),i);
+                begin(p,new Vec3d(diff.x,0,diff.z),i);
                 sound(p, i==3 ? ModSounds.TEST_DRIVE : ModSounds.TEST_CUT,
                         i==1 || i==2 ? .72f : .94f, switch(i){case 1->1.26f;case 2->1.09f;case 4->.82f;default->1f;});
             }
         }
+        if (elapsed<duration) advance(p,e);
         int i=contacts.poll(t);
         if (i>=0) {
             if (!inReach(p,e,3.65)) return false;
@@ -225,23 +250,41 @@ public final class StrengthTest {
         return true;
     }
 
-    private void move(ServerPlayerEntity p,LivingEntity e,Vec3d step,int stage) {
-        if (p.isTouchingWater()) return;
-        // A rejected launch can leave the ground flag false for one movement packet.
-        // Only recover the step when there is still a solid surface at the player's feet.
-        if (!p.isOnGround()) {
-            Box feet = p.getBoundingBox();
-            Box sole = new Box(feet.minX, feet.minY-.045, feet.minZ, feet.maxX, feet.minY, feet.maxZ);
-            if (!world.getBlockCollisions(p,sole).iterator().hasNext()) return;
-        }
+    private void begin(ServerPlayerEntity p,Vec3d step,int index) {
+        start=p.getPos();
+        delta=step.length()>7.6 ? step.normalize().multiply(7.6) : step;
+        stage=index;
+        elapsed=0;
+        duration=index<0 ? 5 : hit(index)-launch(index);
+    }
+
+    private void advance(ServerPlayerEntity p,LivingEntity e) {
         Vec3d from=p.getPos();
-        if (step.length()>7.6) step=step.normalize().multiply(7.6);
+        Vec3d next=start.add(delta.multiply(progress(elapsed++,duration)));
+        Vec3d step=new Vec3d(next.x-from.x,0,next.z-from.z);
+        if (p.isTouchingWater() || Math.abs(from.y-start.y)>.06 || step.length()>delta.length()*.50+.01) {
+            duration=0;
+            return;
+        }
         Vec3d to=CounterStep.sweep(world,p,from,step);
-        Vec3d d=e.getPos().subtract(to);
+        if (to.squaredDistanceTo(next)>.004) duration=0;
+        if (to.squaredDistanceTo(from)>1e-8) p.move(net.minecraft.entity.MovementType.SELF,to.subtract(from));
+        Vec3d end=p.getPos();
+        Vec3d d=e.getPos().subtract(end);
         float yaw=(float)Math.toDegrees(Math.atan2(-d.x,d.z));
-        yaw=p.getYaw()+MathHelper.wrapDegrees(yaw-p.getYaw());
-        p.networkHandler.requestTeleport(to.x,to.y,to.z,yaw,MathHelper.clamp(p.getPitch(),-18,24));
-        if (from.distanceTo(to)>.12) mark(p,from.add(0,.92,0),to.add(0,.92,0),stage);
+        p.setYaw(p.getYaw()+MathHelper.wrapDegrees(yaw-p.getYaw()));
+        double aimY=e.getY()+e.getHeight()*.62;
+        float pitch=(float)Math.toDegrees(Math.atan2(p.getEyeY()-.25-aimY,d.horizontalLength()));
+        p.setPitch(p.getPitch()+MathHelper.clamp(MathHelper.clamp(pitch,-18,24)-p.getPitch(),-8,8));
+        p.setHeadYaw(p.getYaw());
+        p.networkHandler.syncWithPlayerPosition();
+        pending.put(p,new Pending(world,end,p.age+12));
+        var buf=PacketByteBufs.create();
+        buf.writeInt(p.getId());
+        buf.writeDouble(end.x); buf.writeDouble(end.y); buf.writeDouble(end.z);
+        buf.writeFloat(p.getYaw()); buf.writeFloat(p.getPitch());
+        ServerPlayNetworking.send(p,STRIDE,buf);
+        if (from.distanceTo(end)>.025) mark(p,from.add(0,.92,0),end.add(0,.92,0),stage);
     }
 
     private void sound(ServerPlayerEntity p, SoundEvent sound, float volume, float pitch) {

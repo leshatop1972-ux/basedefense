@@ -826,7 +826,14 @@ public final class CleaverClient {
         }
     }
 
-    /** Множитель обзора (рывок — шире, замах — чуть уже). */
+    public static float[] strengthCamera() {
+        var client=MinecraftClient.getInstance();
+        var p=client.player;
+        if (p==null || client.getCameraEntity()!=p || !CleaverCombat.holding(p)) return null;
+        float t=SkillClient.testAge(p.getId());
+        return t<0 ? null : TestMotion.camera(t);
+    }
+
     public static float fovMultiplier() {
         return firstPersonActive() ? MathHelper.clamp(cur.fov, 0.8f, 1.35f) : 1f;
     }
@@ -903,13 +910,23 @@ public final class CleaverClient {
         }
         float reach=10*MathHelper.sin(step.angle());
         float heel = test<0 ? 0 : support*(.46f*TestMotion.load(test)+.92f*TestMotion.cut(test));
-        if (test>=0) model.rightLeg.pivotY-=heel;
+        if (test>=0) {
+            float push=TestMotion.cut(test);
+            heel+=support*(.58f*push+.42f*pulse(test,26,29,32));
+            model.rightLeg.pivotY-=heel;
+            // Keep the gaze on the opponent while the shoulder passes underneath it.
+            model.head.yaw*=1-support;
+            model.head.pitch+=support*v[7]*DEG*.21f;
+            model.hat.copyTransform(model.head);
+        }
         if (ground && CleaverMotion.combo(st.clip) && !pl.isInSneakingPose()) {
             float d = age - CleaverMotion.contactTick(st.clip);
             heel = support * pulse(d,-2.6f,-1.1f,.55f) * (st.clip%3==2 ? .95f : .68f);
             model.rightLeg.pivotY -= heel;
         }
-        st.arms.stance(pm,pl,support,y,z,-reach,reach,heel,10*step.roll());
+        float front=reach;
+        if (test>=0) front*=1-.34f*support;
+        st.arms.stance(pm,pl,support,y,z,-front,reach,heel,10*step.roll());
         pm.jacket.copyTransform(model.body);
         pm.leftPants.copyTransform(model.leftLeg);
         pm.rightPants.copyTransform(model.rightLeg);

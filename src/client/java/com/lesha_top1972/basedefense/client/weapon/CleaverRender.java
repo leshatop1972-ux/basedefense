@@ -1,6 +1,7 @@
 package com.lesha_top1972.basedefense.client.weapon;
 
 import com.lesha_top1972.basedefense.Basedefense;
+import com.lesha_top1972.basedefense.skill.TestSequence;
 import com.lesha_top1972.basedefense.client.weapon.fp.FpAnim;
 import com.lesha_top1972.basedefense.client.weapon.fp.ArmRig;
 import com.lesha_top1972.basedefense.client.weapon.fp.FpFx;
@@ -159,7 +160,9 @@ public final class CleaverRender {
         ArmRig.solve(pose.al, pose.lp, handL, vec(CleaverKeys.FP_POLE_L), s, lm, pose.sq.transform(new Vector3f(0, 1, 0)), SOL_L);
         ArmRig.draw(player, SOL_L, backL, new Vector3f(-1, 0, 0), s, false, a.armWidth, lm, matrices, vcp, light, OverlayTexture.DEFAULT_UV);
         VertexConsumer fx = FX.buffer(vcp);
+        if(test>=0) ignition(test,pose.g,pose.q,s,matrices,fx);
         // выстрел: струи пламени из сопел и вспышка
+        if (test>=0) rush(test,matrices,fx);
         if (test>=0 && fire>.01f) jets(pose.g,pose.q,s,fire,matrices,fx,.5f,true);
         if (flash > 0.02f) {
             if (test<0) jets(pose.g, pose.q, s, flash, matrices, fx, 0.55f,false);
@@ -211,6 +214,47 @@ public final class CleaverRender {
                         new Vector3f(pm).sub(w2), hot, hot, mid, mid);
                 FX.quad(vc, matrices, new Vector3f(pm).sub(w2), new Vector3f(pm).add(w2), new Vector3f(pe).add(w3),
                         new Vector3f(pe).sub(w3), mid, mid, off, off);
+            }
+        }
+    }
+
+    // Heat races up the blade, then contracts to a narrow flare before each heavy cut.
+    private static void ignition(float t,Vector3f grip,Quaternionf q,float scale,MatrixStack m,VertexConsumer vc) {
+        float heat=TestMotion.load(t);
+        if(heat<.04f) return;
+        float[] ember={heat,.047f*heat,.018f*heat},hot={heat,.66f*heat,.17f*heat},off={0,0,0};
+        for(int j=0;j<13;j++) {
+            float u=t*.073f+j*.38197f;
+            u-=Math.floor(u);
+            double a=t*.42+j*2.4;
+            Vector3f radial=new Vector3f((float)Math.cos(a),0,(float)Math.sin(a));
+            Vector3f local=new Vector3f(0,4+17*u,0).fma(2.7f+1.65f*(1-heat),radial);
+            Vector3f p=q.transform(local.mul(scale)).add(grip);
+            Vector3f tail=q.transform(new Vector3f(-radial.z,-2*heat,radial.x).mul(scale)).add(p);
+            Vector3f w=q.transform(radial.mul(scale*.24f*heat));
+            FX.quad(vc,m,new Vector3f(p).sub(w),new Vector3f(p).add(w),new Vector3f(tail).add(w),tail,hot,ember,off,off);
+        }
+    }
+
+    // Peripheral streaks in hand space. The middle stays clear even during the long thrust.
+    private static void rush(float t,MatrixStack m,VertexConsumer vc) {
+        for(int i=0;i<TestSequence.COUNT;i++) {
+            float d=t-TestSequence.hit(i);
+            float k=KatanaMotion.pulse(d,TestSequence.launch(i)-TestSequence.hit(i),-.85f,1.4f);
+            if(k<.01f) continue;
+            float[] dark={0,0,0},red={.64f*k,.025f*k,.035f*k},gold={k,.48f*k,.105f*k};
+            for(int j=0;j<26;j++) {
+                double a=j*2.39996+i;
+                float x=(float)Math.cos(a),y=(float)Math.sin(a);
+                float phase=(d+5)*.41f+j*.37f;
+                float r=.56f+(phase-(float)Math.floor(phase))*.42f;
+                Vector3f axis=new Vector3f(.55f*x,.32f*y,0);
+                Vector3f tip=new Vector3f(0,0,-.45f).fma(r,axis);
+                Vector3f end=new Vector3f(tip).fma(.24f+.34f*k,axis);
+                Vector3f mid=new Vector3f(tip).lerp(end,.54f);
+                Vector3f w=new Vector3f(-y,x,0).mul(.0009f+.00065f*(j%4));
+                float[] hot=j%5==0?gold:red;
+                FX.quad(vc,m,tip,new Vector3f(mid).add(w),end,new Vector3f(mid).sub(w),dark,hot,dark,hot);
             }
         }
     }
@@ -280,6 +324,7 @@ public final class CleaverRender {
             matrices.pop();
         }
         float fire=st.test>=0 ? TestMotion.fire(st.test) : CleaverMotion.exhaust(st.clip,age);
+        if(st.test>=0) ignition(st.test,st.weapon.p,st.weapon.q,sc,matrices,FX.buffer(vcp));
         if(fire>.01f) jets(st.weapon.p,st.weapon.q,sc,fire,matrices,FX.buffer(vcp),.59f,st.test>=0);
         trailThirdPerson(st, sc, now, matrices, vcp);
         return true;

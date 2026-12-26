@@ -22,7 +22,7 @@ public abstract class EntityImpulseMixin {
     }
 
     // Both addVelocity overloads and network velocity updates end here in Yarn 1.20.1.
-    // The skill itself moves via checked teleports, independently of velocity.
+    // The skill itself moves via checked move calls, independently of velocity.
     @ModifyVariable(method = "setVelocity(Lnet/minecraft/util/math/Vec3d;)V", at = @At("HEAD"), argsOnly = true)
     private Vec3d basedefense$braceCleaver(Vec3d velocity) {
         if ((Object)this instanceof PlayerEntity player && StrengthTest.braced(player)) {

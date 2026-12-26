@@ -21,12 +21,32 @@ final class StrengthFx {
     private static final ArrayDeque<Mark> marks=new ArrayDeque<>();
     private static ClientWorld world;
     private record Mark(Vec3d a,Vec3d b,int stage,boolean full,float born) {}
-    private static final float[] TILT={.76f,-.64f,.13f,0,-1.19f};
+    private static final float[] TILT={-.72f,-.93f,.12f,0,1.24f};
     private static final float[] BLACK={0,0,0};
     private StrengthFx() {}
     private static Vec3d point(PacketByteBuf b) { return new Vec3d(b.readDouble(),b.readDouble(),b.readDouble()); }
 
+    private record Step(ClientWorld world,int actor,Vec3d end,float yaw,float pitch) {}
+    private static Step step;
+
     static void init() {
+        ClientPlayNetworking.registerGlobalReceiver(StrengthTest.STRIDE,(client,handler,b,sender)->{
+            int actor=b.readInt();
+            Vec3d end=point(b);
+            float yaw=b.readFloat(),pitch=b.readFloat();
+            client.execute(()->step=new Step(client.world,actor,end,yaw,pitch));
+        });
+        // Apply after vanilla snapshots the previous transform, so every rendered frame interpolates.
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client->{
+            Step s=step;
+            step=null;
+            var p=client.player;
+            if (s==null || p==null || s.world!=client.world || p.getId()!=s.actor || !p.isAlive()) return;
+            if (p.squaredDistanceTo(s.end)>64) return;
+            p.setPosition(s.end);
+            p.setYaw(p.getYaw()+net.minecraft.util.math.MathHelper.wrapDegrees(s.yaw-p.getYaw()));
+            p.setPitch(s.pitch);
+        });
         ClientPlayNetworking.registerGlobalReceiver(StrengthTest.FX,(client,handler,b,sender)->{
             int stage=b.readInt();
             boolean full=b.readBoolean();
@@ -40,7 +60,7 @@ final class StrengthFx {
         });
         WorldRenderEvents.AFTER_ENTITIES.register(StrengthFx::draw);
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((h,c)->{
-            marks.clear(); world=null;
+            step=null; marks.clear(); world=null;
         });
     }
 
@@ -60,23 +80,35 @@ final class StrengthFx {
             Vec3d o=k.b.subtract(camera);
             m.push();
             m.translate(o.x,o.y,o.z);
+            if (k.stage>=5) {
+                int strike=k.stage-5;
+                brush(ctx,m,dir,side,strike,u,k.full);
+            }
             VertexConsumer vc=BRUSH.buffer(ctx.consumers());
             float fade=(1-u)*(1-u);
             if (k.stage<5) {
                 // Tapered parallel wakes. Middle empty so the camera can travel between them.
                 for (int j=-2;j<=2;j++) {
                     Vector3f end=new Vector3f(side).mul((j<0?-1:1)*(.33f+.08f*Math.abs(j)));
-                    end.y=j*.24f;
-                    Vector3f start=new Vector3f(end).fma((float)(u-1)*(.98f-.12f*Math.abs(j)),d.toVector3f());
+                    end.y=j*.29f;
+                    Vector3f start=new Vector3f(end).fma((float)(u-1)*(1.25f-.12f*Math.abs(j)),d.toVector3f());
                     start.y-=.18f;
                     streak(vc,m,start,end,new Vector3f(0,1,0),.047f,fade*(k.stage<0?.35f:.9f),k.full);
                 }
             } else {
                 int n=k.stage-5;
-                Vector3f cut=side.mul((float)Math.cos(TILT[n]),new Vector3f());
-                cut.y=(float)Math.sin(TILT[n]);
-                Vector3f normal=new Vector3f(dir).cross(cut);
-                float size=(n==0?2.55f:n==4?2.2f:1.52f)*(.86f+.35f*u);
+                if (n==4) {
+                    // The break runs upward from the floor after the descending blade has stopped.
+                    float rise=Math.min(1,u*4);
+                    for(int j=-5;j<=5;j++) {
+                        float x=j*.19f;
+                        Vector3f root=new Vector3f(side).mul(x);
+                        root.y=-.86f;
+                        Vector3f tip=new Vector3f(root).fma(x*(.65f+u)+.42f,side).fma(.13f*(j%3),dir);
+                        tip.y+=rise*(3.9f-.53f*Math.abs(j)+.32f*(float)Math.sin(7*j));
+                        streak(vc,m,root,tip,side,.12f*(1-u),fade,true);
+                    }
+                }
                 if (n==3) {
                     for (int j=0;j<6;j++) {
                         float a=j*1.0472f;
@@ -85,27 +117,6 @@ final class StrengthFx {
                         Vector3f start=new Vector3f(radial).mul(.23f).fma(-.68f,dir);
                         Vector3f end=new Vector3f(radial).mul(.4f+u).fma(1.6f+u,dir);
                         streak(vc,m,start,end,radial,.095f,fade,k.full);
-                    }
-                } else {
-                    for (int j=0;j<3;j++) {
-                        Vector3f prev=null;
-                        for (int i=0;i<=18;i++) {
-                            float v=i/9f-1;
-                            Vector3f p=new Vector3f(cut).mul(v*size*(1-.135f*j))
-                                    .fma(.22f-.83f*v*v+.31f*u,dir).fma((j-1)*(.17f+.18f*u),normal);
-                            if (prev!=null) {
-                                float w=(1-v*v)*fade*(j==1?1:.5f);
-                                Vector3f off=new Vector3f(normal).mul(w*(n==4?.26f:.17f));
-                                float[] red={w,.018f*w,.055f*w};
-                                BRUSH.quad(vc,m,new Vector3f(prev).sub(off),prev,p,new Vector3f(p).sub(off),
-                                        BLACK,red,red,BLACK);
-                                off.mul(-.26f);
-                                float[] core={w,w*(k.full?.59f:.22f),.13f*w};
-                                BRUSH.quad(vc,m,prev,new Vector3f(prev).sub(off),new Vector3f(p).sub(off),p,
-                                        core,BLACK,BLACK,core);
-                            }
-                            prev=p;
-                        }
                     }
                 }
                 for(int j=0;j<(n==4?15:8);j++) {
@@ -119,6 +130,52 @@ final class StrengthFx {
                 }
             }
             m.pop();
+        }
+    }
+
+    // Each layer gets its own buffer pass. Switching layers invalidates the previous consumer.
+    private static void brush(WorldRenderContext ctx,MatrixStack m,Vector3f dir,Vector3f side,int n,float age,boolean full) {
+        float radius=switch(n) {case 0->3.15f;case 3->2.7f;case 4->3.6f;default->2.32f;};
+        float thickness=n==4?.67f:n==0?.54f:n==3?.24f:.36f;
+        float angle=TILT[n];
+        Vector3f along=new Vector3f(side).mul((float)Math.cos(angle));
+        along.y=(float)Math.sin(angle);
+        Vector3f across=new Vector3f(dir).cross(along);
+        if(n==3) across.set(0,1,0);
+        float fade=1-age*age;
+        float sign=n==1?1:-1;
+        float sweep=Math.min(1,.62f+age*2.3f);
+        for(int layer=0;layer<2;layer++) {
+            VertexConsumer out=layer==0?BRUSH.translucent(ctx.consumers()):BRUSH.buffer(ctx.consumers());
+            float[] ink={.055f,.002f,.017f,.82f*fade};
+            float[] wine={.49f,.006f,.03f,.72f*fade};
+            float[] red={.94f*fade,.018f*fade,.043f*fade};
+            float[] gold={fade,(full?.79f:.54f)*fade,.17f*fade};
+            Vector3f last=null,edge=null,outer=null;
+            for(int j=0;j<=32;j++) {
+                float v=sign*(j*sweep/16-1);
+                float taper=(float)Math.sin(Math.PI*j/32);
+                float tooth=(float)Math.sin(j*13.7+n)*.16f+(j%5==1?.53f:0);
+                float curve=n==0?.77f:n==1?-.58f:n==2?.34f:n==3?0:-.28f;
+                Vector3f p=new Vector3f(along).mul(v*radius*(.92f+.19f*age))
+                        .fma(.06f-.64f*v*v+.28f*age-.035f*layer,dir)
+                        .fma(curve*(.24f-v*v)+tooth*.055f*taper,across);
+                float w=taper*thickness*(1-.72f*age);
+                Vector3f rim=new Vector3f(p).fma(w*(layer==0?.45f:.125f),across);
+                Vector3f back=new Vector3f(p).fma(-w*(layer==0?1.28f+tooth:.86f+tooth*.7f),across);
+                if(last!=null) {
+                    if(layer==0) BRUSH.quadA(out,m,outer,edge,rim,back,ink,wine,wine,ink);
+                    else {
+                        BRUSH.quad(out,m,outer,last,p,back,BLACK,red,red,BLACK);
+                        BRUSH.quad(out,m,last,edge,rim,p,gold,red,red,gold);
+                        if(j%4==2) {
+                            Vector3f tip=new Vector3f(back).fma(-w*(1.1f+age),across).fma(-sign*.36f,along);
+                            streak(out,m,last,tip,along,w*.16f,fade,false);
+                        }
+                    }
+                }
+                last=p; edge=rim; outer=back;
+            }
         }
     }
 

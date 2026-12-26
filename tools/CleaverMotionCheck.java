@@ -42,6 +42,22 @@ public final class CleaverMotionCheck {
                 last=current;
             }
         }
+        float lastPhase=0;
+        for(int j=1;j<=10200;j++) {
+            float t=j*.01f;
+            float phase=TestMotion.phase(t);
+            check(phase>lastPhase && phase-lastPhase<.02f,"swing clock");
+            lastPhase=phase;
+            float[] camera=TestMotion.camera(t);
+            check(camera[1]>=-.45f && camera[1]<=0 && Math.abs(camera[5])<=10,"eye bounds");
+        }
+        for(int i=0;i<5;i++) {
+            float hit=com.lesha_top1972.basedefense.skill.TestSequence.hit(i);
+            float[] c=TestMotion.camera(hit);
+            check(TestMotion.phase(hit)==hit && TestMotion.phase(hit+.5f)-hit<.1f,"contact hold");
+            check(Math.abs(c[3])+Math.abs(c[4])+Math.abs(c[5])<.001f && c[6]>=8,"contact framing");
+            check(TestMotion.camera(hit-2)[1]!=c[1],"camera travel");
+        }
         var pose=new com.lesha_top1972.basedefense.client.weapon.fp.FpAnim.Pose();
         for(boolean right:new boolean[]{true,false}) {
             Vector3f elbow=null;

@@ -19,6 +19,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(LivingEntityRenderer.class)
 public abstract class LivingEntityRendererMixin {
 
+    // Vanilla turns the torso toward the strafe velocity. The cleaver needs to face the victim instead.
+    @Inject(method="setupTransforms",at=@At("TAIL"))
+    private void basedefense$faceStrike(LivingEntity entity,MatrixStack m,float anim,float bodyYaw,float delta,CallbackInfo ci) {
+        if (!(entity instanceof net.minecraft.client.network.AbstractClientPlayerEntity p)) return;
+        float t=com.lesha_top1972.basedefense.client.skill.SkillClient.testAge(p.getId());
+        if (t<0 || !p.isAlive()) return;
+        float yaw=net.minecraft.util.math.MathHelper.lerpAngleDegrees(delta,p.prevHeadYaw,p.headYaw);
+        float turn=net.minecraft.util.math.MathHelper.wrapDegrees(bodyYaw-yaw);
+        float weight=Math.min(1,Math.min(t/6,(com.lesha_top1972.basedefense.skill.TestSequence.LENGTH-t)/7));
+        m.multiply(net.minecraft.util.math.RotationAxis.POSITIVE_Y.rotationDegrees(turn*weight));
+    }
+
     @Inject(method = "getOverlay", at = @At("HEAD"), cancellable = true)
     private static void basedefense$curbDeathOverlay(LivingEntity entity, float whiteOverlayProgress,
                                                      CallbackInfoReturnable<Integer> cir) {

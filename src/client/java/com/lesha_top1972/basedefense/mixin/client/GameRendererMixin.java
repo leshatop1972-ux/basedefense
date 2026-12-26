@@ -21,6 +21,12 @@ public abstract class GameRendererMixin {
             org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Double> result) {
         if (!changing) return;
         float boost = CounterFx.fov();
+        float[] shot=CleaverClient.strengthCamera();
+        if (shot!=null) {
+            float amount=net.minecraft.client.MinecraftClient.getInstance().options.getFovEffectScale().getValue().floatValue();
+            boost+=shot[6]*amount*(camera.isThirdPerson()?.52f:1)
+                    *Math.min(1,result.getReturnValue().floatValue()/60f);
+        }
         if (boost != 0) result.setReturnValue(result.getReturnValue() + boost);
     }
 

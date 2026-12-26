@@ -96,6 +96,17 @@ public final class SkillMotionCheck {
         }
         var owner = new java.util.UUID(1,2);
         var helper = new java.util.UUID(3,4);
+        for(int stage=0;stage<TestSequence.COUNT;stage++) {
+            int length=TestSequence.hit(stage)-TestSequence.launch(stage);
+            require(length>=3 && length<=4,"stride length");
+            double previous=0;
+            for(int j=0;j<length;j++) {
+                double next=TestSequence.progress(j,length);
+                require(next>previous && next-previous<.5,"continuous stride");
+                previous=next;
+            }
+            require(previous==1 && TestSequence.progress(-1,length)==0,"arrival before contact");
+        }
         require(TestSequence.playerDamage(9,owner,helper)==4.5f, "co-op damage");
         require(TestSequence.playerDamage(9,owner,new java.util.UUID(1,2))==9, "caster damage");
         require(TestSequence.playerDamage(9,null,helper)==9, "released target");

@@ -40,6 +40,19 @@ public abstract class CameraMixin {
             var follow = com.lesha_top1972.basedefense.client.skill.CounterFx.follow(origin, thirdPerson);
             if (follow != origin) setPos(follow.x, follow.y, follow.z);
             if (!thirdPerson) {
+                float[] shot=com.lesha_top1972.basedefense.client.weapon.CleaverClient.strengthCamera();
+                if (shot!=null) {
+                    double angle=Math.toRadians(getYaw());
+                    var eye=getPos();
+                    var dest=eye.add(-Math.cos(angle)*shot[2],shot[1],-Math.sin(angle)*shot[2]);
+                    var ray=new net.minecraft.world.RaycastContext(eye,dest,
+                            net.minecraft.world.RaycastContext.ShapeType.VISUAL,
+                            net.minecraft.world.RaycastContext.FluidHandling.NONE,focusedEntity);
+                    if (area.raycast(ray).getType()==net.minecraft.util.hit.HitResult.Type.MISS)
+                        setPos(dest.x,dest.y,dest.z);
+                    dp+=shot[3];
+                    dy+=shot[4];
+                }
                 float dip = MotionStudio.dip(focusedEntity.getId());
                 var pos = getPos();
                 if (dip != 0) setPos(pos.x, pos.y + dip, pos.z);
