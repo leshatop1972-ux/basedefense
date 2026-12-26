@@ -84,6 +84,7 @@ final class ChemistryJournalScreen extends Screen {
         context.drawText(textRenderer, text("shared"), left + 36, top + 25, MUTED, false);
         int x = left + 13, y = top + 69;
         context.fill(x, y, left + panelWidth - 13, y + 1, BORDER);
+        ChemistryJournalState.Discovery hovered = null;
         if (isList()) {
             if (entries.isEmpty()) {
                 context.drawTextWrapped(textRenderer, text(tab == 0 ? "empty.sources" : "empty.research"),
@@ -96,6 +97,7 @@ final class ChemistryJournalScreen extends Screen {
                     ChemistryJournalState.Discovery entry = sorted.get(i);
                     int rowY = y + 5 + (i - start) * 26;
                     if ((i - start) % 2 == 0) context.fill(x, rowY, left + panelWidth - 13, rowY + 25, 0x186F6250);
+                    if (mouseX >= x && mouseX < left + panelWidth - 13 && mouseY >= rowY && mouseY < rowY + 25) hovered = entry;
                     ItemStack stack = Chemistry.sourceIcon(entry.source());
                     context.drawItem(stack, x + 4, rowY + 4);
                     context.drawText(textRenderer, text("source." + entry.source()), x + 26, rowY + 3, INK, false);
@@ -111,6 +113,10 @@ final class ChemistryJournalScreen extends Screen {
             context.drawTextWrapped(textRenderer, text("empty." + TABS[tab]), x + 4, y + 26, panelWidth - 36, MUTED);
         }
         super.render(context, mouseX, mouseY, delta);
+        if (hovered != null) {
+            context.drawTooltip(textRenderer, List.of(text("source." + hovered.source()),
+                    text("desc." + hovered.source())), mouseX, mouseY);
+        }
     }
 
     @Override public boolean shouldPause() { return false; }

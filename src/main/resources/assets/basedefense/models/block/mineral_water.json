@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "basedefense:block/mineral_water_still"
+  },
+  "elements": []
+}

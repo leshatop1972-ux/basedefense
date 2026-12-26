@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "basedefense:block/mineral_growth",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "basedefense:block/mineral_growth",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "basedefense:block/mineral_growth",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "basedefense:block/mineral_growth",
+      "y": 270
+    }
+  }
+}

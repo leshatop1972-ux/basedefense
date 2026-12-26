@@ -5,6 +5,7 @@ import net.minecraft.block.BlockRenderType;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.ShapeContext;
+import net.minecraft.fluid.Fluid;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
@@ -16,12 +17,12 @@ import net.minecraft.world.WorldView;
 /** Stable, harmless surface material, separate from the boss's damaging blood pools. */
 final class OrganicFormationBlock extends Block {
     private final VoxelShape outline;
-    private final boolean liquid;
+    private final Fluid fluid;
 
-    OrganicFormationBlock(Settings settings, int height, boolean liquid) {
+    OrganicFormationBlock(Settings settings, int height, Fluid fluid) {
         super(settings);
         this.outline = createCuboidShape(0, 0, 0, 16, height, 16);
-        this.liquid = liquid;
+        this.fluid = fluid;
     }
 
     @Override
@@ -43,11 +44,11 @@ final class OrganicFormationBlock extends Block {
 
     @Override
     public FluidState getFluidState(BlockState state) {
-        return liquid ? Chemistry.BIOFLUID.getDefaultState() : super.getFluidState(state);
+        return fluid != null ? fluid.getDefaultState() : super.getFluidState(state);
     }
 
     @Override
     public BlockRenderType getRenderType(BlockState state) {
-        return liquid ? BlockRenderType.INVISIBLE : BlockRenderType.MODEL;
+        return fluid != null ? BlockRenderType.INVISIBLE : BlockRenderType.MODEL;
     }
 }

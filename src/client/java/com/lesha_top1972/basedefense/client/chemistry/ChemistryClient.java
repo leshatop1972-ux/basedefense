@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.render.fluid.v1.FluidRenderHandlerRegistry;
 import net.fabricmc.fabric.api.client.render.fluid.v1.SimpleFluidRenderHandler;
 import net.minecraft.client.render.RenderLayer;
+import net.minecraft.fluid.Fluid;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -14,10 +15,17 @@ import java.util.List;
 public final class ChemistryClient {
     private ChemistryClient() {}
 
+    private static void registerFluid(Fluid fluid, String texture, boolean translucent) {
+        FluidRenderHandlerRegistry.INSTANCE.register(fluid, new SimpleFluidRenderHandler(
+                Chemistry.id("block/" + texture), Chemistry.id("block/" + texture)));
+        BlockRenderLayerMap.INSTANCE.putFluid(fluid, translucent ? RenderLayer.getTranslucent() : RenderLayer.getSolid());
+    }
+
     public static void init() {
-        FluidRenderHandlerRegistry.INSTANCE.register(Chemistry.BIOFLUID, new SimpleFluidRenderHandler(
-                Chemistry.id("block/hematic_still"), Chemistry.id("block/hematic_still")));
-        BlockRenderLayerMap.INSTANCE.putFluid(Chemistry.BIOFLUID, RenderLayer.getTranslucent());
+        registerFluid(Chemistry.BIOFLUID, "hematic_still", true);
+        registerFluid(Chemistry.MINERAL_WATER_FLUID, "mineral_water_still", true);
+        registerFluid(Chemistry.BRINE_FLUID, "brine_still", true);
+        registerFluid(Chemistry.OIL_FLUID, "crude_oil_still", false);
         ClientPlayNetworking.registerGlobalReceiver(ChemistryJournalState.SYNC, (client, handler, buf, sender) -> {
             boolean open = buf.readBoolean();
             int size = buf.readVarInt();

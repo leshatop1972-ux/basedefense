@@ -1,0 +1,22 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "basedefense:block/fungal_growth",
+        "y": 0
+      },
+      {
+        "model": "basedefense:block/fungal_growth",
+        "y": 90
+      },
+      {
+        "model": "basedefense:block/fungal_growth",
+        "y": 180
+      },
+      {
+        "model": "basedefense:block/fungal_growth",
+        "y": 270
+      }
+    ]
+  }
+}

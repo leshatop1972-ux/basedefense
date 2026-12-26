@@ -16,19 +16,23 @@ import net.minecraft.fluid.Fluid;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.tag.BiomeTags;
+import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.BlockSoundGroup;
+import net.minecraft.sound.SoundEvent;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
+import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeKeys;
 import net.minecraft.world.gen.GenerationStep;
 
@@ -46,10 +50,30 @@ public final class Chemistry {
     public record Mineral(String id, Item raw, Block ore, Block deepOre) {}
 
     public static final Fluid BIOFLUID = Registry.register(Registries.FLUID, id("hematic_fluid"), new HematicFluid());
-    public static final Block HEMATIC_FLUID = deposit("hematic_fluid", 2, true);
-    public static final Block ORGANIC_FILM = deposit("organic_film", 2, false);
-    public static final Block BLOOD_COAGULATE = deposit("blood_coagulate", 5, false);
-    public static final List<Block> FORMATIONS = List.of(HEMATIC_FLUID, ORGANIC_FILM, BLOOD_COAGULATE);
+    public static final Block HEMATIC_FLUID = deposit("hematic_fluid", 2, MapColor.DARK_RED, BIOFLUID, BlockSoundGroup.SLIME);
+    public static final Block ORGANIC_FILM = deposit("organic_film", 2, MapColor.DARK_GREEN, null, BlockSoundGroup.SLIME);
+    // Retain the existing id for saved worlds. This block is no longer generated or spawned.
+    public static final Block BLOOD_COAGULATE = deposit("blood_coagulate", 5, MapColor.DARK_RED, null, BlockSoundGroup.SLIME);
+    public static final Block FUNGAL_GROWTH = deposit("fungal_growth", 6, MapColor.TERRACOTTA_BROWN, null, BlockSoundGroup.FUNGUS);
+    public static final Block MINERAL_GROWTH = sourceBlock("mineral_growth", new MineralGrowthBlock(
+            AbstractBlock.Settings.create().mapColor(MapColor.PALE_YELLOW).noCollision().nonOpaque()
+                    .strength(0.4f).sounds(BlockSoundGroup.AMETHYST_CLUSTER).dropsNothing()));
+
+    public static final Fluid MINERAL_WATER_FLUID = Registry.register(Registries.FLUID, id("mineral_water"), new StillChemistryFluid(() -> Chemistry.MINERAL_WATER, 14));
+    public static final Block MINERAL_WATER = deposit("mineral_water", 14, MapColor.WATER_BLUE, MINERAL_WATER_FLUID, BlockSoundGroup.SLIME);
+    public static final Fluid BRINE_FLUID = Registry.register(Registries.FLUID, id("brine"), new StillChemistryFluid(() -> Chemistry.BRINE, 14));
+    public static final Block BRINE = deposit("brine", 14, MapColor.CYAN, BRINE_FLUID, BlockSoundGroup.SLIME);
+    public static final Fluid OIL_FLUID = Registry.register(Registries.FLUID, id("crude_oil"), new StillChemistryFluid(() -> Chemistry.CRUDE_OIL, 14));
+    public static final Block CRUDE_OIL = deposit("crude_oil", 14, MapColor.BLACK, OIL_FLUID, BlockSoundGroup.SLIME);
+
+    public static final Block GEOTHERMAL_VENT = gasVent("geothermal_vent", GasVentBlock.Kind.GEOTHERMAL);
+    public static final Block CARBON_DIOXIDE_VENT = gasVent("carbon_dioxide_vent", GasVentBlock.Kind.CARBON_DIOXIDE);
+    public static final Block NATURAL_GAS_VENT = gasVent("natural_gas_vent", GasVentBlock.Kind.NATURAL_GAS);
+
+    // Include the retired coagulate for old worlds and old journal entries.
+    public static final List<Block> FORMATIONS = List.of(HEMATIC_FLUID, ORGANIC_FILM, BLOOD_COAGULATE,
+            FUNGAL_GROWTH, MINERAL_GROWTH, MINERAL_WATER, BRINE, CRUDE_OIL,
+            GEOTHERMAL_VENT, CARBON_DIOXIDE_VENT, NATURAL_GAS_VENT);
     public static final Item JOURNAL = registerItem("chemistry_journal", new ChemistryJournalItem(new Item.Settings().maxCount(1)));
 
     private Chemistry() {}
@@ -71,11 +95,21 @@ public final class Chemistry {
         return block;
     }
 
-    private static Block deposit(String name, int height, boolean liquid) {
-        AbstractBlock.Settings settings = AbstractBlock.Settings.create().mapColor(MapColor.DARK_RED)
-                .noCollision().nonOpaque().strength(0.1f).sounds(BlockSoundGroup.SLIME).dropsNothing();
-        if (liquid) settings.liquid();
-        Block block = Registry.register(Registries.BLOCK, id(name), new OrganicFormationBlock(settings, height, liquid));
+    private static Block deposit(String name, int height, MapColor color, Fluid fluid, BlockSoundGroup sounds) {
+        AbstractBlock.Settings settings = AbstractBlock.Settings.create().mapColor(color)
+                .noCollision().nonOpaque().strength(0.1f).sounds(sounds).dropsNothing();
+        if (fluid != null) settings.liquid();
+        return sourceBlock(name, new OrganicFormationBlock(settings, height, fluid));
+    }
+
+    private static Block gasVent(String name, GasVentBlock.Kind kind) {
+        Identifier soundId = id("chemistry." + name);
+        SoundEvent sound = Registry.register(Registries.SOUND_EVENT, soundId, SoundEvent.of(soundId));
+        return sourceBlock(name, new GasVentBlock(AbstractBlock.Settings.copy(Blocks.STONE).dropsNothing(), kind, sound));
+    }
+
+    private static Block sourceBlock(String name, Block block) {
+        Registry.register(Registries.BLOCK, id(name), block);
         // Creative/test access only. In survival collecting requires future sampling equipment.
         registerItem(name, new BlockItem(block, new Item.Settings()));
         return block;
@@ -95,7 +129,7 @@ public final class Chemistry {
                         entries.add(mineral.ore());
                         if (mineral.deepOre() != null) entries.add(mineral.deepOre());
                     }
-                    FORMATIONS.forEach(entries::add);
+                    for (Block source : FORMATIONS) if (source != BLOOD_COAGULATE) entries.add(source);
                 }).build());
 
         for (Mineral mineral : MINERALS) {
@@ -106,6 +140,8 @@ public final class Chemistry {
                 BiomeKeys.DESERT, BiomeKeys.SAVANNA, BiomeKeys.SAVANNA_PLATEAU, BiomeKeys.WINDSWEPT_SAVANNA,
                 BiomeKeys.JUNGLE, BiomeKeys.BAMBOO_JUNGLE, BiomeKeys.SPARSE_JUNGLE,
                 BiomeKeys.BADLANDS, BiomeKeys.WOODED_BADLANDS, BiomeKeys.ERODED_BADLANDS)), "bauxite_warm");
+
+        NaturalSourceFeature.registerAll();
 
         // AFTER_DEATH fires once for an actual server-side death, not on discard/hatching/retreat.
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
@@ -149,7 +185,22 @@ public final class Chemistry {
         return null;
     }
 
+    /** Ordinary water has context-dependent origin without replacing vanilla water blocks. */
+    public static String sourceId(World world, BlockPos pos) {
+        String custom = sourceId(world.getBlockState(pos).getBlock());
+        if (custom != null) return custom;
+        if (!world.getFluidState(pos).isIn(FluidTags.WATER)) return null;
+        var biome = world.getBiome(pos);
+        if (biome.isIn(BiomeTags.IS_OCEAN)) return "seawater";
+        if (biome.matchesKey(BiomeKeys.SWAMP) || biome.matchesKey(BiomeKeys.MANGROVE_SWAMP)) return "swamp_water";
+        return "freshwater";
+    }
+
     public static ItemStack sourceIcon(String source) {
+        if (source.equals("freshwater") || source.equals("seawater") || source.equals("swamp_water")) {
+            return new ItemStack(Items.WATER_BUCKET);
+        }
+        if (source.equals("atmospheric_air")) return new ItemStack(Items.GLASS_BOTTLE);
         for (Mineral mineral : MINERALS) if (mineral.id().equals(source)) return new ItemStack(mineral.raw());
         for (Block formation : FORMATIONS) {
             if (Registries.BLOCK.getId(formation).getPath().equals(source)) return new ItemStack(formation);
@@ -183,7 +234,7 @@ public final class Chemistry {
         }
         for (int n = 0; n < count && !candidates.isEmpty(); n++) {
             BlockPos p = candidates.remove(random.nextInt(candidates.size()));
-            Block block = FORMATIONS.get(random.nextInt(FORMATIONS.size()));
+            Block block = HEMATIC_FLUID;
             if (world.isAir(p) && block.getDefaultState().canPlaceAt(world, p)) {
                 world.setBlockState(p, block.getDefaultState(), Block.NOTIFY_ALL);
             }

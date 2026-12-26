@@ -1833,5 +1833,23 @@
         "attenuation_distance": 48
       }
     ]
+  },
+  "chemistry.geothermal_vent": {
+    "subtitle": "subtitles.basedefense.chemistry.geothermal_vent",
+    "sounds": [
+      "basedefense:chemistry/geothermal_vent"
+    ]
+  },
+  "chemistry.carbon_dioxide_vent": {
+    "subtitle": "subtitles.basedefense.chemistry.carbon_dioxide_vent",
+    "sounds": [
+      "basedefense:chemistry/carbon_dioxide_vent"
+    ]
+  },
+  "chemistry.natural_gas_vent": {
+    "subtitle": "subtitles.basedefense.chemistry.natural_gas_vent",
+    "sounds": [
+      "basedefense:chemistry/natural_gas_vent"
+    ]
   }
 }

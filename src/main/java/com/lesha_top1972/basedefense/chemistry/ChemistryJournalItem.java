@@ -7,6 +7,8 @@ import net.minecraft.item.ItemUsageContext;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
+import net.minecraft.util.hit.HitResult;
+import net.minecraft.world.RaycastContext;
 import net.minecraft.util.TypedActionResult;
 import net.minecraft.world.World;
 
@@ -17,14 +19,22 @@ final class ChemistryJournalItem extends Item {
     @Override
     public TypedActionResult<ItemStack> use(World world, PlayerEntity user, Hand hand) {
         if (user instanceof ServerPlayerEntity player && player.getServer() != null) {
-            ChemistryJournalState.send(player, ChemistryJournalState.get(player.getServer()), true);
+            ChemistryJournalState state = ChemistryJournalState.get(player.getServer());
+            // Water is usually targeted by item-use, not useOnBlock. Include fluid surfaces in the raycast.
+            var hit = raycast(world, user, RaycastContext.FluidHandling.ANY);
+            String source = hit.getType() == HitResult.Type.BLOCK ? Chemistry.sourceId(world, hit.getBlockPos()) : null;
+            if (source == null && hit.getType() == HitResult.Type.MISS && world.getRegistryKey().equals(World.OVERWORLD)) {
+                source = "atmospheric_air";
+            }
+            if (source != null && state.discover(source, player)) ChemistryJournalState.broadcast(player.getServer(), state);
+            ChemistryJournalState.send(player, state, true);
         }
         return TypedActionResult.success(user.getStackInHand(hand), world.isClient);
     }
 
     @Override
     public ActionResult useOnBlock(ItemUsageContext context) {
-        String source = Chemistry.sourceId(context.getWorld().getBlockState(context.getBlockPos()).getBlock());
+        String source = Chemistry.sourceId(context.getWorld(), context.getBlockPos());
         if (source == null) return ActionResult.PASS;
         if (context.getPlayer() instanceof ServerPlayerEntity player && player.getServer() != null) {
             ChemistryJournalState state = ChemistryJournalState.get(player.getServer());

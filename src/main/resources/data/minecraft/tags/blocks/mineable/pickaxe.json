@@ -15,6 +15,9 @@
     "basedefense:magnesite_ore",
     "basedefense:deepslate_magnesite_ore",
     "basedefense:pyrolusite_ore",
-    "basedefense:deepslate_pyrolusite_ore"
+    "basedefense:deepslate_pyrolusite_ore",
+    "basedefense:geothermal_vent",
+    "basedefense:carbon_dioxide_vent",
+    "basedefense:natural_gas_vent"
   ]
 }
