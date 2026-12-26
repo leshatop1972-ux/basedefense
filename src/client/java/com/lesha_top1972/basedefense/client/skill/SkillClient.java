@@ -67,6 +67,7 @@ public final class SkillClient {
         SkillRig.init();
         MotionStudio.init();
         ProvokeFx.init();
+        CounterFx.init();
         EffectBillboard.init();
         for (int i = 0; i < KEYS.length; i++) {
             KEYS[i] = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.basedefense.skill_" + (i + 1),

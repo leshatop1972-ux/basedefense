@@ -202,6 +202,20 @@ public final class Skills {
         }
     }
 
+    public static final Identifier S2C_STEP = new Identifier(Basedefense.MOD_ID, "counter_step");
+
+    static void sendStep(ServerPlayerEntity p, net.minecraft.util.math.Vec3d start,
+                         net.minecraft.util.math.Vec3d end, boolean forward) {
+        for (var viewer : PlayerLookup.around(p.getServerWorld(), end, 48)) {
+            var buf = PacketByteBufs.create();
+            buf.writeVarInt(p.getId());
+            buf.writeBoolean(forward);
+            buf.writeDouble(start.x).writeDouble(start.y).writeDouble(start.z);
+            buf.writeDouble(end.x).writeDouble(end.y).writeDouble(end.z);
+            ServerPlayNetworking.send(viewer, S2C_STEP, buf);
+        }
+    }
+
     static void sendPhase(ServerPlayerEntity p, int phase) {
         ArrayList<ServerPlayerEntity> to = new ArrayList<>(PlayerLookup.tracking(p));
         to.add(p);

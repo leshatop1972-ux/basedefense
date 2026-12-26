@@ -15,6 +15,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(GameRenderer.class)
 public abstract class GameRendererMixin {
+    @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
+    private void basedefense$dashFov(net.minecraft.client.render.Camera camera, float delta, boolean changing,
+            org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Double> result) {
+        if (!changing) return;
+        float boost = com.lesha_top1972.basedefense.client.skill.CounterFx.fov();
+        if (boost != 0) result.setReturnValue(result.getReturnValue() + boost);
+    }
 
     @Inject(method = "tiltViewWhenHurt", at = @At("HEAD"))
     private void basedefense$katanaCamera(MatrixStack matrices, float tickDelta, CallbackInfo ci) {

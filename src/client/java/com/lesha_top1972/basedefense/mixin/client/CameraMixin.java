@@ -36,6 +36,9 @@ public abstract class CameraMixin {
         float dy = CameraShake.yaw(tickDelta);
         float dp = CameraShake.pitch(tickDelta);
         if (!inverseView && focusedEntity != null && focusedEntity == net.minecraft.client.MinecraftClient.getInstance().player) {
+            var origin = getPos();
+            var follow = com.lesha_top1972.basedefense.client.skill.CounterFx.follow(origin, thirdPerson);
+            if (follow != origin) setPos(follow.x, follow.y, follow.z);
             if (!thirdPerson) {
                 float dip = MotionStudio.dip(focusedEntity.getId());
                 var pos = getPos();

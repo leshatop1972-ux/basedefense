@@ -152,7 +152,7 @@ public final class SkillRig {
         float[] v = pose(SkillRigKeys.TP, skill, w, ct, 1.2f * SkillClient.pulse(id), 26);
 
         float walk = MathHelper.clamp(1f - pl.limbAnimator.getSpeed() * 1.5f, 0f, 1f);   // на ходу ноги — свои
-        if (ct >= 0 && ct < 24 && pl.isOnGround() && !pl.isSneaking()) walk = 1;
+        if (ct >= 0 && ct < 30 && pl.isOnGround() && !pl.isSneaking()) walk = 1;
         float legL = v[20] * walk;
         float legR = v[21] * walk;
         float drop = 12f * (1f - MathHelper.cos((Math.abs(legL) + Math.abs(legR)) * 0.5f)) + v[24] * walk;
@@ -319,7 +319,7 @@ public final class SkillRig {
             float now = pl.age + tickDelta;
             float ct = st.counter;
             int rgb = Skill.BLOCK_TREMOR.color;
-            if (ct >= 9f && ct <= 13f) {                 // шлейф правого кулака — только на самом ударе
+            if (ct >= 15f && ct <= 19f) {                 // шлейф правого кулака — только на самом ударе
                 float[] last = st.trail.peekLast();
                 if (last == null || now - last[0] > 0.04f) {
                     Vector3f t = st.r.t;

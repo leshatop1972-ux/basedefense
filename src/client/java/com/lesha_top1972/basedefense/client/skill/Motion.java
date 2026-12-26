@@ -59,38 +59,40 @@ final class Motion {
     }
 
     // Values 0, 1, 2 select guard, load, contact. The pelvis initiates the turn.
-    static final Track HIPS = new Track(0,0, 2,.28f, 6.9f,1, 9.95f,2, 14,2.04f, 21,.48f, 30,0);
-    static final Track SPINE = new Track(0,0, 2,.12f, 8.2f,1, 10.65f,2, 14,2.14f, 20,.64f, 30,0);
-    static final Track FIST = new Track(0,0, 2,0, 8.75f,1, 9.55f,1.16f, 10.55f,1.86f, COUNTER.hit(0),2, 14,1.68f, 18,.34f, 25,0);
-    static final Track GUARD = new Track(0,0, 2,.5f, 7,1, 10.3f,2, 14,1.9f, 22,0);
-    static final Track TRANSFER = new Track(0,0, 2,.65f, 7,2.38f, 8.6f,1.35f, 10.75f,-3.1f, 13,-3.65f, 22,.16f, 30,0);
-    static final Track SHOULDER = new Track(0,0, 2,.4f, 8.6f,1f, 11,-1.85f, 14,-1.9f, 21,.22f, 30,0);
-    static final Track WRIST = new Track(0,0, 8,-.14f, 10,.12f, 11,.38f, 14,.4f, 21,.2f, 28,0);
-    static final Track RECOIL = new Track(0,0, 1.6f,-.19f, 5,0, 11,.04f, 14,.065f, 24,0);
-    static final Track YAW = new Track(0,0, 2,.6f, 8.4f,5.6f, 10.85f,-1.85f, 13,-4.35f, 18,.38f, 29,0);
-    static final Track PITCH = new Track(0,0, 1.5f,-1.3f, 7,2.45f, 10.85f,-1.65f, 13,1.45f, 18,-.16f, 26,0);
+    static final Track HIPS = new Track(0,0, 2,.28f, 11.8f,1, 15.95f,2, 20,2.04f, 27,.48f, 36,0);
+    static final Track SPINE = new Track(0,0, 2,.12f, 14.2f,1, 16.65f,2, 20,2.14f, 26,.64f, 36,0);
+    static final Track FIST = new Track(0,0, 2,0, 14.75f,1, 15.55f,1.16f, 16.55f,1.86f, COUNTER.hit(0),2, 20,1.68f, 24,.34f, 31,0);
+    static final Track GUARD = new Track(0,0, 2,.5f, 12,1, 16.3f,2, 20,1.9f, 28,0);
+    static final Track TRANSFER = new Track(0,0, 2,.65f, 12,2.38f, 14.6f,1.35f, 16.75f,-3.1f, 19,-3.65f, 28,.16f, 36,0);
+    static final Track SHOULDER = new Track(0,0, 2,.4f, 14.6f,1f, 17,-1.85f, 20,-1.9f, 27,.22f, 36,0);
+    static final Track WRIST = new Track(0,0, 14,-.14f, 16,.12f, 17,.38f, 20,.4f, 27,.2f, 34,0);
+    static final Track RECOIL = new Track(0,0, 1.6f,-.19f, 8,0, 17,.04f, 20,.065f, 30,0);
+    static final Track YAW = new Track(0,0, 2,.6f, 14.4f,5.6f, 16.85f,-1.85f, 19,-4.35f, 24,.38f, 35,0);
+    static final Track PITCH = new Track(0,0, 1.5f,-1.3f, 12,2.45f, 16.85f,-1.65f, 19,1.45f, 24,-.16f, 32,0);
 
     // Step back onto the rear foot, drive off it, plant the lead foot and catch up.
-    static final Track REAR = new Track(0,0, 2,0, 5.5f,2, 9,2, 13,0, 16,-2.4f, 25,0);
-    static final Track LEAD = new Track(0,0, 6,1.5f, 8,1.1f, 10.6f,-3.5f, 17,-3.5f, 24,0);
-    static final Track REAR_UP = new Track(0,0, 1,0, 3.6f,1.7f, 5.5f,0, 9,0, 12,1.25f, 16,0, 26,0);
-    static final Track LEAD_UP = new Track(0,0, 6,0, 8.8f,2.7f, 10.6f,0, 17,0, 20,1.55f, 24,0);
-    static final Track BANK = new Track(0,0, 3,-.085f, 7.5f,-.2f, 10,.035f, 13,.21f, 19,-.045f, 27,0);
-    static final Track FOLLOW = new Track(0,0, 11,0, 14,1, 19,0);
-    static final Track DIP = new Track(0,0, 2,-.035f, 7,-.16f, 10,-.02f, 12,-.095f, 19,-.02f, 27,0);
+    static final Track REAR = new Track(0,0, 2,0, 9,2, 15,2, 19,0, 22,-2.4f, 31,0);
+    static final Track LEAD = new Track(0,0, 10,1.5f, 14,1.1f, 16.6f,-3.5f, 23,-3.5f, 30,0);
+    static final Track REAR_UP = new Track(0,0, 1,0, 5.2f,1.7f, 9,0, 15,0, 18,1.25f, 22,0, 32,0);
+    static final Track LEAD_UP = new Track(0,0, 10,0, 14.8f,2.7f, 16.6f,0, 23,0, 26,1.55f, 30,0);
+    static final Track BANK = new Track(0,0, 4,-.085f, 13,-.2f, 16,.035f, 19,.21f, 25,-.045f, 33,0);
+    static final Track FOLLOW = new Track(0,0, 17,0, 20,1, 25,0);
+    static final Track DIP = new Track(0,0, 2,-.035f, 12,-.16f, 16,-.02f, 18,-.095f, 25,-.02f, 33,0);
 
     // Sample in real animation time: the shoulder absorbs load even during hit stop.
     private static final Track IMPACT = new Track(0,0, .85f,1, 2.3f,-.16f, 4.5f,0);
     static float impact(float t, float confirmedAt) {
-        return confirmedAt < 0 || confirmedAt > 14 ? 0 : IMPACT.at(t-Math.max(COUNTER.hit(0),confirmedAt));
+        return confirmedAt < 0 || confirmedAt > 20 ? 0 : IMPACT.at(t-Math.max(COUNTER.hit(0),confirmedAt));
     }
 
     static float contactTime(float t, float confirmedAt) {
-        if (confirmedAt < 0 || confirmedAt > 14 || t < COUNTER.hit(0) || t >= 18) return t;
+        if (confirmedAt < 0 || confirmedAt > 20 || t < COUNTER.hit(0) || t >= 24) return t;
         // Never rewind a punch when the confirmation arrives late.
         float start = Math.max(COUNTER.hit(0),confirmedAt);
         if (t <= start) return t;
-        return t < start+1.6f ? start : start+(t-start-1.6f)*(18-start)/(18-start-1.6f);
+        float release = start + 2.15f;
+        if (t <= release) return start;
+        return Math.min(t, start + (t-release)*(24-start)/(24-release));
     }
 
     static float[] sample(float[][] poses, float weight, float t, int size) {
@@ -106,9 +108,9 @@ final class Motion {
                 value = a*(1-u)*(1-u)+2*u*(1-u)*poses[SkillRigKeys.BT_MID][i]+b*u*u;
             } else value = a+(b-a)*(p-1);
             // Recover directly to guard instead of replaying the windup backwards.
-            if (t>14) {
+            if (t>20) {
                 Track track = i<9 ? FIST : i<18 ? GUARD : i<20 ? SPINE : HIPS;
-                float peak = track.at(14);
+                float peak = track.at(20);
                 float end = a+(b-a)*(peak-1);
                 value = g+(end-g)*Math.max(0,Math.min(1,p/peak));
             }

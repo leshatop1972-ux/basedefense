@@ -54,10 +54,10 @@ public final class SkillMotionCheck {
             arm(sign,SkillRigKeys.FP_UNIT*SkillRigKeys.FP_LM);
         }
         int contact = SkillTimeline.COUNTER.hit(0);
-        require(Motion.LEAD_UP.at(9)>2 && Motion.LEAD_UP.at(contact)==0, "plant before contact");
-        require(Motion.REAR_UP.at(contact)>0 && Motion.REAR_UP.at(16)==0, "rear recovery");
-        require(Motion.BANK.at(7)<0 && Motion.BANK.at(13)>0, "weight transfer");
-        require(Motion.FOLLOW.at(contact)==0 && Motion.FOLLOW.at(14)>0, "follow through");
+        require(Motion.LEAD_UP.at(15)>2 && Motion.LEAD_UP.at(contact)==0, "plant before contact");
+        require(Motion.REAR_UP.at(contact)>0 && Motion.REAR_UP.at(22)==0, "rear recovery");
+        require(Motion.BANK.at(7)<0 && Motion.BANK.at(19)>0, "weight transfer");
+        require(Motion.FOLLOW.at(contact)==0 && Motion.FOLLOW.at(20)>0, "follow through");
         for (Motion.Track track : new Motion.Track[]{Motion.REAR, Motion.LEAD, Motion.REAR_UP,
                 Motion.LEAD_UP, Motion.BANK, Motion.FOLLOW, Motion.DIP}) {
             require(track.at(-1)==0 && track.at(SkillTimeline.COUNTER.duration())==0, "reset");
@@ -68,11 +68,11 @@ public final class SkillMotionCheck {
         require(a.poll(2)==-1 && a.poll(3)==0 && a.poll(3)==-1, "duplicate marker");
         for (int i=1; i<timeline.count(); i++) require(a.poll(54)==i, "skipped marker");
         require(a.poll(55)==-1 && b.poll(3)==0, "cast isolation");
-        for (int confirmation=-1; confirmation<=18; confirmation++) {
+        for (int confirmation=-1; confirmation<=240; confirmation++) {
             float previous = -1;
-            for (int i=0; i<=3000; i++) {
+            for (int i=0; i<=3600; i++) {
                 float t = i/100f;
-                float sampled = Motion.contactTime(t,confirmation);
+                float sampled = Motion.contactTime(t,confirmation*.1f);
                 require(sampled>=previous && sampled<=t+.0001f, "clock rewind");
                 previous = sampled;
             }

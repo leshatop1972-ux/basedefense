@@ -20,7 +20,7 @@ public final class MotionStudio {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> dispatcher.register(
             literal("bdmotion")
                 .executes(c -> {
-                    c.getSource().sendFeedback(Text.literal("edit | block | guard | play [0.1–2] | frame 0–30 | stop | camera 0–100"));
+                    c.getSource().sendFeedback(Text.literal("edit | block | guard | play [0.1–2] | frame 0–36 | stop | camera 0–100"));
                     return 1;
                 })
                 .then(literal("edit").executes(c -> {
@@ -64,6 +64,8 @@ public final class MotionStudio {
     static float time() {
         return speed==0 ? frame : Math.min(COUNTER.duration(), (frame+(SkillClient.now()-start)*speed)%(COUNTER.duration()+10));
     }
+
+    static float cameraStrength() { return intensity; }
 
     public static float dip(int id) {
         if (intensity==0 || SkillClient.skillOf(id)!=Skill.BLOCK_TREMOR.ordinal()) return 0;

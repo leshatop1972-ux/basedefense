@@ -20,17 +20,17 @@ final class CounterStep {
 
     static void tick(ServerPlayerEntity player, Skills.Active cast, int age) {
         int hit = SkillTimeline.COUNTER.hit(0);
-        boolean back = age >= 4 && age <= hit-4 && !cast.steppedBack;
-        boolean forward = age >= hit-1 && age <= hit && !cast.lunged;
+        boolean back = age >= 8 && age <= hit-5 && !cast.steppedBack;
+        boolean forward = age >= hit-2 && age <= hit && !cast.lunged;
         if (!back && !forward) return;
         ServerWorld world = player.getServerWorld();
         if (player.hasVehicle() || player.hasPassengers() || player.isFallFlying() || player.isSleeping()
                 || player.getAbilities().flying || player.isSwimming() || player.isTouchingWater()
                 || player.isInLava()) return;
-        // Vanilla knockback often leaves the defender above the ground on tick 10.
+        // Vanilla knockback often leaves the defender above the ground during the load.
         // Only finish the descent over the original floor, never bridge a drop.
         double rise = player.isOnGround() ? 0 : player.getY() - cast.counterFloor;
-        if (!player.isOnGround() && (back || !(rise >= 0 && rise <= 1.05))) return;
+        if (!player.isOnGround() && !(rise >= 0 && rise <= 1.05)) return;
         if (!(world.getEntity(cast.counterTarget) instanceof LivingEntity enemy)
                 || !enemy.isAlive() || enemy.isSpectator() || !player.canSee(enemy)
                 || player.squaredDistanceTo(enemy) > BlockTremorSkill.HIT_REACH * BlockTremorSkill.HIT_REACH) return;
@@ -40,9 +40,11 @@ final class CounterStep {
         double distance = delta.horizontalLength();
         if (distance < .01 || Math.abs(delta.y) > 1.5) return;
         Vec3d axis = new Vec3d(delta.x / distance, 0, delta.z / distance);
-        double gap = .69 + (player.getWidth() + enemy.getWidth()) * .5;
-        double length = back ? Math.min(.85, BlockTremorSkill.HIT_REACH - player.distanceTo(enemy) - .1)
-                             : Math.min(3.65, distance - gap);
+        double gap = .55 + (player.getWidth() + enemy.getWidth()) * .5;
+        // Count incoming knockback toward the windup. Close opponents need more runway.
+        double length = back ? Math.min(2.35, Math.min(gap + 2.55 - distance,
+                BlockTremorSkill.HIT_REACH - player.distanceTo(enemy) - .1))
+                             : Math.min(4.2, distance - gap);
         if (length < .12) return;
         Vec3d step = axis.multiply((back ? -1 : 1) * length);
         Vec3d end = sweep(world, player, start, step);
@@ -51,6 +53,7 @@ final class CounterStep {
         if (back) cast.steppedBack = true;
         else cast.lunged = true;
         player.networkHandler.requestTeleport(end.x, end.y, end.z, player.getYaw(), player.getPitch());
+        Skills.sendStep(player, start, end, forward);
         grit(world, start, back ? 3 : 10);
         grit(world, end, back ? 5 : 7);
         if (forward) {

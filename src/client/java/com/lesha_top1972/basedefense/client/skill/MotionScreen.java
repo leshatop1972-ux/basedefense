@@ -74,6 +74,11 @@ final class MotionScreen extends Screen {
                 values[i]=new float[pairs.length];
                 for (int j=0;j<pairs.length;j++) {
                     float v=Float.parseFloat(pairs[j].trim());
+                    // Import the previous 30-tick clip, keeping the new contact marker locked.
+                    if ((j&1)==0 && v!=track.tick(j/2)) {
+                        float mapped = v + Math.max(0,Math.min(6,v-2));
+                        if (Math.abs(mapped-track.tick(j/2))<.0001f) v=track.tick(j/2);
+                    }
                     if (!track.accepts(j,v)) throw new IllegalArgumentException();
                     values[i][j]=v;
                 }

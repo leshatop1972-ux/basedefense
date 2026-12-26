@@ -25,6 +25,7 @@ final class ProvokeFx {
     }
 
     private static void start(ClientWorld world, Vec3d p, float height, int burn) {
+        CounterFx.burst(world,p,height,burn);
         var random = world.random;
         var floor = BlockPos.ofFloored(p.x, p.y - .05, p.z);
         var state = world.getBlockState(floor);
