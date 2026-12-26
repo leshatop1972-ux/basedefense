@@ -29,7 +29,7 @@ public abstract class EntityRenderDispatcherMixin {
         }
         matrices.push();
         matrices.translate(x, y, z);
-        EffectBillboard.render(living, matrices, vertexConsumers, x, y, z, tickDelta);
+        EffectBillboard.render(living, matrices, vertexConsumers);
         SkillRig.renderAura(living, tickDelta, matrices, vertexConsumers);
         matrices.pop();
     }

@@ -19,8 +19,8 @@ public abstract class BipedEntityModelMixin {
     private void basedefense$bloodSwordPose(LivingEntity entity, float limbAngle, float limbDistance,
                                             float animationProgress, float headYaw, float headPitch, CallbackInfo ci) {
         BloodSwordClient.applyModel((BipedEntityModel<?>) (Object) this, entity);
-        KatanaClient.applyModel((BipedEntityModel<?>) (Object) this, entity);
         CleaverClient.applyModel((BipedEntityModel<?>) (Object) this, entity);
+        KatanaClient.applyModel((BipedEntityModel<?>) (Object) this, entity);
         ArtifactClient.applyModel((BipedEntityModel<?>) (Object) this, entity);
         com.lesha_top1972.basedefense.client.skill.SkillRig.applyModel((BipedEntityModel<?>) (Object) this, entity);
     }

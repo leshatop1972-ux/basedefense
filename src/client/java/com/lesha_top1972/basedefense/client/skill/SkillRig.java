@@ -35,6 +35,48 @@ import java.util.WeakHashMap;
  */
 public final class SkillRig {
 
+    /** Two-bone weapon grip, shared skin, sleeves and shoulder armour with skill poses. */
+    public static final class WeaponArms {
+        private final BlockyArm.Sol right=new BlockyArm.Sol(), left=new BlockyArm.Sol();
+
+        public void pose(PlayerEntityModel<?> model, Matrix3f torso, Vector3f r, Vector3f l,
+                         Vector3f targetR, Vector3f targetL, float roll) {
+            solve(model.rightArm,right,torso,r,targetR,-1,roll);
+            solve(model.leftArm,left,torso,l,targetL,1,-roll*.6f);
+            model.rightSleeve.visible=model.leftSleeve.visible=false;
+        }
+
+        private static void solve(ModelPart part, BlockyArm.Sol arm, Matrix3f torso,
+                                  Vector3f shoulder, Vector3f grip, int sign, float roll) {
+            Vector3f forward=torso.transform(new Vector3f(0,0,-1));
+            Vector3f outer=torso.transform(new Vector3f(sign,0,0));
+            Vector3f pole=torso.transform(new Vector3f(.62f*sign,1,.24f));
+            // Solver ends at the knuckles. The handle passes through the palm.
+            Vector3f end=new Vector3f(grip);
+            arm.wrist=roll;
+            for(int i=0;i<3;i++) {
+                BlockyArm.solve(shoulder,end,pole,forward,outer,1,1,arm);
+                end.set(arm.t).sub(arm.e).normalize(1.45f).add(grip);
+            }
+            Matrix3f upper=new Matrix3f();
+            basis(new Vector3f(arm.e).sub(arm.s),new Vector3f(arm.side).mul(sign),upper);
+            Vector3f angles=new Vector3f();
+            euler(upper,angles);
+            set(new Vector3f(shoulder).sub(upper.getColumn(0,new Vector3f()).mul(sign)),angles,part);
+            part.yScale=.5f;
+            part.visible=false;
+        }
+
+        public void draw(AbstractClientPlayerEntity player, MatrixStack m, VertexConsumerProvider vcp,
+                         int light, int overlay) {
+            m.push();
+            m.scale(1/16f,1/16f,1/16f);
+            BlockyArm.draw(player,right,1,true,1,1,m,vcp,light,overlay);
+            BlockyArm.draw(player,left,1,false,1,1,m,vcp,light,overlay);
+            m.pop();
+        }
+    }
+
     private static final Map<Integer, St> STATES = new HashMap<>();
     /** Модели, у которых мы сдвинули опоры тела и головы (ваниль их не сбрасывает). */
     private static final Set<Object> DIRTY = Collections.newSetFromMap(new WeakHashMap<>());
@@ -100,6 +142,12 @@ public final class SkillRig {
         return skill == Skill.BLOCK.ordinal() || skill == Skill.BLOCK_TREMOR.ordinal();
     }
 
+    public static boolean usesHands(AbstractClientPlayerEntity pl) {
+        int id=pl.getId();
+        return ours(SkillClient.skillOf(id)) && SkillClient.weight(id)>.001f &&
+                !pl.hasVehicle() && !pl.isFallFlying() && !pl.isSwimming() && !pl.isSleeping();
+    }
+
     private static Vector3f vec(float[] a) {
         return new Vector3f(a[0], a[1], a[2]);
     }
@@ -130,8 +178,7 @@ public final class SkillRig {
         int id = entity.getId();
         int skill = SkillClient.skillOf(id);
         float w = SkillClient.weight(id);
-        boolean on = ours(skill) && w > 0.001f && !pl.hasVehicle() && !pl.isFallFlying() && !pl.isSwimming() && !pl.isSleeping();
-        if (!on) {
+        if (!usesHands(pl)) {
             STATES.remove(id);
             if (DIRTY.contains(model) && !CleaverCombat.holding(pl) && !KatanaCombat.holding(pl)) {
                 DIRTY.remove(model);                         // вернуть сдвинутые нами опоры

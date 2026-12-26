@@ -72,17 +72,18 @@ public final class KatanaRender {
     }
 
     /** Нарисовать часть модели в точке p с поворотом q; scale — блоков на 1 px модели (+ свечение древней). */
-    private static void part(Look lk, String name, Vector3f p, Quaternionf q, float scale, MatrixStack matrices,
+    private static void part(Look lk, String name, Vector3f p, Quaternionf q, float scale, boolean third, MatrixStack matrices,
                              VertexConsumerProvider vcp, int light, int overlay, boolean glint) {
         matrices.push();
         matrices.translate(p.x, p.y, p.z);
         matrices.multiply(q);
-        matrices.scale(scale, scale, scale);
+        matrices.scale(scale*(third?1.28f:1.07f),scale,scale*(third?1.44f:1.09f));
         VertexConsumer vc = ItemRenderer.getDirectItemGlintConsumer(vcp, RenderLayer.getEntityCutoutNoCull(lk.texture()), false, glint);
         lk.mesh().render(name, matrices, vc, light, overlay, 0xFFFFFFFF);
         if (lk.glow() != null) {
             lk.mesh().render(name, matrices, vcp.getBuffer(RenderLayer.getEyes(lk.glow())), 0xF000F0, overlay, 0xFFFFFFFF);
         }
+        KatanaFittings.draw(lk.variant(),name.equals("saya"),third,matrices,vcp,light,overlay);
         matrices.pop();
     }
 
@@ -107,9 +108,9 @@ public final class KatanaRender {
         FpFx fx = lk.fx();
         float s = a.scale / 16f;
         if (pose.saya > 0.01f) {
-            part(lk, "saya", pose.sp, pose.sq, s, matrices, vcp, light, OverlayTexture.DEFAULT_UV, false);
+            part(lk, "saya", pose.sp, pose.sq, s, false, matrices, vcp, light, OverlayTexture.DEFAULT_UV, false);
         }
-        part(lk, "katana", pose.g, pose.q, s, matrices, vcp, light, OverlayTexture.DEFAULT_UV, item.hasGlint());
+        part(lk, "katana", pose.g, pose.q, s, false, matrices, vcp, light, OverlayTexture.DEFAULT_UV, item.hasGlint());
         Vector3f bladeR = pose.q.transform(new Vector3f(0, 1, 0));
         FpArms.render(player, matrices, vcp, light, pose.g, bladeR, pose.ar, pose.lp, pose.la, pose.al, a.scale, a.armWidth);
         // свечение клинка при зарядке и блик готовности
@@ -117,7 +118,7 @@ public final class KatanaRender {
             matrices.push();
             matrices.translate(pose.g.x, pose.g.y, pose.g.z);
             matrices.multiply(pose.q);
-            matrices.scale(s, s, s);
+            matrices.scale(s*1.07f, s, s*1.09f);
             float[] cc = lk.charge();
             float g = pose.glow * 0.47f;
             lk.mesh().render("katana", matrices, fx.buffer(vcp), 0xF000F0, OverlayTexture.DEFAULT_UV,
@@ -145,8 +146,8 @@ public final class KatanaRender {
         for (int i = 0; i <= TRAIL_N; i++) {
             float tt = Math.max(0f, t - a.trailLength * i / TRAIL_N);
             a.sample(clip, tt, p);
-            base[i] = p.q.transform(new Vector3f(a.trailBase[0], a.trailBase[1], 0f).mul(s)).add(p.g);
-            tip[i] = p.q.transform(new Vector3f(a.trailTip[0], a.trailTip[1], 0f).mul(s)).add(p.g);
+            base[i] = p.q.transform(new Vector3f(a.trailBase[0]*1.07f, a.trailBase[1], 0f).mul(s)).add(p.g);
+            tip[i] = p.q.transform(new Vector3f(a.trailTip[0]*1.07f, a.trailTip[1], 0f).mul(s)).add(p.g);
             float fade = 1f - (float) i / TRAIL_N;
             k[i] = fade * fade * p.trail * 0.55f;
         }
@@ -173,10 +174,11 @@ public final class KatanaRender {
             return false;
         }
         int overlay = LivingEntityRenderer.getOverlay(entity, 0f);
-        float sc = KatanaKeys.SCALE_3P / 16f;
+        if (pl instanceof AbstractClientPlayerEntity player) st.arms.draw(player,matrices,vcp,light,overlay);
+        float sc = KatanaMotion.SCALE / 16f;
         Look lk = look(stack);
-        part(lk, "saya", st.saya.p, st.saya.q, sc, matrices, vcp, light, overlay, false);
-        part(lk, "katana", st.katana.p, st.katana.q, sc, matrices, vcp, light, overlay, stack.hasGlint());
+        part(lk, "saya", st.saya.p, st.saya.q, sc, true, matrices, vcp, light, overlay, false);
+        part(lk, "katana", st.katana.p, st.katana.q, sc, true, matrices, vcp, light, overlay, stack.hasGlint());
         trailThirdPerson(lk, st, sc, matrices, vcp);
         return true;
     }
@@ -185,9 +187,13 @@ public final class KatanaRender {
         FpAnim a = KatanaClient.anim();
         float now = KatanaClient.now();
         float on = KatanaClient.trailTP(st, now);
-        Vector3f b = st.katana.q.transform(new Vector3f(a.trailBase[0], a.trailBase[1], 0f).mul(sc)).add(st.katana.p);
-        Vector3f t = st.katana.q.transform(new Vector3f(a.trailTip[0], a.trailTip[1], 0f).mul(sc)).add(st.katana.p);
+        Vector3f b = st.katana.q.transform(new Vector3f(a.trailBase[0]*1.28f, a.trailBase[1], 0f).mul(sc)).add(st.katana.p);
+        Vector3f t = st.katana.q.transform(new Vector3f(a.trailTip[0]*1.28f, a.trailTip[1], 0f).mul(sc)).add(st.katana.p);
         float[] last = st.trail.peekLast();
+        if (last!=null && (now-last[0]>.95f || now<last[0])) {
+            st.trail.clear();
+            last=null;
+        }
         if (last == null || now - last[0] > 0.05f) {
             st.trail.addLast(new float[]{now, b.x, b.y, b.z, t.x, t.y, t.z, on});
         }
@@ -210,7 +216,13 @@ public final class KatanaRender {
                 if (k0 > 0.001f || k1 > 0.001f) {
                     lk.fx().quad(vc, matrices, new Vector3f(prev[1], prev[2], prev[3]), new Vector3f(prev[4], prev[5], prev[6]),
                             new Vector3f(e[4], e[5], e[6]), new Vector3f(e[1], e[2], e[3]),
-                            col(c, k0 * 0.3f), col(c, k0), col(c, k1), col(c, k1 * 0.3f));
+                            col(c, k0 * .06f), col(c, k0*.65f), col(c, k1*.65f), col(c, k1 * .06f));
+                    Vector3f a0=new Vector3f(prev[4],prev[5],prev[6]);
+                    Vector3f a1=new Vector3f(e[4],e[5],e[6]);
+                    lk.fx().quad(vc,matrices,a0,a1,
+                            new Vector3f(a1).lerp(new Vector3f(e[1],e[2],e[3]),.055f),
+                            new Vector3f(a0).lerp(new Vector3f(prev[1],prev[2],prev[3]),.055f),
+                            col(c,k0),col(c,k1),col(c,0),col(c,0));
                 }
             }
             prev = e;
@@ -240,7 +252,7 @@ public final class KatanaRender {
             return false;
         }
         BloodSwordPose.Frame f = BloodSwordPose.rest(fp, leftHanded, new BloodSwordPose.Frame());
-        part(look(stack), "katana", f.p, f.q, KatanaKeys.SCALE_3P / 16f, matrices, vcp, light, OverlayTexture.DEFAULT_UV,
+        part(look(stack), "katana", f.p, f.q, KatanaKeys.SCALE_3P / 16f, false, matrices, vcp, light, OverlayTexture.DEFAULT_UV,
                 stack.hasGlint());
         return true;
     }
