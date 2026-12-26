@@ -57,7 +57,7 @@ public final class KatanaClient {
         float[] entry;
         float returnAt=0, impactAt=-1000, recoilAt=-1000, strength;
         int lastContact=-1;
-        float weight, opening;
+        float weight, opening, incomingSupport;
         boolean wasGuarding;
         int sprint;
         PlayerEntityModel<?> model;
@@ -181,6 +181,7 @@ public final class KatanaClient {
     }
 
     private static void begin(State s, int idx, float t) {
+        s.incomingSupport=idx==3 ? 1 : Math.max(s.charge,KatanaMotion.support(s.clip,t-s.start,s.incomingSupport));
         s.entry = pose(s,t);
         s.recoilAt = -1000;
         s.returnAt = KatanaMotion.returnAt(idx);
@@ -259,6 +260,7 @@ public final class KatanaClient {
     private static void cancelChargePose(State st) {
         st.chargeStart=-1;
         st.start=-1000;
+        st.incomingSupport=0;
         st.clip=-1;
         st.returnAt=0;
         st.entry=null;
@@ -443,6 +445,7 @@ public final class KatanaClient {
             boolean guard=pl.isUsingItem() && KatanaRender.isKatana(pl.getActiveItem());
             if (!guard && st.wasGuarding && ticks>st.start) {
                 st.clip=-1;
+                st.incomingSupport=0;
                 st.entry=null;
                 st.start=ticks;
                 st.returnAt=pl==p?Float.POSITIVE_INFINITY:24;
@@ -704,10 +707,11 @@ public final class KatanaClient {
         float[] v=pose(st,now);
         float age=now-st.start;
         boolean grounded=pl.isOnGround() && !pl.hasVehicle() && !pl.isSwimming() && !pl.isFallFlying();
-        float plant=grounded?Math.max(st.charge,KatanaMotion.plant(st.clip,age))*(1-st.block):0;
-        float walk=grounded?MathHelper.clamp(1-pl.limbAnimator.getSpeed()*1.5f,0,1):0;
-        float stride=v[10]*MathHelper.lerp(plant,walk,1);
-        float drop=12*(1-MathHelper.cos(stride))+.36f*plant;
+        float delta=MinecraftClient.getInstance().getTickDelta();
+        float speed=pl.limbAnimator.getSpeed(delta);
+        float plant=grounded?Math.max(st.charge,KatanaMotion.support(st.clip,age,st.incomingSupport))*(1-st.block):0;
+        var step=KatanaMotion.step(v[10],plant,speed,grounded?v[12]:0,pl.isInSneakingPose());
+        float stride=step.angle(),drop=step.drop();
         float ready=st.chargeStart<0?0:KatanaMotion.smooth((now-st.chargeStart-5)/19);
         st.opening=Math.max(ready*.94f,st.clip==3?1-KatanaMotion.smooth(age/.65f):0)+(st.clip==0?KatanaMotion.pulse(age,.7f,1.35f,1.7f):0);
         float hipY=(model.rightLeg.pivotY+model.leftLeg.pivotY)*.5f+drop;
@@ -718,8 +722,7 @@ public final class KatanaClient {
         float twist=v[8]*KatanaMotion.DEG, bank=v[9]*KatanaMotion.DEG;
         float armor=pl.getEquippedStack(EquipmentSlot.CHEST).isEmpty()
                 && pl.getEquippedStack(EquipmentSlot.LEGS).isEmpty()?0:.62f;
-        float delta=MinecraftClient.getInstance().getTickDelta();
-        float sway=MathHelper.sin(pl.limbAnimator.getPos(delta)*.6662f)*pl.limbAnimator.getSpeed(delta);
+        float sway=MathHelper.sin(pl.limbAnimator.getPos(delta)*.6662f)*speed;
         float side=(float)(pl.getVelocity().x*Math.cos(Math.toRadians(pl.bodyYaw))
                 +pl.getVelocity().z*Math.sin(Math.toRadians(pl.bodyYaw)));
         float drift=MathHelper.clamp(side,-.25f,.25f)*plant;
@@ -738,18 +741,17 @@ public final class KatanaClient {
         model.hat.copyTransform(model.head);
         model.leftLeg.pivotY+=drop;
         model.rightLeg.pivotY+=drop;
-        float front=plant*KatanaMotion.smooth((age-1)/1.8f);
-        float reach=st.clip==2?KatanaMotion.pulse(age,7,9,12):0;
-        float brace=.22f*stride;
-        model.leftLeg.pitch=model.leftLeg.pitch*(1-plant)-stride;
-        model.rightLeg.pitch=model.rightLeg.pitch*(1-plant)+stride;
-        model.leftLeg.roll-=brace+drift*.24f;
-        model.rightLeg.roll+=brace-drift*.24f;
-        model.leftLeg.yaw-=.14f*plant;
-        model.rightLeg.yaw+=.27f*plant;
-        // The front foot bears the stop, the rear heel lifts before the second dash.
-        float base=12*MathHelper.sin(stride);
-        st.arms.stance(pm,pl,plant,hipY,hipZ,-base-.23f*front,base-.52f*reach,reach,brace*9);
+        float reach=st.clip==2?KatanaMotion.pulse(age,7,9,12)*.48f:0;
+        model.leftLeg.pitch=model.leftLeg.pitch*step.gait()-stride;
+        model.rightLeg.pitch=model.rightLeg.pitch*step.gait()+stride;
+        if(grounded) {
+            model.leftLeg.roll=-step.roll();
+            model.rightLeg.roll=step.roll();
+            model.leftLeg.yaw=-.035f*plant;
+            model.rightLeg.yaw=.075f*plant;
+        }
+        float base=10*MathHelper.sin(stride);
+        st.arms.stance(pm,pl,plant,hipY,hipZ,-base,base-.36f*reach,reach,10*step.roll());
         pm.jacket.copyTransform(model.body);
         pm.leftPants.copyTransform(model.leftLeg);
         pm.rightPants.copyTransform(model.rightLeg);

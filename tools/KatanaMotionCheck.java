@@ -36,6 +36,20 @@ public final class KatanaMotionCheck {
     }
 
     public static void main(String[] args) {
+        for(int index=0;index<4;index++) {
+            for(int i=0;i<=680;i++) {
+                float age=i*.1f;
+                float[] v=clip(index,age);
+                for(float speed:new float[]{0,.42f,1}) {
+                    float support=support(index,age,1);
+                    Step step=step(v[10],support,speed,v[12],false);
+                    check(step.angle()<.36f && step.roll()<.1f,"overextended stance");
+                    check(Math.abs(step.drop()+12*Math.cos(step.angle())*Math.cos(step.roll())-12)<.001,"boot height");
+                    if(age<=1.5f) check(step.gait()<.18f,"walking between cuts");
+                }
+            }
+        }
+        check(step(.09f,0,0,0,false).angle()==0,"neutral idle");
         int[][] hits={{4},{3},{3,11},{2}};
         for(float armor:new float[]{0,.62f}) {
             for(int index=0;index<4;index++) {

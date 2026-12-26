@@ -120,6 +120,31 @@ final class KatanaMotion {
         return smooth(t/1.45f)*(1-smooth((t-end+4)/4));
     }
 
+    // Keep the support through a combo boundary, even when the walk cycle
+    // happens to be on the opposite foot at the next input.
+    static float support(int index,float age,float incoming) {
+        float carry=incoming*(1-smooth(age/2.1f));
+        float planted=plant(index,age);
+        return planted+(1-planted)*carry;
+    }
+
+    record Step(float angle,float roll,float drop,float gait) {}
+
+    static Step step(float authored,float support,float speed,float grip,boolean crouching) {
+        float walk=1-smooth(speed/.68f);
+        float guard=grip*walk;
+        float weight=guard+(1-guard)*support;
+        // Both boots share the same floor. No additive walk kick on top of a lunge.
+        float angle=(.073f+.46f*authored)*weight;
+        float roll=(.036f+.085f*authored)*weight;
+        if(crouching) {
+            angle*=.58f;
+            roll*=.65f;
+        }
+        float drop=12*(1-(float)(Math.cos(angle)*Math.cos(roll)));
+        return new Step(angle,roll,drop,1-support);
+    }
+
     static float pulse(float t,float start,float peak,float end) {
         return smooth((t-start)/(peak-start))*(1-smooth((t-peak)/(end-peak)));
     }
