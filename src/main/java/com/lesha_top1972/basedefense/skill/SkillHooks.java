@@ -1,5 +1,6 @@
 package com.lesha_top1972.basedefense.skill;
 
+import com.lesha_top1972.basedefense.entity.enemy.thunder_tiger.ThunderTigerEntity;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
@@ -21,6 +22,8 @@ public final class SkillHooks {
         if (amount <= 0f) {
             return amount;
         }
+        // The tiger needs the reduced value before it checks its phase and lethal thresholds.
+        if (!(victim instanceof ThunderTigerEntity)) amount = StrengthTest.scaleIncoming(victim, source, amount);
         if (source.getAttacker() instanceof LivingEntity attacker) {
             float k = 1f + STEP * SkillEffects.stacks(attacker, SkillEffects.DAMAGE_UP)
                     - STEP * SkillEffects.stacks(attacker, SkillEffects.DAMAGE_DOWN);

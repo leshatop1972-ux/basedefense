@@ -26,6 +26,8 @@ import net.minecraft.util.TypedActionResult;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.Map;
 import java.util.UUID;
 
@@ -75,6 +77,8 @@ public final class Skills {
     private static final Map<UUID, Active> ACTIVE = new HashMap<>();
     private static final Map<UUID, EnumMap<Skill, Integer>> COOLDOWN = new HashMap<>();
 
+    private static final Set<UUID> FAST_CD = new HashSet<>();
+
     private Skills() {
     }
 
@@ -89,12 +93,13 @@ public final class Skills {
         ServerTickEvents.END_SERVER_TICK.register(Skills::tick);
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             StrengthTest.release(handler.player);
-            ACTIVE.remove(handler.player.getUuid());
+            removeCast(handler.player.getUuid());
+            FAST_CD.remove(handler.player.getUuid());
             COOLDOWN.remove(handler.player.getUuid());
         });
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             StrengthTest.release(newPlayer);
-            ACTIVE.remove(newPlayer.getUuid());
+            removeCast(newPlayer.getUuid());
             COOLDOWN.remove(newPlayer.getUuid());
         });
         // в стойке и под оглушением нельзя бить, ломать, ставить блоки и пользоваться предметами
@@ -111,6 +116,11 @@ public final class Skills {
             if (cast==null || cast.test==null) return;
             int left=cast.end-actor.getServer().getTicks();
             if (left>0) sendOne(viewer,actor,cast.skill.ordinal(),left);
+        });
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            for (UUID id : new ArrayList<>(ACTIVE.keySet())) removeCast(id);
+            FAST_CD.clear();
+            COOLDOWN.clear();
         });
         SkillCommands.init();
     }
@@ -150,26 +160,62 @@ public final class Skills {
             cast.test = StrengthTest.start(p);
             if (cast.test == null) return;
         }
-        cds.put(skill, now + skill.cooldown);
+        int duration = skill.cooldownTicks(FAST_CD.contains(p.getUuid()));
+        cds.put(skill, now + duration);
         if (skill.spiritOnUse != 0) {
             Spirit.add(p, skill.spiritOnUse);
         }
         ACTIVE.put(p.getUuid(), cast);
         if (cast.test != null) {
+            cast.test.bind(p.getUuid());
             // Discard any impulse queued in the same tick before the server accepted the cast.
             p.setVelocity(net.minecraft.util.math.Vec3d.ZERO);
             p.velocityModified = true;
         } else p.getServerWorld().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ITEM_ARMOR_EQUIP_IRON,
                 SoundCategory.PLAYERS, 1.0f, 0.7f);
         sendAnim(p, skill.ordinal(), skill.duration);
+        sendCooldown(p, skill, duration);
+    }
+
+    static boolean fastCooldown(ServerPlayerEntity p) {
+        return FAST_CD.contains(p.getUuid());
+    }
+
+    static void setFastCooldown(ServerPlayerEntity p, boolean enabled) {
+        UUID id = p.getUuid();
+        if (!enabled) {
+            FAST_CD.remove(id);
+            return;
+        }
+        FAST_CD.add(id);
+        int now = p.getServer().getTicks();
+        var cds = COOLDOWN.get(id);
+        if (cds == null) return;
+        for (var entry : cds.entrySet()) {
+            Skill skill = entry.getKey();
+            int left = entry.getValue() - now;
+            if (left <= 0) continue;
+            int capped = Math.min(left, skill.cooldownTicks(true));
+            entry.setValue(now + capped);
+            sendCooldown(p, skill, capped);
+        }
+    }
+
+    private static void sendCooldown(ServerPlayerEntity p, Skill skill, int ticks) {
         PacketByteBuf cd = PacketByteBufs.create();
         cd.writeVarInt(skill.ordinal());
-        cd.writeVarInt(skill.cooldown);
+        cd.writeVarInt(ticks);
         ServerPlayNetworking.send(p, S2C_CD, cd);
     }
 
-    static void end(MinecraftServer server, UUID id) {
+    private static Active removeCast(UUID id) {
         Active a = ACTIVE.remove(id);
+        if (a != null && a.test != null) a.test.unbind(id);
+        return a;
+    }
+
+    static void end(MinecraftServer server, UUID id) {
+        Active a = removeCast(id);
         ServerPlayerEntity p = server.getPlayerManager().getPlayer(id);
         if (a != null && p != null) {
             if (a.test!=null) StrengthTest.release(p);

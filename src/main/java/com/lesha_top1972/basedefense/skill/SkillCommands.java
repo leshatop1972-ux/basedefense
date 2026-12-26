@@ -10,6 +10,7 @@ import net.minecraft.text.Text;
 /**
  * Команды для проверки (нужен уровень 2 — в своём мире включи читы):
  * /spirit, /spirit set N, /spirit add N; /skill set ЯЧЕЙКА(1-4) ID, /skill clear ЯЧЕЙКА;
+ * /skill fastcd [on|off] — личный режим тестирования с перезарядкой 20 тиков до выхода с сервера.
  * /skill effect ID N (эффект на себя), /skill provoke, /skill ignite (провокация и зажигание тремора на себе).
  */
 final class SkillCommands {
@@ -42,6 +43,13 @@ final class SkillCommands {
                                         return 1;
                                     }))));
             dispatcher.register(CommandManager.literal("skill").requires(s -> s.hasPermissionLevel(2))
+                    .then(CommandManager.literal("fastcd")
+                            .executes(ctx -> {
+                                ServerPlayerEntity p = ctx.getSource().getPlayerOrThrow();
+                                return fast(p, !Skills.fastCooldown(p));
+                            })
+                            .then(CommandManager.literal("on").executes(ctx -> fast(ctx.getSource().getPlayerOrThrow(), true)))
+                            .then(CommandManager.literal("off").executes(ctx -> fast(ctx.getSource().getPlayerOrThrow(), false))))
                     .then(CommandManager.literal("set")
                             .then(CommandManager.argument("slot", IntegerArgumentType.integer(1, SpiritState.SLOTS))
                                     .then(CommandManager.argument("id", StringArgumentType.word())
@@ -106,6 +114,13 @@ final class SkillCommands {
                                         return 1;
                                     }))));
         });
+    }
+
+    private static int fast(ServerPlayerEntity p, boolean enabled) {
+        Skills.setFastCooldown(p, enabled);
+        say(p, enabled ? "КД всех твоих навыков сокращён до 1 секунды до выхода из игры."
+                : "Обычная перезарядка навыков восстановлена.");
+        return 1;
     }
 
     private static void say(ServerPlayerEntity p, String s) {

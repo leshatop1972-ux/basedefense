@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.item.ItemStack;
 import net.minecraft.entity.player.PlayerEntity;
 import java.util.function.Predicate;
@@ -22,6 +23,8 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.Map;
 import java.util.UUID;
 import static com.lesha_top1972.basedefense.skill.TestSequence.*;
 
@@ -43,10 +46,34 @@ public final class StrengthTest {
         return localBrace.test(player);
     }
 
+    // Never persist NoAI or noGravity on a mob. The hold exists only while its owner is casting.
+    private static final Map<LivingEntity, UUID> HELD = new IdentityHashMap<>();
+
+    public static boolean held(LivingEntity e) {
+        return e.getWorld() instanceof ServerWorld && HELD.containsKey(e) && e.isAlive();
+    }
+
+    public static float scaleIncoming(LivingEntity victim, DamageSource source, float amount) {
+        if (source.getAttacker() instanceof PlayerEntity player && held(victim)) {
+            return TestSequence.playerDamage(amount, HELD.get(victim), player.getUuid());
+        }
+        return amount;
+    }
+
+    void bind(UUID owner) {
+        HELD.put(target, owner);
+        target.setVelocity(Vec3d.ZERO);
+        target.velocityModified = true;
+    }
+
+    void unbind(UUID owner) {
+        if (owner.equals(HELD.get(target))) HELD.remove(target);
+    }
+
     boolean striking;
     private final SkillTimeline.Cursor contacts = TIMELINE.start();
     private int recoveryUntil = -1;
-    private final UUID target;
+    private final LivingEntity target;
     private final ServerWorld world;
     private final Vec3d axis;
     private final ItemStack weapon;
@@ -55,7 +82,7 @@ public final class StrengthTest {
     private final boolean full;
 
     private StrengthTest(ServerPlayerEntity p, LivingEntity e) {
-        target = e.getUuid();
+        target = e;
         world = p.getServerWorld();
         axis = flat(e.getPos().subtract(p.getPos()), p);
         weapon = p.getMainHandStack();
@@ -115,7 +142,12 @@ public final class StrengthTest {
             double score = offset.length() + (aimed ? 0 : 10 + (1-dot)*24);
             if (score < best) { best=score; selected=e; }
         }
-        return selected == null ? fail(p,"target") : new StrengthTest(p,selected);
+        if (selected == null) return fail(p,"target");
+        if (held(selected)) {
+            p.sendMessage(Text.literal("Этот противник уже захвачен другим игроком"),true);
+            return null;
+        }
+        return new StrengthTest(p,selected);
     }
 
     boolean tick(ServerPlayerEntity p,int t) {
@@ -123,7 +155,8 @@ public final class StrengthTest {
                 || p.getMainHandStack()!=weapon || !CleaverCombat.holding(p)) return false;
         if (recoveryUntil>=0) return t<recoveryUntil;
         if (t>hit(4)) return true;
-        if (!(world.getEntity(target) instanceof LivingEntity e) || !eligible(p,e)
+        LivingEntity e = target;
+        if (e.getWorld()!=world || !eligible(p,e)
                 || p.squaredDistanceTo(e)>100 || Math.abs(p.getY()-e.getY())>2) return false;
         if (t==22 || t==53 || t==75) {
             // Make space for the thrust without ever backing over a ledge.

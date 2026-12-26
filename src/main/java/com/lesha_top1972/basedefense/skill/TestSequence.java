@@ -19,5 +19,9 @@ public final class TestSequence {
     public static float multiplier(int inner, boolean full) {
         return 1 + .02f * Math.max(0, Math.min(25, inner)) + (full ? .25f : 0);
     }
+    public static float playerDamage(float amount, java.util.UUID owner, java.util.UUID attacker) {
+        return owner != null && attacker != null && !owner.equals(attacker) ? amount * .5f : amount;
+    }
+
     public static float damage(int i, float scale) { return DAMAGE[i] * scale; }
 }

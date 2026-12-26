@@ -1,6 +1,7 @@
 package com.lesha_top1972.basedefense.entity.enemy.thunder_tiger;
 
 import com.lesha_top1972.basedefense.combat.ShieldBlocker;
+import com.lesha_top1972.basedefense.skill.StrengthTest;
 import com.lesha_top1972.basedefense.effect.BossEffectsSync;
 import com.lesha_top1972.basedefense.effect.ModEffects;
 import com.lesha_top1972.basedefense.fx.Fx;
@@ -504,25 +505,27 @@ public class ThunderTigerEntity extends HostileEntity {
         if (this.getWorld().isClient || this.isDead()) {
             return super.damage(source, amount);
         }
+        boolean held = StrengthTest.held(this);
+        if (held) amount = StrengthTest.scaleIncoming(this, source, amount);
         if (source.isIn(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             return super.damage(source, amount);
         }
         int a = this.action;
         // неуязвим: переход фазы, финальный подъём, смерть, начало уклонения
         if (a == TigerTimings.PHASE2 || a == TigerTimings.FINAL_RISE || a == TigerTimings.DEATH
-                || (TigerActions.isDodge(a) && this.actionTick < 6)) {
+                || (!held && TigerActions.isDodge(a) && this.actionTick < 6)) {
             return false;
         }
         LivingEntity attacker = source.getAttacker() instanceof LivingEntity l ? l : null;
         boolean ranged = source.isIn(DamageTypeTags.IS_PROJECTILE);
         // контрстойка: удар в ближнем бою — парирует и отвечает
-        if (a == TigerTimings.STANCE && attacker != null && !ranged && this.actionTick > 3
+        if (!held && a == TigerTimings.STANCE && attacker != null && !ranged && this.actionTick > 3
                 && attacker.squaredDistanceTo(this) < 6 * 6) {
             TigerActions.parry(this, attacker);
             return false;
         }
         // уклонение
-        if (attacker != null && this.brain.tryDodge(attacker, ranged)) {
+        if (!held && attacker != null && this.brain.tryDodge(attacker, ranged)) {
             return false;
         }
         if (a == TigerTimings.STAGGER) {

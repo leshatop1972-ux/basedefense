@@ -29,6 +29,10 @@ public enum Skill {
         this.color = color;
     }
 
+    public int cooldownTicks(boolean fast) {
+        return fast ? 20 : cooldown;
+    }
+
     public static Skill byId(String id) {
         for (Skill s : values()) {
             if (s.id.equals(id)) {

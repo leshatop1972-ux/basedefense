@@ -1,6 +1,7 @@
 package com.lesha_top1972.basedefense.client.skill;
 
 import com.lesha_top1972.basedefense.skill.SkillTimeline;
+import com.lesha_top1972.basedefense.skill.Skill;
 import com.lesha_top1972.basedefense.skill.TestSequence;
 import org.joml.Vector3f;
 import net.minecraft.util.math.Vec3d;
@@ -90,6 +91,15 @@ public final class SkillMotionCheck {
     }
 
     public static void main(String[] args) {
+        for (Skill skill : Skill.values()) {
+            require(skill.cooldownTicks(true)==20 && skill.cooldownTicks(false)==skill.cooldown, "fast cooldown");
+        }
+        var owner = new java.util.UUID(1,2);
+        var helper = new java.util.UUID(3,4);
+        require(TestSequence.playerDamage(9,owner,helper)==4.5f, "co-op damage");
+        require(TestSequence.playerDamage(9,owner,new java.util.UUID(1,2))==9, "caster damage");
+        require(TestSequence.playerDamage(9,null,helper)==9, "released target");
+        require(TestSequence.playerDamage(9,owner,null)==9, "environmental damage");
         for (double y : new double[]{-.0784, 0, .35, .75, 1.8}) {
             Vec3d v = TestSequence.grounded(new Vec3d(1.6,y,-.83));
             require(v.x == 0 && v.z == 0 && v.y == Math.min(0,y), "cleaver brace");
