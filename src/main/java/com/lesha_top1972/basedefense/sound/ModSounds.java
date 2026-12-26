@@ -172,6 +172,11 @@ public final class ModSounds {
     public static final SoundEvent TIGER_MUSIC = register("music.thunder_tiger");
 
     // --- Катана (синтез — tools/katana_sounds.py) ---
+    public static final SoundEvent KATANA_CUT = register("item.katana.cut");
+    public static final SoundEvent KATANA_DOWN = register("item.katana.down");
+    public static final SoundEvent KATANA_CROSS = register("item.katana.cross");
+    public static final SoundEvent KATANA_ARMOR = register("item.katana.armor");
+    public static final SoundEvent KATANA_FINISH = register("item.katana.finish");
     public static final SoundEvent KATANA_SWING = register("item.katana.swing");
     public static final SoundEvent KATANA_SWING_HEAVY = register("item.katana.swing_heavy");
     public static final SoundEvent KATANA_HIT = register("item.katana.hit");

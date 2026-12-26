@@ -22,29 +22,32 @@ final class KatanaMotion {
     }
     private static final float[][] RETURN={
         at(0,GUARD),
-        {2,2,6,-8,55,-15,12, 8,-20,-3,.18f,0,1,.2f},
-        {4,3,7,-10,112,9,77, 16,-44,-7,.15f,0,1,0},
-        {6,4,7,-9,140,18,90, 20,-49,-8,.12f,.45f,1,0},
-        {7,4,7,-8,146,18,90, 22,-48,-9,.1f,1,1,0},
-        at(9,REST)
+        {3,2,6,-8,55,-15,12, 8,-20,-3,.18f,0,1,.2f},
+        {6,3,7,-10,112,9,77, 16,-44,-7,.15f,0,1,0},
+        {8,4,7,-9,140,18,90, 20,-49,-8,.12f,.45f,1,0},
+        {9,4,7,-8,146,18,90, 22,-48,-9,.13f,.84f,1,0},
+        {12,4,7,-8,146,18,90, 22,-48,-9,.12f,.96f,1,0},
+        {13.5f,4,7,-8,146,18,90, 22,-48,-9,.1f,1,1,0},
+        at(16,REST)
     };
     private static final float[][][] CUTS={
         { // Fast draw across the chest, finishing wide on the right.
             at(0,LOAD),
-            {1.55f,4,8,-8,155,11,82, 16,-40,-6,.39f,.36f,1,0},
+            {1.42f,4,7,-8,146,18,90, 22,-48,-9,.49f,.94f,1,0},
+            {1.95f,4,7,-9,142,13,76, 21,-44,-8,.51f,.49f,1,0},
             {2.8f,2,7,-10,91,5,34, 18,-31,-4,.43f,0,1,0},
-            {4,-2,5,-12,0,-9,11, 22,-13,5,.50f,0,1,.12f},
-            {5.6f,-10,3,-7,-86,-23,9, 12,37,9,.34f,0,1,0},
+            {4,-2,5,-12,0,-9,11, 25,-13,5,.58f,0,1,.12f},
+            {5.6f,-10,3,-7,-86,-23,9, 15,40,10,.48f,0,1,0},
             {7,-11,3,-4,-105,-26,10, 7,46,7,.31f,0,1,0},
             {9,-6,5,-6,-47,-33,-26, 4,19,3,.24f,0,1,.5f},
             at(12,GUARD)
         },
         { // Load the right shoulder, then cut down to the opposite hip.
             at(0,GUARD),
-            {1.4f,-7,-1,-5,-85,-58,-54, -5,37,8,.28f,0,1,.7f},
+            {1.4f,-7,-1,-5,-85,-58,-54, -7,40,8,.33f,0,1,1},
             {2.1f,-5,0,-8,-51,-47,-52, 6,13,4,.34f,0,1,1},
-            {3,-1,5,-11,0,4,-43, 22,-25,-6,.5f,0,1,1},
-            {4.6f,4,10,-6,74,34,-39, 23,-49,-9,.46f,0,1,1},
+            {3,-1,5,-11,0,4,-43, 25,-25,-6,.58f,0,1,1},
+            {4.6f,4,10,-6,74,34,-39, 26,-49,-9,.54f,0,1,1},
             {6,5,10,-5,90,26,-34, 16,-45,-6,.38f,0,1,1},
             {9,2,8,-6,43,-12,-45, 9,-25,-3,.26f,0,1,1},
             at(12,GUARD)
@@ -54,9 +57,9 @@ final class KatanaMotion {
             {1.4f,4,3,-6,88,-18,16, 9,-42,-9,.34f,0,1,1},
             {3,-2,6,-11,0,1,-13, 21,-18,1,.45f,0,1,1},
             {4.8f,-9,9,-6,-84,17,-21, 18,32,9,.32f,0,1,.3f},
-            {7,-7,10,-5,-106,24,-6, 13,44,10,.26f,0,1,.5f},
-            {9,-5,11,-7,-65,31,46, 25,17,11,.49f,0,1,1},
-            {11,-1,5,-12,0,-9,48, 16,-22,-3,.53f,0,1,1},
+            {7,-7,10,-5,-106,24,-6, 14,46,10,.33f,0,1,.5f},
+            {9,-5,11,-7,-65,31,46, 28,17,11,.56f,0,1,1},
+            {11,-1,5,-12,0,-9,48, 19,-22,-3,.61f,0,1,1},
             {13,2,-2,-9,51,-54,43, 3,-21,-6,.38f,0,1,1},
             {15,3,-3,-9,57,-59,30, 2,-18,-5,.32f,0,1,1},
             {19,2,1,-7,46,-58,-18, 1,-30,-4,.26f,0,1,1},
@@ -67,8 +70,8 @@ final class KatanaMotion {
             {1,3,8,-11,121,6,30, 31,-38,-9,.56f,0,1,0},
             {2,-3,6,-13,0,-4,4, 33,-19,4,.6f,0,1,0},
             {3.8f,-12,4,-7,-99,-12,6, 25,42,12,.46f,0,1,0},
-            {6,-12,5,-3,-121,-16,6, 15,55,9,.37f,0,1,0},
-            {11,-10,4,-4,-106,-25,4, 10,40,6,.31f,0,1,0},
+            {6,-12,5,-3,-121,-16,6, 17,55,9,.49f,0,1,0},
+            {11,-11,5,-3,-117,-19,4, 14,50,8,.43f,0,1,0},
             {12.8f,-8,1,-6,-65,-45,-46, 3,29,7,.26f,0,1,0},
             {14,-6,8,-9,-38,22,-85, 16,4,0,.34f,0,1,0},
             {16,-6,9,-8,-19,31,-78, 13,1,0,.29f,0,1,0},
@@ -99,26 +102,50 @@ final class KatanaMotion {
     }
     static float[] clip(int index,float t) {
         if(index<0 || index>=CUTS.length) return REST.clone();
-        float back=index==3?19:34;
-        return t<back?sample(CUTS[index],t):sample(RETURN,t-back);
+        return sequence(index,t,returnAt(index));
     }
-    static float[] pose(int index,float t,int previous,float gap,float charge,float block) {
-        float[] v=clip(index,t);
-        if(index==0 && t<2.8f && gap<34 && previous>=0 && previous<3) {
-            // A fresh combo can start before automatic sheathing. Wind up
-            // with the blade already out instead of snapping it back to the belt.
-            float drawn=1-smooth((t-1.5f)/1.3f);
-            blend(v,OPEN,drawn);
-        }
-        if(t<1.3f && index!=3) {
-            float[] prev=clip(previous,t+gap);
-            blend(v,prev,1-smooth(t/1.3f));
+
+    static float returnAt(int index) {
+        return index==3 ? 25 : index==2 ? 50 : 36.4f;
+    }
+
+    static float[] sequence(int index,float t,float back) {
+        if(t>=back) return sample(RETURN,t-back);
+        return index<0 || index>=CUTS.length ? GUARD.clone() : sample(CUTS[index],t);
+    }
+
+    // A supported step overrides the walking cycle only between load and recovery.
+    static float plant(int index,float t) {
+        float end=switch(index) {case 0,1 -> 10; case 2 -> 21; case 3 -> 18; default -> 0;};
+        return smooth(t/1.45f)*(1-smooth((t-end+4)/4));
+    }
+
+    static float pulse(float t,float start,float peak,float end) {
+        return smooth((t-start)/(peak-start))*(1-smooth((t-peak)/(end-peak)));
+    }
+
+    // Separate time channels for the blade, shoulder follow-through and scabbard.
+    static float[] perform(int index,float t,float back,float[] entry,float charge,float block,
+                           float impact,float recoil,float weight) {
+        float[] v=sequence(index,t,back);
+        if(index==0 && entry!=null && entry[11]<.5f && t<2.8f)
+            blend(v,OPEN,1-smooth((t-1.5f)/1.3f));
+        if(entry!=null && t<1.3f && index!=3) blend(v,entry,1-smooth(t/1.3f));
+        if(index>=0 && t<back) {
+            float[] lag=sequence(index,Math.max(0,t-.47f),back);
+            float w=.26f*plant(index,t);
+            v[9]+=(lag[9]-v[9])*w;
+            v[7]+=weight*plant(index,t);
+            v[3]+=impact*.56f;
+            v[5]+=impact*3;
         }
         blend(v,LOAD,smooth(charge));
         blend(v,BLOCK,smooth(block));
+        v[3]+=recoil*block*1.25f;
+        v[5]-=recoil*block*11;
+        v[7]-=recoil*block*5;
         return v;
     }
-
     static Quaternionf direction(float yaw,float elevation,float edge) {
         return new Quaternionf().rotationY(-yaw*DEG).rotateX((elevation-90)*DEG).rotateY(edge*DEG);
     }
@@ -127,6 +154,10 @@ final class KatanaMotion {
                Vector3f sword, Quaternionf rotation, Vector3f saya, Quaternionf sheath) {}
 
     static Rig solve(float[] v,float hipY,float hipZ,float lean,float twist,float bank,float stride,float armor,float sway) {
+        return solve(v,hipY,hipZ,lean,twist,bank,stride,armor,sway,0);
+    }
+
+    static Rig solve(float[] v,float hipY,float hipZ,float lean,float twist,float bank,float stride,float armor,float sway,float opening) {
         Vector3f saya=new Vector3f(), sword=new Vector3f();
         Quaternionf sheath=new Quaternionf(), rotation=new Quaternionf();
         Matrix3f torso=new Matrix3f().rotateZ(bank).rotateY(twist).rotateX(lean);
@@ -139,8 +170,13 @@ final class KatanaMotion {
         saya.set(base).add(5.45f+armor-2.28f*draw+.9f*smooth((lean-.23f)/.29f)*(1-draw),9.6f+.19f*sway-2.15f*draw,-5.5f-2.18f*draw);
         sheath.set(KatanaMotion.direction(164-18*draw,12+7*draw+3*sway-4*stride,90));
         Vector3f axis=sheath.transform(new Vector3f(0,1,0));
+        // Pull the mouth away along the blade, keeping the two axes aligned
+        // until the final part of the draw. The left palm stays on the collar.
+        float slide=.27f*opening*v[11]+smooth((1-v[11])/.22f)*smooth((v[11]-.3f)/.42f)*draw;
+        saya.fma(1.12f*slide,axis);
         Vector3f collar=new Vector3f(saya).fma(4.6f,axis);
         Vector3f grip=sword.set(base).add(v[1],v[2],v[3]).lerp(saya,v[11]);
+        grip.fma(-1.95f*slide,axis);
         rotation.set(KatanaMotion.direction(v[4],v[5],v[6])).slerp(sheath,smooth((v[11]-.78f)/.22f));
         Vector3f blade=rotation.transform(new Vector3f(0,1,0));
         Vector3f spacing=new Vector3f(blade).mul(3.65f);

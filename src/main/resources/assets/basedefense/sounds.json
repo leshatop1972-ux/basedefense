@@ -1672,6 +1672,26 @@
       }
     ]
   },
+  "item.katana.cut": {
+    "subtitle": "subtitles.basedefense.katana.swing",
+    "sounds": ["basedefense:item/katana/swing0"]
+  },
+  "item.katana.down": {
+    "subtitle": "subtitles.basedefense.katana.swing",
+    "sounds": ["basedefense:item/katana/swing1"]
+  },
+  "item.katana.cross": {
+    "subtitle": "subtitles.basedefense.katana.swing",
+    "sounds": ["basedefense:item/katana/swing2"]
+  },
+  "item.katana.armor": {
+    "subtitle": "subtitles.basedefense.katana.hit",
+    "sounds": ["basedefense:item/katana/armor"]
+  },
+  "item.katana.finish": {
+    "subtitle": "subtitles.basedefense.katana.hit",
+    "sounds": ["basedefense:item/katana/finish"]
+  },
   "item.katana.swing": {
     "subtitle": "subtitles.basedefense.katana.swing",
     "sounds": [

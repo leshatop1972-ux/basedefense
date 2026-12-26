@@ -53,7 +53,11 @@ public final class KatanaWorldFx {
             Vec3d p = new Vec3d(buf.readDouble(), buf.readDouble(), buf.readDouble());
             Vec3d v = new Vec3d(buf.readFloat(), buf.readFloat(), buf.readFloat());
             int data = buf.readVarInt();
-            client.execute(() -> play(type, p, v, data));
+            int actor = buf.isReadable() ? buf.readVarInt() : -1;
+            client.execute(() -> {
+                if (actor >= 0) KatanaClient.contact(actor, type, data);
+                play(type, p, v, data);
+            });
         });
         WorldRenderEvents.AFTER_ENTITIES.register(KatanaWorldFx::render);
     }
@@ -80,18 +84,32 @@ public final class KatanaWorldFx {
         long now = time();
         switch (type) {
             case KatanaCombat.FX_HIT -> {
-                c.world.addParticle(ParticleTypes.SWEEP_ATTACK, p.x, p.y, p.z, 0, 0, 0);
-                for (int i = 0; i < 6; i++) {
-                    c.world.addParticle(BLOOD, p.x + r.nextGaussian() * 0.15, p.y + r.nextGaussian() * 0.15,
-                            p.z + r.nextGaussian() * 0.15, 0, 0, 0);
+                boolean armor = (data & KatanaCombat.ARMORED) != 0;
+                boolean finish = (data & KatanaCombat.FINISH) != 0;
+                if (armor) {
+                    for (int i = 0; i < 4; i++) {
+                        Vec3d spark = new Vec3d(r.nextGaussian()*.22, r.nextFloat()*.34, r.nextGaussian()*.22);
+                        light(p, p.add(spark), v, .018f, 3, 0, now, 1, .74f, .38f);
+                    }
+                } else {
+                    for (int i = 0; i < 4; i++) {
+                        c.world.addParticle(BLOOD, p.x + r.nextGaussian() * 0.15, p.y + r.nextGaussian() * 0.15,
+                                p.z + r.nextGaussian() * 0.15, 0, 0, 0);
+                    }
                 }
                 Vec3d d = v.lengthSquared() > 1e-6 ? v.normalize() : new Vec3d(1, 0, 0);
                 Vec3d side = d.crossProduct(new Vec3d(0, 1, 0));
                 if (side.lengthSquared() < 1e-6) {
                     side = new Vec3d(1, 0, 0);
                 }
-                Vec3d dir = side.normalize().multiply(0.9).add(0, (r.nextFloat() - 0.5) * 0.9, 0);
-                light(p.subtract(dir), p.add(dir), d, 0.05f, 5f, 0f, now, 0.85f, 0.92f, 1.0f);
+                double slope = switch (data & 7) {
+                    case 2 -> -.84;
+                    case 4 -> -.33;
+                    case 5 -> .95;
+                    default -> .16;
+                };
+                Vec3d dir = side.normalize().add(0, slope, 0).normalize().multiply(finish ? 1.05 : .72);
+                light(p.subtract(dir), p.add(dir), d, finish ? .063f : .039f, finish ? 7 : 4, 0, now, .85f, .92f, 1);
             }
             case KatanaCombat.FX_BLOCK -> {
                 boolean anc = data == KatanaVariant.ANCIENT.ordinal();
@@ -115,9 +133,9 @@ public final class KatanaWorldFx {
                 Vec3d a = p;
                 Vec3d b = p.add(v);
                 Vec3d n = new Vec3d(0, 1, 0);
-                light(a, b, n, 0.32f, 14f, 0f, now, 0.85f, 0.92f, 1.0f);
-                light(a.add(0, 0.25, 0), b.add(0, 0.25, 0), n, 0.08f, 18f, 0f, now, 0.85f, 0.92f, 1.0f);
-                int steps = (int) Math.max(4, v.length() * 3);
+                light(a, b, n, 0.22f, 10f, 0f, now, 0.85f, 0.92f, 1.0f);
+                light(a.add(0, 0.25, 0), b.add(0, 0.25, 0), n, 0.055f, 11f, 0f, now, 0.85f, 0.92f, 1.0f);
+                int steps = (int) Math.max(4, v.length() * 1.7);
                 for (int i = 0; i <= steps; i++) {
                     Vec3d q = a.add(v.multiply((double) i / steps));
                     c.world.addParticle(ParticleTypes.CLOUD, q.x, q.y - 0.6, q.z, 0, 0.02, 0);
@@ -127,19 +145,20 @@ public final class KatanaWorldFx {
             case KatanaCombat.FX_BURST -> {
                 double w = Math.max(0.6, v.x);
                 double h = Math.max(1.0, v.y);
-                for (int i = 0; i < 4; i++) {
-                    double ang = r.nextDouble() * Math.PI * 2;
-                    double tilt = (r.nextDouble() - 0.5) * 2.2;
+                // A clean crossing pair and a fine secondary line, all originating at the victim.
+                double angle = r.nextDouble() * Math.PI;
+                for (int i = 0; i < 3; i++) {
+                    double ang = angle + i * .38;
+                    double tilt = i==0 ? .86 : i==1 ? -.7 : .22;
                     Vec3d dir = new Vec3d(Math.cos(ang), tilt, Math.sin(ang)).normalize().multiply(Math.max(w, h * 0.6) * 0.9 + 0.4);
                     Vec3d n = new Vec3d(-Math.sin(ang), 0, Math.cos(ang));
-                    light(p.subtract(dir), p.add(dir), n, 0.07f, 9f, i * 1.0f, now, 0.85f, 0.92f, 1.0f);
+                    light(p.subtract(dir), p.add(dir), n, i==2 ? .027f : .07f, 8f, i * .62f, now, 0.85f, 0.92f, 1.0f);
                 }
                 for (int i = 0; i < 14; i++) {
                     c.world.addParticle(BLOOD, p.x + r.nextGaussian() * w * 0.4, p.y + r.nextGaussian() * h * 0.3,
                             p.z + r.nextGaussian() * w * 0.4, 0, 0, 0);
                 }
-                c.world.addParticle(ParticleTypes.SWEEP_ATTACK, p.x, p.y, p.z, 0, 0, 0);
-                c.world.addParticle(ParticleTypes.EXPLOSION, p.x, p.y, p.z, 0, 0, 0);
+
             }
             case KatanaCombat.FX_RIFT -> rift(c.world, r, p, p.add(v), now, 1.0f, 0f, 34f);
             case KatanaCombat.FX_RIFT_BURST -> {

@@ -115,6 +115,16 @@ public final class KatanaCombat {
     public static final int FX_RIFT_BURST = 5;
     /** Блок: искры и звон в точке p. */
     public static final int FX_BLOCK = 6;
+    public static final int ARMORED = 8, FINISH = 16;
+
+    public static net.minecraft.sound.SoundEvent swingSound(int index) {
+        return switch (index) {
+            case 0 -> ModSounds.KATANA_CUT;
+            case 1 -> ModSounds.KATANA_DOWN;
+            case 2 -> ModSounds.KATANA_CROSS;
+            default -> ModSounds.KATANA_SWING;
+        };
+    }
 
     private static final java.util.UUID SLOW_ID = java.util.UUID.fromString("6f1c2b7e-3d4a-4f5b-9c8d-1e2f3a4b5c6d");
 
@@ -205,7 +215,7 @@ public final class KatanaCombat {
             PENDING.add(new Pending(player.getUuid(), now + HITS[idx][h], idx, h));
         }
         ServerWorld w = player.getServerWorld();
-        w.playSound(player, player.getX(), player.getY(), player.getZ(), idx == 2 ? ModSounds.KATANA_SWING_HEAVY : ModSounds.KATANA_SWING,
+        w.playSound(player, player.getX(), player.getY(), player.getZ(), swingSound(idx),
                 SoundCategory.PLAYERS, 0.9f, 0.95f + idx * 0.05f);
         sendAnim(player, idx);
     }
@@ -283,7 +293,9 @@ public final class KatanaCombat {
         Vec3d fwd = new Vec3d(-Math.sin(rad), 0, Math.cos(rad));
         ItemStack stack = player.getMainHandStack();
         int hits = 0;
+        int flags = 0;
         for (LivingEntity e : targets(player, w)) {
+            boolean armor = e.getArmor() > 0;
             float dmg = DAMAGE[idx][hitNo] + variant(player).comboBonus + EnchantmentHelper.getAttackDamage(stack, e.getGroup());
             e.timeUntilRegen = 0;                         // удары серии чаще ванильной «неуязвимости»
             if (!e.damage(w.getDamageSources().playerAttack(player), dmg)) {
@@ -296,10 +308,15 @@ public final class KatanaCombat {
                 e.setOnFireFor(fire * 4);
             }
             EnchantmentHelper.onTargetDamaged(player, e);
-            fx(w, FX_HIT, new Vec3d(e.getX(), e.getBodyY(0.55), e.getZ()), fwd, idx * 2 + hitNo);
+            int contact = (armor ? ARMORED : 0) | (!e.isAlive() ? FINISH : 0);
+            flags |= contact;
+            fx(w, FX_HIT, new Vec3d(e.getX(), e.getBodyY(0.55), e.getZ()), fwd,
+                    (idx * 2 + hitNo) | contact, player.getId());
         }
         if (hits > 0) {
-            w.playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.KATANA_HIT, SoundCategory.PLAYERS,
+            w.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    (flags & FINISH) != 0 ? ModSounds.KATANA_FINISH :
+                    (flags & ARMORED) != 0 ? ModSounds.KATANA_ARMOR : ModSounds.KATANA_HIT, SoundCategory.PLAYERS,
                     0.9f, 0.95f + w.random.nextFloat() * 0.15f);
             if (!player.isCreative()) {
                 stack.damage(1, player, p -> p.sendToolBreakStatus(Hand.MAIN_HAND));
@@ -399,7 +416,7 @@ public final class KatanaCombat {
         w.playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.KATANA_BLOCK, SoundCategory.PLAYERS,
                 1.0f, 0.9f + w.random.nextFloat() * 0.2f);
         Vec3d at = player.getEyePos().add(look.multiply(0.7)).add(0, -0.35, 0);
-        fx(w, FX_BLOCK, at, look, variant(player).ordinal());
+        fx(w, FX_BLOCK, at, look, variant(player).ordinal(), player.getId());
         ServerPlayNetworking.send(sp, S2C_BLOCKED, PacketByteBufs.create());
         if (variant(player).ancient) {
             KatanaPower.add(sp, 1);
@@ -466,6 +483,10 @@ public final class KatanaCombat {
 
     /** Эффект для всех рядом (рисует клиент — client/weapon/KatanaWorldFx). */
     static void fx(ServerWorld w, int type, Vec3d p, Vec3d v, int data) {
+        fx(w, type, p, v, data, -1);
+    }
+
+    private static void fx(ServerWorld w, int type, Vec3d p, Vec3d v, int data, int actor) {
         PacketByteBuf buf = PacketByteBufs.create();
         buf.writeByte(type);
         buf.writeDouble(p.x);
@@ -475,6 +496,7 @@ public final class KatanaCombat {
         buf.writeFloat((float) v.y);
         buf.writeFloat((float) v.z);
         buf.writeVarInt(data);
+        if (actor >= 0) buf.writeVarInt(actor);
         for (ServerPlayerEntity pl : PlayerLookup.around(w, p, 64)) {
             ServerPlayNetworking.send(pl, FX, PacketByteBufs.copy(buf));
         }

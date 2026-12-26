@@ -54,8 +54,13 @@ public final class KatanaClient {
     static final class State {
         int clip = -1;
         float start = -1000f;
-        int prevClip = -1;
-        float prevStart = -1000f;
+        float[] entry;
+        float returnAt=0, impactAt=-1000, recoilAt=-1000, strength;
+        int lastContact=-1;
+        float weight, opening;
+        boolean wasGuarding;
+        int sprint;
+        PlayerEntityModel<?> model;
         float charge;
         float block;
         /** Заряжает особую атаку (зажата ЛКМ) — с какого тика (−1 — нет). */
@@ -131,7 +136,7 @@ public final class KatanaClient {
                     if (idx == KatanaCombat.ANIM_CHARGE) {
                         st.chargeStart = ticks;
                     } else if (idx == KatanaCombat.ANIM_CHARGE_END) {
-                        st.chargeStart = -1f;
+                        cancelChargePose(st);
                     } else {
                         st.chargeStart = -1f;
                         begin(st, idx, ticks);
@@ -176,8 +181,11 @@ public final class KatanaClient {
     }
 
     private static void begin(State s, int idx, float t) {
-        s.prevClip = s.clip;
-        s.prevStart = s.start;
+        s.entry = pose(s,t);
+        s.recoilAt = -1000;
+        s.returnAt = KatanaMotion.returnAt(idx);
+        s.impactAt = -1000;
+        s.lastContact = -1;
         s.clip = idx;
         s.start = t;
         s.trail.clear();
@@ -243,8 +251,18 @@ public final class KatanaClient {
         if (ready) {
             startSpecial(p);
         } else if (charging(action)) {
+            cancelChargePose(state(p.getId()));
             endAction(0.15f);                            // отпустил раньше — остаётся в ножнах
         }
+    }
+
+    private static void cancelChargePose(State st) {
+        st.chargeStart=-1;
+        st.start=-1000;
+        st.clip=-1;
+        st.returnAt=0;
+        st.entry=null;
+        st.trail.clear();
     }
 
     private static void sendCharge(int what) {
@@ -254,6 +272,31 @@ public final class KatanaClient {
     }
 
     /** Сервер: удар отбит блоком — отдача в руки. */
+    // One reaction per contact, even when a cut strikes a whole group.
+    static void contact(int actor,int type,int data) {
+        State s=get(actor);
+        if(s==null) return;
+        float time=now();
+        if(type==KatanaCombat.FX_BLOCK) {
+            s.recoilAt=time;
+            return;
+        }
+        int cut=data&7;
+        if(type!=KatanaCombat.FX_HIT || cut/2!=s.clip || s.clip<0 || s.clip>2) return;
+        int hit=cut&1;
+        if(hit>=KatanaCombat.HITS[s.clip].length) return;
+        float late=time-s.start-KatanaCombat.HITS[s.clip][hit];
+        if(late< -2 || late>5) return;
+        float strength=(data&KatanaCombat.FINISH)!=0?1.45f:(data&KatanaCombat.ARMORED)!=0?1.18f:1;
+        if(s.lastContact==cut && s.strength>=strength) return;
+        if(s.lastContact!=cut) s.impactAt=time;
+        s.lastContact=cut;
+        s.strength=strength;
+        var player=MinecraftClient.getInstance().player;
+        if(player!=null && player.getId()==actor && action!=null && action.name.startsWith("slash"))
+            hitstopUntil=Math.max(hitstopUntil,s.impactAt/20.0+.047*strength);
+    }
+
     private static void onBlocked() {
         if (holdingLocal()) {
             startAction("block_hit", 0.02f);
@@ -272,11 +315,14 @@ public final class KatanaClient {
             dash2At = (int) (ticks + KatanaCombat.DASH2_TICK);
         }
         dash(p, KatanaCombat.DASH[idx]);
-        begin(state(p.getId()), idx, ticks);
+        State local=state(p.getId());
+        begin(local,idx,ticks);
+        // Local sheathing follows the actual first person clock, including impact pauses.
+        local.returnAt=Float.POSITIVE_INFINITY;
         if (!drawn) {                                    // из ножен — выхват прямо в удар
             drawn = true;
             play(ModSounds.KATANA_DRAW, 0.6f, 1.15f);
-            startAction("slash" + (idx + 1), 0.07f, idx == 0 ? 0.07f : 0f);
+            startAction("slash" + (idx + 1), 0.1f);
         } else {
             startAction("slash" + (idx + 1), 0.05f);
         }
@@ -371,6 +417,7 @@ public final class KatanaClient {
                 chargingLocal = false;
                 sendCharge(0);
             }
+            state(p.getId()).chargeStart=-1;
             drawn = true;
             startAction("block", 0.08f);
         } else if (!blocking && wasBlocking && action != null && action.name.startsWith("block")) {
@@ -391,8 +438,26 @@ public final class KatanaClient {
         update(0f);
         // частицы зарядки у всех игроков с катаной
         for (PlayerEntity pl : client.world.getPlayers()) {
-            State st = STATES.get(pl.getId());
-            if (KatanaCombat.holding(pl) && st != null && st.chargeStart >= 0) {
+            if (!KatanaCombat.holding(pl)) continue;
+            State st = state(pl.getId());
+            boolean guard=pl.isUsingItem() && KatanaRender.isKatana(pl.getActiveItem());
+            if (!guard && st.wasGuarding && ticks>st.start) {
+                st.clip=-1;
+                st.entry=null;
+                st.start=ticks;
+                st.returnAt=pl==p?Float.POSITIVE_INFINITY:24;
+            }
+            st.wasGuarding=guard;
+            st.sprint=pl.isSprinting()?st.sprint+1:0;
+            float age=ticks-st.start;
+            if(pl!=p && !guard && st.chargeStart<0) {
+                float end=st.clip==3?25:st.clip==2?26:st.clip<0?0:12.4f;
+                if(st.sprint>5 && age>=end && age<st.returnAt) st.returnAt=age;
+                if(st.clip==2 && age==8) remote(pl,ModSounds.KATANA_SWING_HEAVY,.85f);
+                if(st.clip==3 && age==14) remote(pl,ModSounds.KATANA_FLICK,.74f);
+                if((int)Math.ceil(st.returnAt+9.2f)==age) remote(pl,ModSounds.KATANA_SHEATHE,.6f);
+            }
+            if (st.chargeStart >= 0) {
                 KatanaWorldFx.chargeParticles(client.world, pl, (int) (ticks - st.chargeStart), KatanaCombat.variant(pl).ancient);
             }
         }
@@ -405,6 +470,10 @@ public final class KatanaClient {
     // =====================================================================
     // 1‑е лицо: клипы
     // =====================================================================
+    private static void remote(PlayerEntity p,SoundEvent sound,float volume) {
+        p.getWorld().playSound(p.getX(),p.getY(),p.getZ(),sound,SoundCategory.PLAYERS,volume,1,false);
+    }
+
     private static void startAction(String name, float blend) {
         startAction(name, blend, 0f);
     }
@@ -460,7 +529,8 @@ public final class KatanaClient {
             return;
         }
         lastReal = real;
-        clock += dt * (real < hitstopUntil ? 0.08 : 1.0);
+        double paused=Math.max(0,Math.min(dt,hitstopUntil-(real-dt)));
+        clock += dt - .92*paused;
         active = true;
         FpAnim a = anim();
         // покой: обнажена — стойка, иначе — в ножнах на поясе
@@ -477,6 +547,8 @@ public final class KatanaClient {
         sprintTime = p.isSprinting() ? sprintTime + dt : 0.0;
         if (drawn && action == null && (clock - lastCombat > SHEATHE_AFTER || sprintTime > SHEATHE_SPRINT)) {
             startAction("sheathe", 0.12f);
+            State local=state(p.getId());
+            local.returnAt=now()-local.start;
         }
         FpAnim.Pose target = tmpA;
         if (action != null) {
@@ -491,7 +563,11 @@ public final class KatanaClient {
                     String done = action.name;
                     a.sample(action, action.length, cur);
                     endAction(done.equals("special") ? 0.2f : 0.15f);
-                    if (done.equals("sheathe")) {
+                    if (done.equals("special")) {
+                        startAction("sheathe",.12f);
+                        State local=state(p.getId());
+                        local.returnAt=now()-local.start;
+                    } else if (done.equals("sheathe")) {
                         drawn = false;
                     } else {
                         lastCombat = clock;
@@ -499,7 +575,12 @@ public final class KatanaClient {
                 }
             }
             if (action != null) {
-                a.sample(action, (float) (clock - actionStart), tmpB);
+                float phase=(float)(clock-actionStart);
+                if(action.name.equals("sheathe")) {
+                    // Leave time to align the tip, then seat the guard on the click.
+                    phase=phase<.67f?phase*.5f/.67f:.5f+(phase-.67f)*.3f/.13f;
+                }
+                a.sample(action, phase, tmpB);
                 target = tmpB;
             }
         }
@@ -511,13 +592,22 @@ public final class KatanaClient {
         } else {
             cur.set(target);
         }
+        if(action!=null && action.name.startsWith("slash")) {
+            State local=get(p.getId());
+            if(local!=null) {
+                float kick=local.strength*KatanaMotion.pulse(now()-local.impactAt,0,.7f,3.7f);
+                cur.cam.x-=.74f*kick;
+                cur.cam.z+=(local.lastContact==2 || local.lastContact==5 ? -.65f:.65f)*kick;
+                cur.fov-=.009f*kick;
+            }
+        }
     }
 
     private static void fireEvents(ClientPlayerEntity p, float t) {
         while (action != null && nextEvent < action.events.length && t >= action.eventTimes[nextEvent]) {
             String ev = action.events[nextEvent++];
             switch (ev) {
-                case "swing" -> play(ModSounds.KATANA_SWING, 0.9f, 0.95f + p.getRandom().nextFloat() * 0.1f);
+                case "swing" -> play(KatanaCombat.swingSound(comboIdx), 0.9f, 0.95f + p.getRandom().nextFloat() * 0.1f);
                 case "swing_heavy" -> play(ModSounds.KATANA_SWING_HEAVY, 0.9f, 1.0f);
                 case "draw" -> play(ModSounds.KATANA_DRAW, 0.7f, 1.0f);
                 case "charge" -> play(ModSounds.KATANA_CHARGE, 0.8f, 1.0f);
@@ -528,11 +618,7 @@ public final class KatanaClient {
                 }
                 case "special" -> play(ModSounds.KATANA_SPECIAL, 1.0f, 1.0f);
                 case "flick" -> play(ModSounds.KATANA_FLICK, 0.8f, 1.0f);
-                case "hit" -> {
-                    if (!KatanaCombat.targets(p, p.getWorld()).isEmpty()) {
-                        hitstopUntil = lastReal + 0.07;             // «стоп‑кадр» при попадании
-                    }
-                }
+                case "hit" -> { /* Contact is confirmed by the server FX packet. */ }
                 default -> {
                 }
             }
@@ -584,7 +670,11 @@ public final class KatanaClient {
     // 3‑е лицо: позы
     // =====================================================================
     private static float[] pose(State st,float now) {
-        return KatanaMotion.pose(st.clip,now-st.start,st.prevClip,st.start-st.prevStart,st.charge,st.block);
+        float age=now-st.start;
+        float impact=st.strength*KatanaMotion.pulse(now-st.impactAt,0,.8f,3.4f);
+        float recoil=KatanaMotion.pulse(now-st.recoilAt,0,.85f,4.4f);
+        float t=age-.72f*impact;
+        return KatanaMotion.perform(st.clip,t,st.returnAt,st.entry,st.charge,st.block,impact,recoil,st.weight);
     }
 
     static BloodSwordPose.Frame frame(Vector3f g, Vector3f b, Vector3f n, BloodSwordPose.Frame out) {
@@ -609,11 +699,17 @@ public final class KatanaClient {
         st.block+=MathHelper.clamp((blocking?1:0)-st.block,-dt/3,dt/3);
         st.charge=st.chargeStart>=0?KatanaMotion.clamp((now-st.chargeStart)/6):
                 st.clip==3 && now-st.start<5?0:Math.max(0,st.charge-dt/3);
+        st.model=pm;
+        st.weight=switch(KatanaCombat.variant(pl)) {case REFINED -> -.65f; case ANCIENT -> 1; default -> 0;};
         float[] v=pose(st,now);
-        float walk=pl.hasVehicle() || pl.isSwimming() || pl.isFallFlying()?0:
-                MathHelper.clamp(1-pl.limbAnimator.getSpeed()*1.5f,0,1);
-        float stride=v[10]*walk;
-        float drop=12*(1-MathHelper.cos(stride));
+        float age=now-st.start;
+        boolean grounded=pl.isOnGround() && !pl.hasVehicle() && !pl.isSwimming() && !pl.isFallFlying();
+        float plant=grounded?Math.max(st.charge,KatanaMotion.plant(st.clip,age))*(1-st.block):0;
+        float walk=grounded?MathHelper.clamp(1-pl.limbAnimator.getSpeed()*1.5f,0,1):0;
+        float stride=v[10]*MathHelper.lerp(plant,walk,1);
+        float drop=12*(1-MathHelper.cos(stride))+.36f*plant;
+        float ready=st.chargeStart<0?0:KatanaMotion.smooth((now-st.chargeStart-5)/19);
+        st.opening=Math.max(ready*.94f,st.clip==3?1-KatanaMotion.smooth(age/.65f):0)+(st.clip==0?KatanaMotion.pulse(age,.7f,1.35f,1.7f):0);
         float hipY=(model.rightLeg.pivotY+model.leftLeg.pivotY)*.5f+drop;
         float hipZ=(model.rightLeg.pivotZ+model.leftLeg.pivotZ)*.5f;
         // Vanilla already lowers the hip pivot while crouching. Do not stack a
@@ -624,7 +720,12 @@ public final class KatanaClient {
                 && pl.getEquippedStack(EquipmentSlot.LEGS).isEmpty()?0:.62f;
         float delta=MinecraftClient.getInstance().getTickDelta();
         float sway=MathHelper.sin(pl.limbAnimator.getPos(delta)*.6662f)*pl.limbAnimator.getSpeed(delta);
-        var rig=KatanaMotion.solve(v,hipY,hipZ,lean,twist,bank,stride,armor,sway);
+        float side=(float)(pl.getVelocity().x*Math.cos(Math.toRadians(pl.bodyYaw))
+                +pl.getVelocity().z*Math.sin(Math.toRadians(pl.bodyYaw)));
+        float drift=MathHelper.clamp(side,-.25f,.25f)*plant;
+        bank+=drift*.12f;
+        sway*=1-plant;
+        var rig=KatanaMotion.solve(v,hipY,hipZ,lean,twist,bank,stride,armor,sway,st.opening);
         Vector3f neck=rig.neck();
         st.arms.pose(pm,rig.torso(),rig.right(),rig.left(),rig.handR(),rig.handL(),v[12]*v[6]*.003f);
         st.katana.set(rig.sword(),rig.rotation());
@@ -637,10 +738,18 @@ public final class KatanaClient {
         model.hat.copyTransform(model.head);
         model.leftLeg.pivotY+=drop;
         model.rightLeg.pivotY+=drop;
-        model.leftLeg.pitch-=stride;
-        model.rightLeg.pitch+=stride;
-        model.leftLeg.roll-=stride*.22f;
-        model.rightLeg.roll+=stride*.22f;
+        float front=plant*KatanaMotion.smooth((age-1)/1.8f);
+        float reach=st.clip==2?KatanaMotion.pulse(age,7,9,12):0;
+        float brace=.22f*stride;
+        model.leftLeg.pitch=model.leftLeg.pitch*(1-plant)-stride;
+        model.rightLeg.pitch=model.rightLeg.pitch*(1-plant)+stride;
+        model.leftLeg.roll-=brace+drift*.24f;
+        model.rightLeg.roll+=brace-drift*.24f;
+        model.leftLeg.yaw-=.14f*plant;
+        model.rightLeg.yaw+=.27f*plant;
+        // The front foot bears the stop, the rear heel lifts before the second dash.
+        float base=12*MathHelper.sin(stride);
+        st.arms.stance(pm,pl,plant,hipY,hipZ,-base-.23f*front,base-.52f*reach,reach,brace*9);
         pm.jacket.copyTransform(model.body);
         pm.leftPants.copyTransform(model.leftLeg);
         pm.rightPants.copyTransform(model.rightLeg);

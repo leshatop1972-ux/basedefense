@@ -67,10 +67,41 @@ public final class SkillRig {
             part.visible=false;
         }
 
+        private boolean bent;
+        private float hip,depth,leftZ,rightZ,lift,spread;
+
+        public void stance(PlayerEntityModel<?> model, AbstractClientPlayerEntity player,float plant,
+                           float hipY,float hipZ,float front,float back,float heel,float width) {
+            DIRTY.add(model);
+            bent=plant>.96f && !player.isInSneakingPose()
+                    && player.getEquippedStack(net.minecraft.entity.EquipmentSlot.LEGS).isEmpty()
+                    && player.getEquippedStack(net.minecraft.entity.EquipmentSlot.FEET).isEmpty();
+            if(!bent) return;
+            hip=hipY;
+            depth=hipZ;
+            leftZ=hipZ+front;
+            rightZ=hipZ+back;
+            lift=heel;
+            spread=width;
+            model.leftLeg.visible=model.rightLeg.visible=false;
+            model.leftPants.visible=model.rightPants.visible=false;
+        }
+
+        public void silhouette(AbstractClientPlayerEntity player, MatrixStack m,
+                               net.minecraft.client.render.VertexConsumer vc,int light,int overlay) {
+            boolean slim="slim".equals(player.getModel());
+            BlockyArm.render(right,1,true,slim,1,0,1,false,m,vc,light,overlay);
+            BlockyArm.render(left,1,false,slim,1,0,1,false,m,vc,light,overlay);
+        }
+
         public void draw(AbstractClientPlayerEntity player, MatrixStack m, VertexConsumerProvider vcp,
                          int light, int overlay) {
             m.push();
             m.scale(1/16f,1/16f,1/16f);
+            if(bent && !player.isInvisible()) {
+                BlockyArm.leg(player,false,hip,depth,leftZ,0,spread,m,vcp,light,overlay);
+                BlockyArm.leg(player,true,hip,depth,rightZ,lift,spread,m,vcp,light,overlay);
+            }
             BlockyArm.draw(player,right,1,true,1,1,m,vcp,light,overlay);
             BlockyArm.draw(player,left,1,false,1,1,m,vcp,light,overlay);
             m.pop();

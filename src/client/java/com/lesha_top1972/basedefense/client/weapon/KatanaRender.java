@@ -174,13 +174,59 @@ public final class KatanaRender {
             return false;
         }
         int overlay = LivingEntityRenderer.getOverlay(entity, 0f);
-        if (pl instanceof AbstractClientPlayerEntity player) st.arms.draw(player,matrices,vcp,light,overlay);
+        if (pl instanceof AbstractClientPlayerEntity player) {
+            if(st.clip==3 && !player.isInvisible()) echo(player,st,matrices,vcp,overlay);
+            st.arms.draw(player,matrices,vcp,light,overlay);
+        }
         float sc = KatanaMotion.SCALE / 16f;
         Look lk = look(stack);
         part(lk, "saya", st.saya.p, st.saya.q, sc, true, matrices, vcp, light, overlay, false);
         part(lk, "katana", st.katana.p, st.katana.q, sc, true, matrices, vcp, light, overlay, stack.hasGlint());
+        if(st.opening>.02f && !pl.isInvisible()) {
+            Vector3f point=st.katana.q.transform(new Vector3f(0,2.44f*sc,0)).add(st.katana.p);
+            float[] color=lk.charge();
+            lk.fx().star(lk.fx().buffer(vcp),matrices,point,.145f,st.opening*.68f,color[0],color[1],color[2]);
+        }
         trailThirdPerson(lk, st, sc, matrices, vcp);
         return true;
+    }
+
+    // A single trailing exposure of the posed skin. Never render the entity
+    // recursively (features would include armour, equipment and nameplates).
+    private static void echo(AbstractClientPlayerEntity player, KatanaClient.State st, MatrixStack m,
+                             VertexConsumerProvider buffers,int overlay) {
+        float age=KatanaClient.now()-st.start;
+        float fade=KatanaMotion.pulse(age,.25f,1.7f,5.5f);
+        if(fade<=.01f || st.model==null || player.squaredDistanceTo(player.prevX,player.prevY,player.prevZ)<.01) return;
+        var model=st.model;
+        var target=buffers.getBuffer(RenderLayer.getEntityTranslucent(player.getSkinTexture()));
+        var tint=new EchoVertices(target,(int)(54*fade));
+        m.push();
+        m.translate(0,0,.34f+.15f*age);
+        boolean left=model.leftLeg.visible,right=model.rightLeg.visible;
+        try {
+            model.leftLeg.visible=model.rightLeg.visible=true;
+            for(var part:new net.minecraft.client.model.ModelPart[]{model.head,model.body,model.leftLeg,model.rightLeg})
+                part.render(m,tint,0xF000F0,overlay);
+            m.scale(1/16f,1/16f,1/16f);
+            st.arms.silhouette(player,m,tint,0xF000F0,overlay);
+        } finally {
+            model.leftLeg.visible=left;
+            model.rightLeg.visible=right;
+            m.pop();
+        }
+    }
+
+    private record EchoVertices(VertexConsumer out,int alpha) implements VertexConsumer {
+        public VertexConsumer vertex(double x,double y,double z) {out.vertex(x,y,z);return this;}
+        public VertexConsumer color(int r,int g,int b,int a) {out.color(157,169,214,alpha);return this;}
+        public VertexConsumer texture(float u,float v) {out.texture(u,v);return this;}
+        public VertexConsumer overlay(int u,int v) {out.overlay(u,v);return this;}
+        public VertexConsumer light(int u,int v) {out.light(u,v);return this;}
+        public VertexConsumer normal(float x,float y,float z) {out.normal(x,y,z);return this;}
+        public void next() {out.next();}
+        public void fixedColor(int r,int g,int b,int a) {out.fixedColor(157,169,214,alpha);}
+        public void unfixColor() {out.unfixColor();}
     }
 
     private static void trailThirdPerson(Look lk, KatanaClient.State st, float sc, MatrixStack matrices, VertexConsumerProvider vcp) {
