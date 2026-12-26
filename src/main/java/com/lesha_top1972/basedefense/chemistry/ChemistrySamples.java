@@ -91,7 +91,6 @@ public final class ChemistrySamples {
         public Text measure() { return Text.translatable("tooltip.basedefense.chemistry." + phase.unit, amount); }
         @Override
         public void appendTooltip(ItemStack stack, World world, List<Text> tooltip, TooltipContext context) {
-            tooltip.add(measure().copy().formatted(Formatting.AQUA));
             tooltip.add(Text.translatable("tooltip.basedefense.chemistry.sample_catalog").formatted(Formatting.GRAY));
         }
     }
@@ -120,7 +119,7 @@ public final class ChemistrySamples {
     static void award(ServerPlayerEntity player, SampleItem sample, Vec3d point) {
         ChemistryJournalState state = ChemistryJournalState.get(player.getServer());
         if (state.acquire(sample.source(), player)) ChemistryJournalState.broadcast(player.getServer(), state);
-        player.sendMessage(Text.translatable("message.basedefense.chemistry.collected", sample.getName(), sample.measure()), true);
+        player.sendMessage(Text.translatable("message.basedefense.chemistry.collected", sample.getName()), true);
         ServerWorld world = player.getServerWorld();
         SoundEvent sound = switch (sample.phase()) {
             case SOLID -> SOLID_SOUND; case LIQUID -> LIQUID_SOUND; case GAS -> GAS_SOUND;

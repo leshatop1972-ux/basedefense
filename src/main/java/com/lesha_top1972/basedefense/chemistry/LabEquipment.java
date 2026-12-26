@@ -4,7 +4,7 @@ import net.minecraft.block.*;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.item.*;
 import net.minecraft.registry.*;
-import net.minecraft.resource.featuretoggle.FeatureFlags;
+import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerType;
 import net.minecraft.screen.ScreenHandlerType;
 import net.minecraft.sound.*;
 import java.util.*;
@@ -35,7 +35,7 @@ public final class LabEquipment {
             BlockEntityType.Builder.create(LabBlockEntity::new, BLOCKS.values().toArray(Block[]::new)).build(null));
     public static final ScreenHandlerType<LabScreenHandler> SCREEN = Registry.register(
             Registries.SCREEN_HANDLER, Chemistry.id("laboratory_device"),
-            new ScreenHandlerType<>(LabScreenHandler::new, FeatureFlags.VANILLA_FEATURES));
+            new ExtendedScreenHandlerType<>(LabScreenHandler::new));
     private LabEquipment() {}
     static void init() { LabData.init(); }
     public static List<Item> items() { return BLOCKS.values().stream().map(Block::asItem).toList(); }

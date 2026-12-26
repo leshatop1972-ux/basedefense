@@ -6,6 +6,8 @@ import net.minecraft.entity.player.*;
 import net.minecraft.inventory.*;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.network.PacketByteBuf;
+import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.screen.*;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -20,7 +22,7 @@ import java.util.*;
 
 /** All jobs, inventory changes and discovery writes occur on the logical server.
  * Reservation is persisted separately: breaking a working device returns its inputs, never its pending outputs. */
-public final class LabBlockEntity extends BlockEntity implements SidedInventory, NamedScreenHandlerFactory {
+public final class LabBlockEntity extends BlockEntity implements SidedInventory, ExtendedScreenHandlerFactory {
     public static final int INPUT = 0, SECOND = 1, FIRST_OUTPUT = 2, SIZE = 14;
     public static final int READY = 0, NEED_INPUT = 1, NEED_ANALYSIS = 2, INVALID = 3, EMPTY_OUTPUTS = 4, WORKING = 5, ALREADY_ANALYZED = 6;
     private final DefaultedList<ItemStack> items = DefaultedList.ofSize(SIZE, ItemStack.EMPTY);
@@ -89,7 +91,7 @@ public final class LabBlockEntity extends BlockEntity implements SidedInventory,
         if (!(world instanceof ServerWorld server) || !canPlayerUse(player) || !player.canModifyBlocks()
                 || !world.canPlayerModifyAt(player, pos) || status() != READY) return false;
         Plan recipe = plan();
-        if (recipe.outputs().size() > pending.size()) return false;
+        if (recipe.outputs().size() > pending.size() || recipe.outputs().size() > LabLayout.of(kind()).outputs().length) return false;
         if (!recipe.analysis().isEmpty()) {
             ChemistryJournalState book = knowledge();
             if (book.acquire(recipe.analysis(), player)) ChemistryJournalState.broadcast(server.getServer(), book);
@@ -150,6 +152,7 @@ public final class LabBlockEntity extends BlockEntity implements SidedInventory,
         escrow.clear(); pending.clear();
     }
     public Text getDisplayName() { return Text.translatable("block.basedefense."+kind().blockId()); }
+    @Override public void writeScreenOpeningData(ServerPlayerEntity player, PacketByteBuf buf) { buf.writeEnumConstant(kind()); }
     @Override public ScreenHandler createMenu(int syncId, PlayerInventory inventory, PlayerEntity player) {
         return new LabScreenHandler(syncId, inventory, this);
     }

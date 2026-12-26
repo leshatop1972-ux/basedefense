@@ -41,3 +41,19 @@ for name in ('analyzer', 'mortar', 'filter', 'centrifuge', 'fractionator', 'reac
     assert (d / 'loot_tables/blocks' / (block + '.json')).exists()
     assert (a / 'sounds/chemistry' / (block + '.ogg')).is_file()
 print(f"OK: {len(substances)} laboratory items, {len(sources)} source profiles, 6 machines")
+
+# Apertures in the six device menus must accommodate every recipe result, including returned containers.
+# Raw powders and vanilla produce do not add a chemical sample container, so the +1 is a conservative bound.
+layout = (root / "src/main/java/com/lesha_top1972/basedefense/chemistry/LabLayout.java").read_text()
+capacities = {}
+for name, args in re.findall(r'private static final Layout (\w+)=new Layout\(points\([^)]*\),(points\([^)]*\)|grid\([^)]*\)),', layout):
+    values = list(map(int, re.findall(r'\d+', args)))
+    capacities[name] = values[2] * values[3] if args.startswith("grid") else len(values)//2
+assert capacities == {'ANALYZER':1,'MORTAR':1,'FILTER':6,'CENTRIFUGE':8,'FRACTIONATOR':9,'REACTION':1}
+for name, kind, parts in re.findall(r'^\s*source\("([^"]+)", LabEquipment.Kind\.(\w+), (.*)\);', data, re.M):
+    assert len(re.findall(r'"([^"]+)"',parts))+1 <= capacities[kind], (name,kind)
+journal = (root / "src/client/java/com/lesha_top1972/basedefense/client/chemistry/ChemistryJournalScreen.java").read_text()
+assert '"sources","substances","reactions","equipment"' in journal
+assert 'source.components().contains(id)' in journal and 'analyses.contains(source.id())' in journal
+assert 'sample.measure()' not in journal and '.researcher()' not in journal
+print("OK: device slot capacities and catalog reverse links")
