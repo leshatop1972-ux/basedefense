@@ -165,11 +165,15 @@ public final class SkillEffects {
      * @return сработала ли провокация
      */
     public static boolean provokeTremor(LivingEntity target, LivingEntity source) {
+        return provokeTremor(target, source, PROVOKE_COST);
+    }
+
+    static boolean provokeTremor(LivingEntity target, LivingEntity source, int cost) {
         int t = tremorOf(target);
-        if (t < PROVOKE_COST || !target.isAlive()) {
+        if (cost <= 0 || t < cost || !target.isAlive()) {
             return false;
         }
-        addUncapped(target, ModEffects.TREMOR, -PROVOKE_COST);
+        addUncapped(target, ModEffects.TREMOR, -cost);
         int burn = stacks(target, TREMOR_BURN);
         if (target.getWorld() instanceof ServerWorld sw) {
             double x = target.getX();

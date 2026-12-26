@@ -1,6 +1,7 @@
 package com.lesha_top1972.basedefense.client.weapon;
 
 import com.lesha_top1972.basedefense.client.skill.SkillRig;
+import com.lesha_top1972.basedefense.client.skill.SkillClient;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.entity.EquipmentSlot;
 import static com.lesha_top1972.basedefense.client.weapon.KatanaMotion.*;
@@ -63,6 +64,8 @@ public final class CleaverClient {
     private static final float COOL_TICKS = 110f;
 
     static final class State {
+        float test = -1, returnStart = -100;
+        float[] returnPose;
         int clip = -1;
         float start = -1000f;
         float[] entry;
@@ -255,6 +258,7 @@ public final class CleaverClient {
         if (p == null || !CleaverCombat.holding(p) || p.isSpectator()) {
             return false;
         }
+        if (SkillClient.testAge(p.getId())>=0) return true;
         if (!specialRunning && chargingKind == 0) {
             pressL = ticks;
         }
@@ -475,6 +479,19 @@ public final class CleaverClient {
         }
         ClientPlayerEntity p = client.player;
         boolean holding = CleaverCombat.holding(p);
+        if (holding && SkillClient.testAge(p.getId())>=0) {
+            held=true;
+            pressL=pressR=-1;
+            comboIdx=-1;
+            chargingKind=buffered=dashTicks=0;
+            specialRunning=queuedReload=false;
+            busyUntil=0;
+            reloadSlot=predRounds=-1;
+            wasUse=client.options.useKey.isPressed();
+            while (reloadKey.wasPressed()) { /* no reload during the cast */ }
+            update(0);
+            return;
+        }
         int slot = p.getInventory().selectedSlot;
         if (comboSlot != slot || !holding) {
             queuedReload = false;
@@ -666,6 +683,17 @@ public final class CleaverClient {
         active = true;
         FpAnim a = anim();
         a.sample(a.clip("idle"), (float) clock, tmpA);
+        float test=SkillClient.testAge(p.getId());
+        if (test>=0) {
+            action=null;
+            tmpB.set(tmpA);
+            TestMotion.view(tmpB,test);
+            cur.blend(tmpA,tmpB,TestMotion.weight(test));
+            from.set(cur);
+            blendStart=clock;
+            blendLen=.14f;
+            return;
+        }
         if (first) {
             cur.set(tmpA);
             from.set(tmpA);
@@ -821,12 +849,28 @@ public final class CleaverClient {
         State st=state(pl.getId());
         float now=now(),dt=MathHelper.clamp(now-st.sampled,0,5);
         st.sampled=now;
+        float test=SkillClient.testAge(pl.getId());
+        if ((test>=0)!=(st.test>=0)) {
+            st.trail.clear();
+            st.returnPose=test<0 ? TestMotion.body(st.test) : null;
+            st.returnStart=now;
+            st.clip=-1;
+            st.chargeKind=0;
+            st.charge1=st.charge2=0;
+            st.entry=null;
+        }
+        st.test=test;
         float age=now-st.start;
         st.charge1=st.chargeKind==1?clamp((now-st.chargeStart)/10):Math.max(0,st.charge1-dt/4);
         st.charge2=st.chargeKind==2?clamp((now-st.chargeStart)/12):Math.max(0,st.charge2-dt/4);
-        float[] v=CleaverMotion.sample(st.clip,age-CleaverMotion.delay(st.clip,now-st.impact),st.entry,st.charge1,st.charge2);
+        float[] v=test>=0 ? TestMotion.body(test) : CleaverMotion.sample(st.clip,age-CleaverMotion.delay(st.clip,now-st.impact),st.entry,st.charge1,st.charge2);
+        if (st.returnPose!=null) {
+            if (now-st.returnStart>=4 || st.clip>=0 || st.chargeKind!=0) st.returnPose=null;
+            else KatanaMotion.blend(v,st.returnPose,1-smooth((now-st.returnStart)/4));
+        }
         boolean ground=pl.isOnGround() && !pl.hasVehicle() && !pl.isSwimming() && !pl.isFallFlying();
         float support=ground?Math.max(Math.max(st.charge1,st.charge2),CleaverMotion.plantWeight(st.clip,age,st.carry)):0;
+        if (test>=0) support=TestMotion.weight(test);
         float delta=MinecraftClient.getInstance().getTickDelta();
         float speed=pl.limbAnimator.getSpeed(delta);
         float sway=MathHelper.sin(pl.limbAnimator.getPos(delta)*.6662f)*speed*(1-support);
@@ -858,7 +902,8 @@ public final class CleaverClient {
             model.rightLeg.roll=step.roll();
         }
         float reach=10*MathHelper.sin(step.angle());
-        float heel = 0;
+        float heel = test<0 ? 0 : support*(.46f*TestMotion.load(test)+.92f*TestMotion.cut(test));
+        if (test>=0) model.rightLeg.pivotY-=heel;
         if (ground && CleaverMotion.combo(st.clip) && !pl.isInSneakingPose()) {
             float d = age - CleaverMotion.contactTick(st.clip);
             heel = support * pulse(d,-2.6f,-1.1f,.55f) * (st.clip%3==2 ? .95f : .68f);
@@ -873,6 +918,7 @@ public final class CleaverClient {
 
     /** След от 3‑го лица идёт сейчас? */
     static float trailTP(State st, float now) {
+        if (st.test>=0) return TestMotion.cut(st.test);
         if (st.clip < 0 || st.clip >= CleaverKeys.TRAIL.length) {
             return 0f;
         }

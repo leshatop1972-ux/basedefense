@@ -59,6 +59,7 @@ public final class Skills {
         public int lastHit = -100;
         /** «Блок‑Тремор»: тик начала контратаки (−1 — её нет), ударила ли уже, и кого бьёт. */
         public int counterStart = -1;
+        StrengthTest test;
         SkillTimeline.Cursor contacts;
         public UUID counterTarget;
         boolean steppedBack, lunged;
@@ -87,10 +88,12 @@ public final class Skills {
         });
         ServerTickEvents.END_SERVER_TICK.register(Skills::tick);
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            StrengthTest.release(handler.player);
             ACTIVE.remove(handler.player.getUuid());
             COOLDOWN.remove(handler.player.getUuid());
         });
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+            StrengthTest.release(newPlayer);
             ACTIVE.remove(newPlayer.getUuid());
             COOLDOWN.remove(newPlayer.getUuid());
         });
@@ -102,6 +105,13 @@ public final class Skills {
         UseBlockCallback.EVENT.register((player, world, hand, hit) -> busy(player) ? ActionResult.FAIL : ActionResult.PASS);
         UseItemCallback.EVENT.register((player, world, hand) ->
                 busy(player) ? TypedActionResult.fail(player.getStackInHand(hand)) : TypedActionResult.pass(player.getStackInHand(hand)));
+        net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents.START_TRACKING.register((entity,viewer)->{
+            if (!(entity instanceof ServerPlayerEntity actor)) return;
+            Active cast=active(actor);
+            if (cast==null || cast.test==null) return;
+            int left=cast.end-actor.getServer().getTicks();
+            if (left>0) sendOne(viewer,actor,cast.skill.ordinal(),left);
+        });
         SkillCommands.init();
     }
 
@@ -135,12 +145,17 @@ public final class Skills {
         if (cds.getOrDefault(skill, 0) > now) {
             return;
         }
+        Active cast = new Active(skill, now, now + skill.duration);
+        if (skill == Skill.STRENGTH_TEST) {
+            cast.test = StrengthTest.start(p);
+            if (cast.test == null) return;
+        }
         cds.put(skill, now + skill.cooldown);
         if (skill.spiritOnUse != 0) {
             Spirit.add(p, skill.spiritOnUse);
         }
-        ACTIVE.put(p.getUuid(), new Active(skill, now, now + skill.duration));
-        p.getServerWorld().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ITEM_ARMOR_EQUIP_IRON,
+        ACTIVE.put(p.getUuid(), cast);
+        if (cast.test == null) p.getServerWorld().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ITEM_ARMOR_EQUIP_IRON,
                 SoundCategory.PLAYERS, 1.0f, 0.7f);
         sendAnim(p, skill.ordinal(), skill.duration);
         PacketByteBuf cd = PacketByteBufs.create();
@@ -153,6 +168,7 @@ public final class Skills {
         Active a = ACTIVE.remove(id);
         ServerPlayerEntity p = server.getPlayerManager().getPlayer(id);
         if (a != null && p != null) {
+            if (a.test!=null) StrengthTest.release(p);
             sendAnim(p, -1, 0);
         }
     }
@@ -167,6 +183,10 @@ public final class Skills {
             ServerPlayerEntity p = server.getPlayerManager().getPlayer(id);
             if (a == null || p == null || !p.isAlive() || p.isSpectator() || SkillEffects.isDazed(p)
                     || ModEffects.isFrozen(p) || ModEffects.isStunned(p)) {
+                end(server, id);
+                continue;
+            }
+            if (a.test != null && !a.test.tick(p, now - a.start)) {
                 end(server, id);
                 continue;
             }
@@ -193,13 +213,15 @@ public final class Skills {
     static void sendAnim(ServerPlayerEntity p, int skillOrdinal, int duration) {
         ArrayList<ServerPlayerEntity> to = new ArrayList<>(PlayerLookup.tracking(p));
         to.add(p);
-        for (ServerPlayerEntity other : to) {
-            PacketByteBuf buf = PacketByteBufs.create();
-            buf.writeVarInt(p.getId());
-            buf.writeVarInt(skillOrdinal);
-            buf.writeVarInt(duration);
-            ServerPlayNetworking.send(other, S2C_ANIM, buf);
-        }
+        for (ServerPlayerEntity other : to) sendOne(other,p,skillOrdinal,duration);
+    }
+
+    private static void sendOne(ServerPlayerEntity viewer,ServerPlayerEntity actor,int ordinal,int remaining) {
+        PacketByteBuf buf = PacketByteBufs.create();
+        buf.writeVarInt(actor.getId());
+        buf.writeVarInt(ordinal);
+        buf.writeVarInt(remaining);
+        ServerPlayNetworking.send(viewer,S2C_ANIM,buf);
     }
 
     public static final Identifier S2C_STEP = new Identifier(Basedefense.MOD_ID, "counter_step");

@@ -79,7 +79,7 @@ public class CleaverItem extends SwordItem {
     @Override
     public void appendTooltip(ItemStack stack, @Nullable World world, List<Text> tooltip, TooltipContext context) {
         tooltip.add(Text.translatable("item.basedefense.tiger_cleaver.rounds", rounds(stack), MAX_ROUNDS).formatted(Formatting.GOLD));
-        for (int i = 1; i <= 6; i++) {
+        for (int i = 1; i <= 7; i++) {
             tooltip.add(Text.translatable("item.basedefense.tiger_cleaver.tip" + i).formatted(Formatting.GRAY));
         }
     }

@@ -239,7 +239,7 @@ public final class BloodSwordCombat {
     }
 
     /** Кого удар не задевает: игроков (игра с друзьями), своих питомцев, стойки для брони. */
-    static boolean excluded(PlayerEntity player, LivingEntity e) {
+    public static boolean excluded(PlayerEntity player, LivingEntity e) {
         if (e instanceof PlayerEntity || e instanceof ArmorStandEntity) {
             return true;
         }

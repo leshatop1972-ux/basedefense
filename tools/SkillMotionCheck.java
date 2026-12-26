@@ -1,6 +1,7 @@
 package com.lesha_top1972.basedefense.client.skill;
 
 import com.lesha_top1972.basedefense.skill.SkillTimeline;
+import com.lesha_top1972.basedefense.skill.TestSequence;
 import org.joml.Vector3f;
 
 /**
@@ -88,6 +89,21 @@ public final class SkillMotionCheck {
     }
 
     public static void main(String[] args) {
+        for (int strength=0;strength<=25;strength++) for(int drum=0;drum<=6;drum++) {
+            float scale=TestSequence.multiplier(strength,drum==6);
+            var cursor=TestSequence.TIMELINE.start();
+            int count=0;
+            float sum=0;
+            for (int tick=0;tick<TestSequence.LENGTH;tick++) {
+                int hit=cursor.poll(tick);
+                if(hit<0) continue;
+                require(hit==count && tick==TestSequence.hit(hit) && TestSequence.launch(hit)<tick,"test timing");
+                require(cursor.poll(tick)<0,"duplicate hit");
+                sum+=TestSequence.damage(hit,scale);
+                count++;
+            }
+            require(count==5 && Math.abs(sum-31*(1+.02*strength+(drum==6?.25:0)))<.0001,"test damage");
+        }
         for (int sign : new int[]{-1,1}) {
             arm(sign,1);
             arm(sign,SkillRigKeys.FP_UNIT*SkillRigKeys.FP_LM);

@@ -31,7 +31,7 @@ public final class SkillClient {
 
     /** Текущая СД и id навыков в ячейках (приходят с сервера). */
     public static int spirit;
-    public static final String[] SLOTS = {"block", "block_tremor", "", ""};
+    public static final String[] SLOTS = {"block", "block_tremor", "strength_test", ""};
 
     private static final KeyBinding[] KEYS = new KeyBinding[4];
     private static final int[] DEFAULT_KEYS = {GLFW.GLFW_KEY_Z, GLFW.GLFW_KEY_X, GLFW.GLFW_KEY_C, GLFW.GLFW_KEY_B};
@@ -68,6 +68,7 @@ public final class SkillClient {
         MotionStudio.init();
         ProvokeFx.init();
         CounterFx.init();
+        StrengthFx.init();
         EffectBillboard.init();
         for (int i = 0; i < KEYS.length; i++) {
             KEYS[i] = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.basedefense.skill_" + (i + 1),
@@ -96,7 +97,8 @@ public final class SkillClient {
                     }
                 } else {
                     if (client.player != null && client.player.getId()==id) MotionStudio.stop();
-                    ANIMS.put(id, new Anim(skill, ticks, ticks + duration));
+                    int elapsed=skill==Skill.STRENGTH_TEST.ordinal()?Math.max(0,Skill.STRENGTH_TEST.duration-duration):0;
+                    ANIMS.put(id, new Anim(skill, ticks-elapsed, ticks + duration));
                 }
             });
         });
@@ -193,7 +195,7 @@ public final class SkillClient {
         while (client.options.useKey.wasPressed()) {
             // съедаем нажатия
         }
-        if (daze) {
+        if (daze || testAge(p.getId()) >= 0) {
             client.options.jumpKey.setPressed(false);
             while (client.options.jumpKey.wasPressed()) {
                 // съедаем нажатия
@@ -213,6 +215,12 @@ public final class SkillClient {
     }
 
     /** Навык игрока идёт (стойка держится, ещё не отпущена). */
+    public static float testAge(int entityId) {
+        Anim a=ANIMS.get(entityId);
+        if (a==null || a.skill!=Skill.STRENGTH_TEST.ordinal() || a.released>=0 || now()>=a.end) return -1;
+        return Math.max(0,now()-a.start);
+    }
+
     public static boolean casting(int entityId) {
         Anim a = ANIMS.get(entityId);
         return a != null && a.released < 0f && ticks <= a.end + 4;

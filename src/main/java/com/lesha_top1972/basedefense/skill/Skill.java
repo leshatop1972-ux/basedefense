@@ -8,7 +8,8 @@ public enum Skill {
      * «Блок‑Тремор» (красный): 4 с стойка кулаками у лица, урон НЕ снижает. Принятый удар вызывает контратаку кулаком
      * (1.8 с): 10 урона, 6 Тремора, «Провокация тремора». −5 СД при использовании, КД 25 с.
      */
-    BLOCK_TREMOR("block_tremor", 500, 80, 0xD03A3A, -5);
+    BLOCK_TREMOR("block_tremor", 500, 80, 0xD03A3A, -5),
+    STRENGTH_TEST("strength_test", 500, TestSequence.LENGTH, 0xEA263E, -40);
 
     public final String id;
     /** Перезарядка, тики (считается от начала навыка). */

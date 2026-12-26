@@ -71,13 +71,14 @@ public final class CleaverRender {
     }
 
     private static float[] mix(float fire, float k) {
+        if (fire>1) return new float[]{k,.045f*k,.098f*k};
         return new float[]{(STEEL[0] + (FIRE[0] - STEEL[0]) * fire) * k, (STEEL[1] + (FIRE[1] - STEEL[1]) * fire) * k,
                 (STEEL[2] + (FIRE[2] - STEEL[2]) * fire) * k};
     }
 
     /** Тесак с барабаном в точке p с поворотом q; scale — блоков на 1 px модели; open/spin — барабан; heat — накал 0..1. */
     private static void weapon(Vector3f p, Quaternionf q, float scale, float open, float spin, float heat, MatrixStack matrices,
-                               VertexConsumerProvider vcp, int light, int overlay, boolean glint, boolean third) {
+                               VertexConsumerProvider vcp, int light, int overlay, boolean glint, boolean third, boolean crimson) {
         if(third && heldMesh==null) heldMesh=mesh().withGripScale("cleaver",.54f);
         FpMesh m=third?heldMesh:mesh();
         matrices.push();
@@ -93,6 +94,10 @@ public final class CleaverRender {
         matrices.multiply(RotationAxis.POSITIVE_Y.rotation(spin * 6.2831855f));
         m.render("drum", matrices, vc, light, overlay, 0xFFFFFFFF);
         int g = gray(Math.max(BASE_GLOW, heat));
+        if (crimson) {
+            int brightness=g&255;
+            g=0xFF000000 | brightness<<16 | (brightness/5)<<8 | brightness/3;
+        }
         VertexConsumer glow = vcp.getBuffer(RenderLayer.getEyes(GLOW));
         m.render("drum", matrices, glow, 0xF000F0, overlay, g);
         CleaverMetal.drum(matrices,vcp,light,overlay);
@@ -124,7 +129,9 @@ public final class CleaverRender {
         float flash = pose.ext[3];
         CleaverClient.State st = CleaverClient.get(player.getId());
         float heat = Math.max(Math.max(fire, pose.glow * 0.6f), st == null ? 0f : st.heat(CleaverClient.now()));
-        weapon(pose.g, pose.q, s, pose.ext[0], pose.ext[1], heat, matrices, vcp, light, OverlayTexture.DEFAULT_UV, item.hasGlint(),false);
+        float test=com.lesha_top1972.basedefense.client.skill.SkillClient.testAge(player.getId());
+        if (test>=0) heat=Math.max(heat,TestMotion.load(test));
+        weapon(pose.g, pose.q, s, pose.ext[0], pose.ext[1], heat, matrices, vcp, light, OverlayTexture.DEFAULT_UV, item.hasGlint(),false,test>=0);
         if (pose.saya > 0.01f) {                           // обойма в левой руке
             matrices.push();
             matrices.translate(pose.sp.x, pose.sp.y, pose.sp.z);
@@ -153,8 +160,9 @@ public final class CleaverRender {
         ArmRig.draw(player, SOL_L, backL, new Vector3f(-1, 0, 0), s, false, a.armWidth, lm, matrices, vcp, light, OverlayTexture.DEFAULT_UV);
         VertexConsumer fx = FX.buffer(vcp);
         // выстрел: струи пламени из сопел и вспышка
+        if (test>=0 && fire>.01f) jets(pose.g,pose.q,s,fire,matrices,fx,.5f,true);
         if (flash > 0.02f) {
-            jets(pose.g, pose.q, s, flash, matrices, fx, 0.55f);
+            if (test<0) jets(pose.g, pose.q, s, flash, matrices, fx, 0.55f,false);
             float[] v = CleaverKeys.VENTS[1];
             Vector3f fl = pose.q.transform(new Vector3f(v[0], v[1], v[2]).mul(s)).add(pose.g).mul(0.92f);
             FX.star(fx, matrices, fl, 0.20f * flash * -fl.z, flash, 1.0f, 0.7f, 0.3f);
@@ -166,7 +174,9 @@ public final class CleaverRender {
         }
         // след: тот же клип в прошлые моменты (плавно при любой частоте кадров)
         FpAnim.Clip clip = CleaverClient.actionClip();
-        if (clip != null && pose.trail > 0.01f) {
+        if (test>=0 && pose.trail>.01f) {
+            trailFirstPerson(a,null,test/20,matrices,fx,s,pose);
+        } else if (clip != null && pose.trail > 0.01f) {
             trailFirstPerson(a, clip, CleaverClient.actionTime(), matrices, fx, s, pose);
         }
         return true;
@@ -177,9 +187,14 @@ public final class CleaverRender {
     }
 
     /** Струи пламени из трёх сопел: по две скрещённые ленты вдоль выхлопа. len — длина струи в блоках при g = 1. */
-    private static void jets(Vector3f p, Quaternionf q, float s, float g, MatrixStack matrices, VertexConsumer vc, float len) {
+    private static void jets(Vector3f p, Quaternionf q, float s, float g, MatrixStack matrices, VertexConsumer vc, float len,boolean crimson) {
         float[] hot = {1.0f * g, 0.85f * g, 0.5f * g};
         float[] mid = {1.0f * g, 0.45f * g, 0.08f * g};
+        if (crimson) {
+            hot[1]=.59f*g;
+            mid[1]=.026f*g;
+            mid[2]=.09f*g;
+        }
         float[] off = {0f, 0f, 0f};
         Vector3f z = q.transform(new Vector3f(0, 0, 1));
         for (float[] v : CleaverKeys.VENTS) {
@@ -207,18 +222,18 @@ public final class CleaverRender {
         float[] k = new float[TRAIL_N + 1];
         float[] f = new float[TRAIL_N + 1];
         // Anchor the leading edge to the live grip, including shoulder travel and recoil.
-        a.sample(clip, t, p);
+        if (clip==null) TestMotion.view(p,t*20); else a.sample(clip, t, p);
         Vector3f shift = new Vector3f(live.g).sub(p.g);
         for (int i = 0; i <= TRAIL_N; i++) {
             float tt = Math.max(0f, t - a.trailLength * i / TRAIL_N);
-            a.sample(clip, tt, p);
+            if (clip==null) TestMotion.view(p,tt*20); else a.sample(clip, tt, p);
             p.g.add(shift);
             if (i == 0) p.q.set(live.q);
             base[i] = p.q.transform(new Vector3f(a.trailBase[0], a.trailBase[1], 0f).mul(s)).add(p.g);
             tip[i] = p.q.transform(new Vector3f(a.trailTip[0], a.trailTip[1], 0f).mul(s)).add(p.g);
             float fade = 1f - (float) i / TRAIL_N;
             k[i] = fade * fade * p.trail * 0.6f;
-            f[i] = p.ext[2];
+            f[i] = clip==null ? 2 : p.ext[2];
         }
         for (int i = 0; i < TRAIL_N; i++) {
             FX.quad(vc, matrices, base[i], tip[i], tip[i + 1], base[i + 1], mix(f[i], k[i] * 0.3f), mix(f[i], k[i]),
@@ -244,14 +259,14 @@ public final class CleaverRender {
         int overlay = LivingEntityRenderer.getOverlay(entity, 0f);
         float sc = CleaverMotion.SIZE / 16f;
         float now = CleaverClient.now();
-        float heat = st.heat(now);
+        float heat = st.test>=0 ? Math.max(TestMotion.load(st.test),TestMotion.fire(st.test)) : st.heat(now);
         if (st.chargeKind != 0) {
             heat = Math.max(heat, Math.min(1f, (now - st.chargeStart) / 20f));
         }
         float age=now-st.start;
         float open=CleaverClient.drumOpenTP(st,now);
         float spin=st.clip==8?KatanaMotion.smooth((age-8)/6)+KatanaMotion.smooth((age-26)/5):0;
-        weapon(st.weapon.p,st.weapon.q,sc,open,spin,heat,matrices,vcp,light,overlay,stack.hasGlint(),true);
+        weapon(st.weapon.p,st.weapon.q,sc,open,spin,heat,matrices,vcp,light,overlay,stack.hasGlint(),true,st.test>=0);
         if(entity instanceof AbstractClientPlayerEntity player) st.arms.draw(player,matrices,vcp,light,overlay);
         if(st.clip==8 && age>11 && age<20) {
             // The hand carries the loader, and its centre meets the drum on tick 19.
@@ -264,8 +279,8 @@ public final class CleaverRender {
             mesh().render("loader",matrices,vcp.getBuffer(RenderLayer.getEntityCutoutNoCull(TEXTURE)),light,overlay,0xFFFFFFFF);
             matrices.pop();
         }
-        float fire=CleaverMotion.exhaust(st.clip,age);
-        if(fire>.01f) jets(st.weapon.p,st.weapon.q,sc,fire,matrices,FX.buffer(vcp),.59f);
+        float fire=st.test>=0 ? TestMotion.fire(st.test) : CleaverMotion.exhaust(st.clip,age);
+        if(fire>.01f) jets(st.weapon.p,st.weapon.q,sc,fire,matrices,FX.buffer(vcp),.59f,st.test>=0);
         trailThirdPerson(st, sc, now, matrices, vcp);
         return true;
     }
@@ -293,7 +308,7 @@ public final class CleaverRender {
             return;
         }
         VertexConsumer vc = FX.buffer(vcp);
-        float fire = CleaverClient.fiery(st) ? 1f : 0f;
+        float fire = st.test>=0 ? 2f : CleaverClient.fiery(st) ? 1f : 0f;
         float[] prev = null;
         for (float[] e : st.trail) {
             if (prev != null && (prev[7] > 0f || e[7] > 0f)) {
@@ -335,7 +350,7 @@ public final class CleaverRender {
             return false;
         }
         BloodSwordPose.Frame f = BloodSwordPose.rest(fp, leftHanded, new BloodSwordPose.Frame());
-        weapon(f.p, f.q, CleaverKeys.SCALE_3P / 16f, 0f, 0f, 0f, matrices, vcp, light, OverlayTexture.DEFAULT_UV, stack.hasGlint(),false);
+        weapon(f.p, f.q, CleaverKeys.SCALE_3P / 16f, 0f, 0f, 0f, matrices, vcp, light, OverlayTexture.DEFAULT_UV, stack.hasGlint(),false,false);
         return true;
     }
 }

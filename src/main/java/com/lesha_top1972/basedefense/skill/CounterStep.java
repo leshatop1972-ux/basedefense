@@ -66,7 +66,7 @@ final class CounterStep {
                 back ? .52f : .85f, back ? .86f : .72f);
     }
 
-    private static Vec3d sweep(ServerWorld world, ServerPlayerEntity player, Vec3d start, Vec3d step) {
+    static Vec3d sweep(ServerWorld world, ServerPlayerEntity player, Vec3d start, Vec3d step) {
         int count = (int)Math.ceil(step.length() / .1);
         Vec3d last = start;
         Box origin = player.getBoundingBox().stretch(0,start.y-player.getY(),0);

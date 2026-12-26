@@ -218,7 +218,13 @@ public final class CleaverCombat {
         return SPECIALS.containsKey(id) || CHARGES.containsKey(id) || RELOADS.containsKey(id);
     }
 
+    public static boolean canStartSkill(ServerPlayerEntity player) {
+        return holding(player) && !busy(player) && PENDING.stream().noneMatch(x -> x.player.equals(player.getUuid()));
+    }
+
     private static void act(MinecraftServer server, ServerPlayerEntity player, int act, int arg) {
+        if (com.lesha_top1972.basedefense.skill.Skills.isActive(player,
+                com.lesha_top1972.basedefense.skill.Skill.STRENGTH_TEST)) return;
         if (!holding(player) || !player.isAlive() || player.isSpectator()) {
             cancelCharge(player, false);
             return;

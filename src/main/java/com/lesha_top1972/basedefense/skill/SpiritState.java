@@ -27,8 +27,9 @@ public final class SpiritState extends PersistentState {
         return loadout.computeIfAbsent(id, k -> {
             String[] s = new String[SLOTS];
             java.util.Arrays.fill(s, "");
-            s[0] = Skill.BLOCK.id;                       // пока навыков два — они в первых ячейках
+            s[0] = Skill.BLOCK.id;
             s[1] = Skill.BLOCK_TREMOR.id;
+            s[2] = Skill.STRENGTH_TEST.id;
             return s;
         });
     }
@@ -48,6 +49,7 @@ public final class SpiritState extends PersistentState {
             }
             list.add(c);
         }
+        nbt.putBoolean("strengthTestSlots", true);
         nbt.put("players", list);
         return nbt;
     }
@@ -62,6 +64,11 @@ public final class SpiritState extends PersistentState {
             String[] s = new String[SLOTS];
             for (int k = 0; k < SLOTS; k++) {
                 s[k] = c.getString("s" + k);
+            }
+            if (!nbt.getBoolean("strengthTestSlots") && s[2].isEmpty()
+                    && !java.util.Arrays.asList(s).contains(Skill.STRENGTH_TEST.id)) {
+                s[2] = Skill.STRENGTH_TEST.id;
+                st.markDirty();
             }
             st.loadout.put(id, s);
         }

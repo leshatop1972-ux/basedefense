@@ -1,6 +1,7 @@
 package com.lesha_top1972.basedefense.client.weapon;
 
 import org.joml.Vector3f;
+import com.lesha_top1972.basedefense.client.weapon.fp.ArmRig;
 import static com.lesha_top1972.basedefense.client.weapon.CleaverMotion.*;
 import static com.lesha_top1972.basedefense.weapon.CleaverTimings.*;
 
@@ -41,7 +42,40 @@ public final class CleaverMotionCheck {
                 last=current;
             }
         }
+        var pose=new com.lesha_top1972.basedefense.client.weapon.fp.FpAnim.Pose();
+        for(boolean right:new boolean[]{true,false}) {
+            Vector3f elbow=null;
+            for(int j=0;j<=10200;j++) {
+                TestMotion.view(pose,j*.01f);
+                var arm=ArmRig.solve(right?pose.ar:pose.al,right?pose.g:pose.lp,
+                        right?pose.q.transform(new Vector3f(ArmRig.H0)):pose.la,
+                        new Vector3f(right?CleaverKeys.FP_POLE_R:CleaverKeys.FP_POLE_L),
+                        .94f/16,CleaverKeys.FP_ARM_LEN,pose.q.transform(new Vector3f(0,1,0)),new ArmRig.Sol());
+                check(arm.k<1.15f && arm.e.isFinite(),"first person reach");
+                if(elbow!=null) check(elbow.distance(arm.e)<.04f,"elbow reversal");
+                elbow=arm.e;
+            }
+        }
         for(float armor:new float[]{0,.75f}) {
+            Rig previous=null;
+            for(int j=0;j<=10200;j++){
+                float t=j*.01f;
+                try {
+                    Rig rig=checkPose(TestMotion.body(t),armor,0);
+                    TestMotion.view(pose,t);
+                    check(pose.g.isFinite() && pose.q.isFinite() && pose.lp.isFinite(),"view");
+                    if(previous!=null){
+                        check(previous.grip().distance(rig.grip())<.24f,"grip snap");
+                        check(Math.abs(previous.orientation().dot(rig.orientation()))>.997f,"flip");
+                    }
+                    previous=rig;
+                } catch(AssertionError e) {throw new AssertionError("strength test tick "+t,e);}
+            }
+            for(int i=0;i<5;i++){
+                float t=com.lesha_top1972.basedefense.skill.TestSequence.hit(i);
+                var r=checkPose(TestMotion.body(t),armor,0);
+                check(r.orientation().transform(new Vector3f(0,1,0)).z<-.94,"test contact");
+            }
             for(int k=0;k<hits.length;k++) {
                 Rig prev=null;
                 for(int i=0;i<=6800;i++) {

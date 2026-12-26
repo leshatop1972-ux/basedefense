@@ -140,6 +140,10 @@ public final class ModSounds {
     }
 
     // Громовой тигр (tools/thunder_tiger_sounds.py)
+    public static final SoundEvent TEST_LOAD = register("skill.strength_test.load");
+    public static final SoundEvent TEST_CUT = register("skill.strength_test.cut");
+    public static final SoundEvent TEST_DRIVE = register("skill.strength_test.drive");
+    public static final SoundEvent TEST_BREAK = register("skill.strength_test.break");
     public static final SoundEvent CLEAVER_BURST = register("item.cleaver.burst");
     public static final SoundEvent CLEAVER_DASH = register("item.cleaver.dash");
     public static final SoundEvent CLEAVER_DRUM_CLOSE = register("item.cleaver.drum_close");
