@@ -10,6 +10,8 @@ import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.entity.player.PlayerEntity;
+import java.util.function.Predicate;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
@@ -28,6 +30,20 @@ public final class StrengthTest {
     public static final Identifier FX = new Identifier(Basedefense.MOD_ID, "strength_test_fx");
     private static final double[] ANGLE = {-12,36,-35,0,27};
     private static final UUID BRACE = UUID.fromString("663bfc96-6268-4f98-85fc-686f8fa91c48");
+    private static Predicate<PlayerEntity> localBrace = player -> false;
+
+    // Client state is supplied at client init. Never read the integrated server's ACTIVE map on the render thread.
+    public static void setLocalBrace(Predicate<PlayerEntity> predicate) {
+        localBrace = predicate;
+    }
+
+    public static boolean braced(LivingEntity entity) {
+        if (!(entity instanceof PlayerEntity player)) return false;
+        if (player instanceof ServerPlayerEntity) return Skills.isActive(player, Skill.STRENGTH_TEST);
+        return localBrace.test(player);
+    }
+
+    boolean striking;
     private final SkillTimeline.Cursor contacts = TIMELINE.start();
     private int recoveryUntil = -1;
     private final UUID target;
@@ -154,6 +170,15 @@ public final class StrengthTest {
     }
 
     private boolean strike(ServerPlayerEntity p,LivingEntity e,int i) {
+        striking=true;
+        try {
+            return applyHit(p,e,i);
+        } finally {
+            striking=false;
+        }
+    }
+
+    private boolean applyHit(ServerPlayerEntity p,LivingEntity e,int i) {
         e.timeUntilRegen=0;
         if (!e.damage(world.getDamageSources().playerAttack(p),damage(i,power))) return false;
         if (e.isAlive()) {
@@ -168,7 +193,14 @@ public final class StrengthTest {
     }
 
     private void move(ServerPlayerEntity p,LivingEntity e,Vec3d step,int stage) {
-        if (!p.isOnGround() || p.isTouchingWater()) return;
+        if (p.isTouchingWater()) return;
+        // A rejected launch can leave the ground flag false for one movement packet.
+        // Only recover the step when there is still a solid surface at the player's feet.
+        if (!p.isOnGround()) {
+            Box feet = p.getBoundingBox();
+            Box sole = new Box(feet.minX, feet.minY-.045, feet.minZ, feet.maxX, feet.minY, feet.maxZ);
+            if (!world.getBlockCollisions(p,sole).iterator().hasNext()) return;
+        }
         Vec3d from=p.getPos();
         if (step.length()>7.6) step=step.normalize().multiply(7.6);
         Vec3d to=CounterStep.sweep(world,p,from,step);

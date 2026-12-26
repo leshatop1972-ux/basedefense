@@ -3,6 +3,7 @@ package com.lesha_top1972.basedefense.client.skill;
 import static com.lesha_top1972.basedefense.skill.SkillTimeline.COUNTER;
 
 import com.lesha_top1972.basedefense.skill.Skill;
+import com.lesha_top1972.basedefense.skill.StrengthTest;
 import com.lesha_top1972.basedefense.skill.SkillEffects;
 import com.lesha_top1972.basedefense.skill.Skills;
 import com.lesha_top1972.basedefense.skill.Spirit;
@@ -64,6 +65,11 @@ public final class SkillClient {
     }
 
     public static void init() {
+        StrengthTest.setLocalBrace(player -> {
+            if (player != MinecraftClient.getInstance().player) return false;
+            Anim a = ANIMS.get(player.getId());
+            return a != null && a.skill == Skill.STRENGTH_TEST.ordinal() && a.released < 0 && ticks < a.end;
+        });
         SkillRig.init();
         MotionStudio.init();
         ProvokeFx.init();
@@ -99,6 +105,9 @@ public final class SkillClient {
                     if (client.player != null && client.player.getId()==id) MotionStudio.stop();
                     int elapsed=skill==Skill.STRENGTH_TEST.ordinal()?Math.max(0,Skill.STRENGTH_TEST.duration-duration):0;
                     ANIMS.put(id, new Anim(skill, ticks-elapsed, ticks + duration));
+                    if (skill == Skill.STRENGTH_TEST.ordinal() && client.player != null && client.player.getId() == id) {
+                        client.player.setVelocity(net.minecraft.util.math.Vec3d.ZERO);
+                    }
                 }
             });
         });

@@ -3,6 +3,7 @@ package com.lesha_top1972.basedefense.client.skill;
 import com.lesha_top1972.basedefense.skill.SkillTimeline;
 import com.lesha_top1972.basedefense.skill.TestSequence;
 import org.joml.Vector3f;
+import net.minecraft.util.math.Vec3d;
 
 /**
  * Headless regression checks. Compile and run with the Loom client runtime
@@ -89,6 +90,11 @@ public final class SkillMotionCheck {
     }
 
     public static void main(String[] args) {
+        for (double y : new double[]{-.0784, 0, .35, .75, 1.8}) {
+            Vec3d v = TestSequence.grounded(new Vec3d(1.6,y,-.83));
+            require(v.x == 0 && v.z == 0 && v.y == Math.min(0,y), "cleaver brace");
+            require(TestSequence.grounded(v.add(.1,.85,-.2)).equals(Vec3d.ZERO), "repeat launch");
+        }
         for (int strength=0;strength<=25;strength++) for(int drum=0;drum<=6;drum++) {
             float scale=TestSequence.multiplier(strength,drum==6);
             var cursor=TestSequence.TIMELINE.start();

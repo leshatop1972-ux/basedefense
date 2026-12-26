@@ -155,7 +155,11 @@ public final class Skills {
             Spirit.add(p, skill.spiritOnUse);
         }
         ACTIVE.put(p.getUuid(), cast);
-        if (cast.test == null) p.getServerWorld().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ITEM_ARMOR_EQUIP_IRON,
+        if (cast.test != null) {
+            // Discard any impulse queued in the same tick before the server accepted the cast.
+            p.setVelocity(net.minecraft.util.math.Vec3d.ZERO);
+            p.velocityModified = true;
+        } else p.getServerWorld().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ITEM_ARMOR_EQUIP_IRON,
                 SoundCategory.PLAYERS, 1.0f, 0.7f);
         sendAnim(p, skill.ordinal(), skill.duration);
         PacketByteBuf cd = PacketByteBufs.create();
@@ -181,8 +185,9 @@ public final class Skills {
         for (UUID id : new ArrayList<>(ACTIVE.keySet())) {
             Active a = ACTIVE.get(id);
             ServerPlayerEntity p = server.getPlayerManager().getPlayer(id);
-            if (a == null || p == null || !p.isAlive() || p.isSpectator() || SkillEffects.isDazed(p)
-                    || ModEffects.isFrozen(p) || ModEffects.isStunned(p)) {
+            // Control effects still prevent activation. Once committed, finish the cleaver sequence.
+            if (a == null || p == null || !p.isAlive() || p.isSpectator()
+                    || (a.test == null && (SkillEffects.isDazed(p) || ModEffects.isFrozen(p) || ModEffects.isStunned(p)))) {
                 end(server, id);
                 continue;
             }

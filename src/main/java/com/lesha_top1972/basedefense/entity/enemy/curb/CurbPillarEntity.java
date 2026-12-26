@@ -1,5 +1,6 @@
 package com.lesha_top1972.basedefense.entity.enemy.curb;
 
+import com.lesha_top1972.basedefense.skill.StrengthTest;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -97,7 +98,15 @@ public class CurbPillarEntity extends Entity {
                         && this.forced.squaredDistanceTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5) < 36) {
                     lift.add(this.forced);
                 }
+                // A forced rider can be several blocks away. Do not move them, or build inside a braced player.
+                if (!s.getEntitiesByClass(net.minecraft.entity.player.PlayerEntity.class,
+                        new Box(p), StrengthTest::braced).isEmpty()) {
+                    this.phase = 1;
+                    this.timer = 0;
+                    return;
+                }
                 for (LivingEntity e : lift) {
+                    if (StrengthTest.braced(e)) continue;
                     e.requestTeleport(this.base.getX() + 0.5, top + 0.01, this.base.getZ() + 0.5);   // на середину столба
                     e.setVelocity(0, 0, 0);
                     e.velocityModified = true;
