@@ -30,6 +30,17 @@ public final class CleaverMotionCheck {
     public static void main(String[] args) {
         int[][] hits={{N_HIT[0]},{N_HIT[1]},{N_HIT[2]},{B_HIT[0]},{B_HIT[1]},{B_HIT[2]},
                 {S1_BLAST},{S2_CUTS[0],S2_CUTS[1],S2_CUTS[2],S2_SMASH},{}};
+        for (int k=0;k<6;k++) {
+            int contact=hits[k][0];
+            check(phase(k,contact)==contact,"contact clock");
+            float last=0;
+            for (int j=1;j<=3000;j++) {
+                float t=j*.01f;
+                float current=phase(k,t);
+                check(current>last && current-last<.02f,"cut clock");
+                last=current;
+            }
+        }
         for(float armor:new float[]{0,.75f}) {
             for(int k=0;k<hits.length;k++) {
                 Rig prev=null;

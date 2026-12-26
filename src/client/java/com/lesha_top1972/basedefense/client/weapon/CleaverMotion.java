@@ -1,5 +1,6 @@
 package com.lesha_top1972.basedefense.client.weapon;
 
+import com.lesha_top1972.basedefense.weapon.CleaverTimings;
 import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -24,11 +25,11 @@ final class CleaverMotion {
     private static float[][] sweep(boolean fired) {
         return new float[][]{
             at(0,REST),
-            {2,-8,4,-5,-128,-45,-30, -4,32,6,.21f,.36f},
-            {4,-7,4,-7,-91,fired?0:-32,-21, 7,46,9,.29f,1},
-            {5,-6,5,-9,fired?-80:-55,fired?1:-19,-20, 14,26,6,.37f,1},
-            {6,-2,6,-12,0,fired?0:3,fired?0:-26, 23,-12,-3,.49f,1},
-            {8,5,8,-7,fired?107:81,fired?3:28,-21, 20,-51,-10,.42f,1},
+            {2,-9,3,-5,-132,-49,-30, -6,37,8,.16f,.36f},
+            {4,-8,3,-6,-102,fired?1:-40,-21, fired?12:3,54,12,.23f,1},
+            {5,-7,4,-9,fired?-85:-63,fired?1:-24,-20, 14,35,8,.41f,1},
+            {6,-2,6,-12,0,fired?0:3,fired?0:-26, fired?30:26,-16,-5,.60f,1},
+            {7.8f,6,8,-7,fired?113:92,fired?3:31,-21, 24,-57,-12,.54f,1},
             {10,5,8,-6,fired?115:93,fired?7:29,-12, 14,-46,-8,.36f,1},
             {14,3,8,-7,58,5,-18, 11,-31,-4,.24f,1},
             at(fired?21:20,GUARD)
@@ -38,10 +39,10 @@ final class CleaverMotion {
     private static float[][] reverse(boolean fired) {
         return new float[][]{
             at(0,GUARD),
-            {2,4,9,-6,94,fired?26:6,-167, 19,-46,-9,.32f,1},
-            {3.6f,4,9,-8,71,fired?23:4,-161, 23,-38,-7,.38f,1},
-            {5,-1,6,-12,0,fired?-7:0,fired?-135:-176, 19,19,5,.47f,1},
-            {7,-8,fired?0:6,-7,-85,fired?-51:-6,-147, fired?-4:13,49,10,.39f,1},
+            {2,5,10,-6,101,fired?32:10,-167, 23,-51,-11,.39f,1},
+            {3.6f,5,10,-8,80,fired?28:6,-161, fired?31:26,-45,-10,.52f,1},
+            {5,-1,6,-12,0,fired?-7:0,fired?-135:-176, fired?13:20,22,7,.57f,1},
+            {6.9f,-9,fired?-1:5,-7,-97,fired?-57:-10,-147, fired?-8:10,55,12,.35f,1},
             {9,-9,fired?-1:5,-6,-100,fired?-58:-12,-134, 1,43,7,.34f,1},
             {13,-6,3,-7,-71,-47,-89, 3,28,4,.25f,1},
             at(20,GUARD)
@@ -51,12 +52,13 @@ final class CleaverMotion {
     private static float[][] slam(boolean fired) {
         return new float[][]{
             at(0,GUARD),
-            {3,-6,-2,-6,-74,-77,-83, -9,24,6,.26f,1},
-            {5.6f,-4,-3,-9,-14,-90,-97, -6,17,4,.31f,1},
-            {6.75f,-3,-3,-9,-8,fired?-86:-78,-94, 1,6,2,.36f,1},
-            {8,-2,7,-12,0,11,-90, 31,-7,-4,.54f,1},
-            {9,-2,11,-10,3,31,-88, 37,-12,-5,.55f,1},
-            {11,-3,fired?7:10,-10,6,fired?7:28,-86, fired?17:32,-13,-4,.46f,1},
+            {1.8f,-6,5,-7,-61,-36,-65, 16,29,7,.39f,1},
+            {4,-6,-2,-8,-74,-77,-83, -8,28,7,.21f,1},
+            {5.6f,-4,-3,-10,-14,-90,-97, -6,20,4,.14f,1},
+            {6.37f,-3,-3,-10,-8,fired?-88:-82,-94, -4,9,2,.32f,1},
+            {8,-2,7,-12,0,11,-90, 36,-9,-4,.62f,1},
+            {9,-2,11,-10,3,31,-88, 41,-13,-5,.64f,1},
+            {11,-3,fired?7:10,-10,6,fired?7:28,-86, fired?12:35,-13,-4,.5f,1},
             {14,-3,9,-9,9,18,-78, 24,-11,-2,.37f,1},
             {18,-5,8,-8,-17,2,-67, 16,5,3,.29f,1},
             at(fired?30:25,GUARD)
@@ -114,7 +116,7 @@ final class CleaverMotion {
         float[] v=REST.clone();
         if(index>=0 && index<TRACKS.length) {
             float[][] keys=TRACKS[index];
-            v=KatanaMotion.sample(keys,t);
+            v=KatanaMotion.sample(keys,phase(index,t));
             float end=keys[keys.length-1][0];
             blend(v,REST,smooth((t-Math.max(44,end+12))/10));
             if(entry!=null && index!=6 && index!=7) blend(v,entry,1-smooth(t/2));
@@ -123,6 +125,21 @@ final class CleaverMotion {
         blend(v,COIL,smooth(charge2));
         v[3]-=1.85f*pulse(charge2,0,.43f,1);
         return v;
+    }
+
+    static boolean combo(int clip) { return clip >= 0 && clip < 6; }
+
+    static int contactTick(int clip) {
+        return (clip < 3 ? CleaverTimings.N_HIT
+                         : CleaverTimings.B_HIT)[clip % 3];
+    }
+
+    // Compress the cut around the contact frame, preserving its timestamp and the recovery.
+    static float phase(int clip,float t) {
+        if (!combo(clip)) return t;
+        float d=t-contactTick(clip);
+        return t-(clip%3==2?.32f:clip>=3?.72f:.55f)*pulse(d,-4,-1.45f,0)
+                + (clip%3==2?.22f:.38f)*pulse(d,0,1.5f,4);
     }
 
     static float wind(int clip,float t) {

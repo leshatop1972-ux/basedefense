@@ -300,7 +300,8 @@ public final class CleaverClient {
         if (idx == 2) {
             restUntil = ticks + (blast ? CleaverCombat.REST_B : CleaverCombat.REST_N);
         }
-        dash(p, blast ? CleaverCombat.DASH_B[idx] : CleaverCombat.DASH_N[idx]);
+        queuedReload = false;
+        comboSlot = p.getInventory().selectedSlot;
         State st = state(p.getId());
         begin(st, (blast ? CleaverCombat.ANIM_B : CleaverCombat.ANIM_N) + idx, ticks);
         if (blast) {
@@ -309,6 +310,49 @@ public final class CleaverClient {
         }
         startAction((blast ? "b" : "n") + (idx + 1), 0.09f);
         send(CleaverCombat.ACT_SWING, idx | (blast ? 4 : 0));
+    }
+
+    private static int comboSlot = -1;
+    private static int reloadSlot = -1;
+    private static boolean queuedReload;
+
+    private static boolean cutting() {
+        return comboIdx >= 0 && ticks - comboStart <= CleaverMotion.contactTick(comboIdx + (comboBlast ? 3 : 0));
+    }
+
+    /** Drive through the cut in two beats. Let vanilla collisions and friction finish the step. */
+    private static void driveCut(ClientPlayerEntity p) {
+        if (comboIdx < 0 || comboSlot != p.getInventory().selectedSlot || !p.isAlive()
+                || p.isSpectator() || p.hasVehicle() || p.getAbilities().flying || p.isSneaking()
+                || !p.isOnGround() || p.isTouchingWater() || p.isFallFlying()) return;
+        int clip = comboIdx + (comboBlast ? 3 : 0);
+        int lead = CleaverMotion.contactTick(clip) - (int)(ticks - comboStart);
+        if (lead != 2 && lead != 1) return;
+        Vec3d forward = Vec3d.fromPolar(0, p.getYaw());
+        Vec3d side = new Vec3d(-forward.z, 0, forward.x);
+        double cross = switch (comboIdx) {
+            case 0 -> -.18;
+            case 1 -> .38;
+            default -> 0;
+        };
+        Vec3d axis = forward.add(side.multiply(cross)).normalize();
+        double speed = (comboBlast ? CleaverCombat.DASH_B : CleaverCombat.DASH_N)[comboIdx];
+        speed *= lead == 2 ? 1 : .71;
+        // Leave room for the edge against a close target, including large mobs.
+        var box = p.getBoundingBox();
+        for (LivingEntity target : p.getWorld().getEntitiesByClass(LivingEntity.class,
+                box.stretch(axis.multiply(2)).expand(.25), e -> e != p && e.isAlive() && !e.isSpectator())) {
+            Vec3d delta = target.getPos().subtract(p.getPos());
+            if (delta.dotProduct(axis) <= 0) continue;
+            double gap = Math.sqrt(delta.horizontalLengthSquared()) - .5 * (p.getWidth() + target.getWidth());
+            speed = Math.min(speed, Math.max(0, (gap - .54) * .55));
+        }
+        double extra = speed - p.getVelocity().dotProduct(axis);
+        if (extra <= 0 || speed <= .01) return;
+        Vec3d step = axis.multiply(speed);
+        if (!p.getWorld().isSpaceEmpty(p, box.stretch(step))
+                || p.getWorld().isSpaceEmpty(p, box.offset(step.multiply(1.6)).offset(0,-.45,0))) return;
+        p.addVelocity(axis.x * Math.min(speed,extra), 0, axis.z * Math.min(speed,extra));
     }
 
     private static void dash(ClientPlayerEntity p, float speed) {
@@ -321,7 +365,7 @@ public final class CleaverClient {
     }
 
     private static boolean canCharge(ClientPlayerEntity p, int kind) {
-        if (busyLocal() || ticks < restUntil) {
+        if (busyLocal() || cutting() || ticks < restUntil) {
             return false;
         }
         if (kind == 1) {
@@ -390,6 +434,16 @@ public final class CleaverClient {
         if (busyLocal() || CleaverItem.rounds(p.getMainHandStack()) >= CleaverItem.MAX_ROUNDS) {
             return;
         }
+        if (CleaverItem.reserve(p) == 0) {
+            p.sendMessage(net.minecraft.text.Text.translatable("item.basedefense.tiger_cleaver.empty"), true);
+            return;
+        }
+        if (cutting()) {
+            queuedReload = true;
+            buffered = 0;
+            return;
+        }
+        reloadSlot = p.getInventory().selectedSlot;
         busyUntil = ticks + CleaverTimings.RELOAD_LEN - 5;
         buffered = 0;
         comboIdx = -1;
@@ -409,6 +463,11 @@ public final class CleaverClient {
         ticks++;
         if (client.player == null || client.world == null) {
             STATES.clear();
+            queuedReload = false;
+            reloadSlot = -1;
+            busyUntil = 0;
+            comboIdx = -1;
+            predRounds = -1;
             buffered = 0;
             action = null;
             inner = 0;
@@ -416,6 +475,20 @@ public final class CleaverClient {
         }
         ClientPlayerEntity p = client.player;
         boolean holding = CleaverCombat.holding(p);
+        int slot = p.getInventory().selectedSlot;
+        if (comboSlot != slot || !holding) {
+            queuedReload = false;
+            comboIdx = -1;
+            buffered = 0;
+        }
+        if (reloadSlot >= 0 && (ticks >= busyUntil || !holding || slot != reloadSlot)) {
+            if (ticks < busyUntil && action != null && "reload".equals(action.name)) {
+                busyUntil = 0;
+                STATES.remove(p.getId());
+                if (holding) held = false;
+            }
+            reloadSlot = -1;
+        }
         if (holding && !held) {                          // достал тесак
             action = null;
             specialRunning = false;
@@ -429,6 +502,8 @@ public final class CleaverClient {
             specialRunning = false;
             busyUntil = 0;
             dashTicks = 0;
+            comboIdx = -1;
+            predRounds = -1;
             hopAt = -1;
             pressL = -1;
             pressR = -1;
@@ -478,9 +553,14 @@ public final class CleaverClient {
                     }
                 }
             }
+            if (queuedReload && !cutting()) {
+                queuedReload = false;
+                startReload(p);
+            }
             while (reloadKey.wasPressed()) {
                 startReload(p);
             }
+            driveCut(p);
             // --- движение особых атак ---
             if (dashTicks > 0) {
                 dashTicks--;
@@ -629,6 +709,21 @@ public final class CleaverClient {
             float lift=(owner.clip%3==2 || owner.clip==7?.044f:-.018f)*wind;
             float drive=owner.clip==6?pulse(age,0,2,8):0;
             float x=.049f*side, y=.012f*push+lift, z=.029f*push+.036f*wind-.06f*drive;
+            if (CleaverMotion.combo(owner.clip)) {
+                int cut=owner.clip%3;
+                float d=age-CleaverMotion.contactTick(owner.clip);
+                float force=owner.clip>=3?1.15f:1;
+                float rush=pulse(d,-2.55f,-.22f,2.4f)*force;
+                float follow=pulse(d,0,1.8f,5.5f)*force;
+                float dir=cut==0?1:cut==1?-1:0;
+                x+=.024f*side-.062f*dir*follow;
+                y+=cut==2?.046f*wind-.072f*follow:cut==1?.042f*(follow-wind):-.032f*follow;
+                z+=.032f*wind-.104f*rush+.027f*follow;
+                cur.cam.y+=dir*(1.35f*wind-1.95f*follow);
+                cur.cam.z+=dir*(1.25f*follow-.65f*wind);
+                cur.cam.x+=cut==2?2.45f*wind-3.1f*follow:dir*(wind-follow);
+                cur.fov+=.035f*rush-.009f*wind;
+            }
             cur.g.add(x,y,z);
             cur.lp.add(x,y,z);
             cur.cam.z-=.95f*side;
@@ -682,7 +777,7 @@ public final class CleaverClient {
         var p=MinecraftClient.getInstance().player;
         State st=p==null?null:get(p.getId());
         if(st==null || action==null || action.name.startsWith("charge")) return phase;
-        return Math.max(0,phase-CleaverMotion.delay(st.clip,now()-st.impact)/20);
+        return Math.max(0,CleaverMotion.phase(st.clip,phase*20-CleaverMotion.delay(st.clip,now()-st.impact))/20);
     }
 
     /** Камера (mixin GameRendererMixin, tiltViewWhenHurt): крен, наклон и поворот из клипа. */
@@ -763,7 +858,13 @@ public final class CleaverClient {
             model.rightLeg.roll=step.roll();
         }
         float reach=10*MathHelper.sin(step.angle());
-        st.arms.stance(pm,pl,support,y,z,-reach,reach,0,10*step.roll());
+        float heel = 0;
+        if (ground && CleaverMotion.combo(st.clip) && !pl.isInSneakingPose()) {
+            float d = age - CleaverMotion.contactTick(st.clip);
+            heel = support * pulse(d,-2.6f,-1.1f,.55f) * (st.clip%3==2 ? .95f : .68f);
+            model.rightLeg.pivotY -= heel;
+        }
+        st.arms.stance(pm,pl,support,y,z,-reach,reach,heel,10*step.roll());
         pm.jacket.copyTransform(model.body);
         pm.leftPants.copyTransform(model.leftLeg);
         pm.rightPants.copyTransform(model.rightLeg);
@@ -775,7 +876,7 @@ public final class CleaverClient {
         if (st.clip < 0 || st.clip >= CleaverKeys.TRAIL.length) {
             return 0f;
         }
-        float a = now - st.start;
+        float a = CleaverMotion.phase(st.clip, now - st.start);
         float[] w = CleaverKeys.TRAIL[st.clip];
         for (int i = 0; i + 1 < w.length; i += 2) {
             if (a >= w[i] && a <= w[i + 1]) {

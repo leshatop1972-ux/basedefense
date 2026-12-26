@@ -167,7 +167,7 @@ public final class CleaverRender {
         // след: тот же клип в прошлые моменты (плавно при любой частоте кадров)
         FpAnim.Clip clip = CleaverClient.actionClip();
         if (clip != null && pose.trail > 0.01f) {
-            trailFirstPerson(a, clip, CleaverClient.actionTime(), matrices, fx, s);
+            trailFirstPerson(a, clip, CleaverClient.actionTime(), matrices, fx, s, pose);
         }
         return true;
     }
@@ -200,15 +200,20 @@ public final class CleaverRender {
         }
     }
 
-    private static void trailFirstPerson(FpAnim a, FpAnim.Clip clip, float t, MatrixStack matrices, VertexConsumer vc, float s) {
+    private static void trailFirstPerson(FpAnim a, FpAnim.Clip clip, float t, MatrixStack matrices, VertexConsumer vc, float s, FpAnim.Pose live) {
         FpAnim.Pose p = new FpAnim.Pose();
         Vector3f[] base = new Vector3f[TRAIL_N + 1];
         Vector3f[] tip = new Vector3f[TRAIL_N + 1];
         float[] k = new float[TRAIL_N + 1];
         float[] f = new float[TRAIL_N + 1];
+        // Anchor the leading edge to the live grip, including shoulder travel and recoil.
+        a.sample(clip, t, p);
+        Vector3f shift = new Vector3f(live.g).sub(p.g);
         for (int i = 0; i <= TRAIL_N; i++) {
             float tt = Math.max(0f, t - a.trailLength * i / TRAIL_N);
             a.sample(clip, tt, p);
+            p.g.add(shift);
+            if (i == 0) p.q.set(live.q);
             base[i] = p.q.transform(new Vector3f(a.trailBase[0], a.trailBase[1], 0f).mul(s)).add(p.g);
             tip[i] = p.q.transform(new Vector3f(a.trailTip[0], a.trailTip[1], 0f).mul(s)).add(p.g);
             float fade = 1f - (float) i / TRAIL_N;
@@ -297,7 +302,14 @@ public final class CleaverRender {
                 if (k0 > 0.001f || k1 > 0.001f) {
                     FX.quad(vc, matrices, new Vector3f(prev[1], prev[2], prev[3]), new Vector3f(prev[4], prev[5], prev[6]),
                             new Vector3f(e[4], e[5], e[6]), new Vector3f(e[1], e[2], e[3]),
-                            mix(fire,k0*.065f),mix(fire,k0*.71f),mix(fire,k1*.71f),mix(fire,k1*.065f));
+                            mix(fire,k0*.045f),mix(fire,k0*.64f),mix(fire,k1*.64f),mix(fire,k1*.045f));
+                    // Narrow glint on the outer edge fades sooner than the blade ribbon.
+                    Vector3f a0 = new Vector3f(prev[4],prev[5],prev[6]);
+                    Vector3f a1 = new Vector3f(e[4],e[5],e[6]);
+                    FX.quad(vc, matrices,
+                            new Vector3f(a0).lerp(new Vector3f(prev[1],prev[2],prev[3]),.055f), a0, a1,
+                            new Vector3f(a1).lerp(new Vector3f(e[1],e[2],e[3]),.055f),
+                            mix(fire,0),mix(fire,k0*k0*2.4f),mix(fire,k1*k1*2.4f),mix(fire,0));
                 }
             }
             prev = e;

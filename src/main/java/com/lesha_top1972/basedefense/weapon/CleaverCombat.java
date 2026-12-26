@@ -60,7 +60,7 @@ import static com.lesha_top1972.basedefense.weapon.CleaverTimings.*;
  * <b>Зажать ЛКМ 1 с — «Тигриный выпад»</b> (2 патрона): рывок с уколом сквозь врагов и взрыв на острие.
  * <b>Зажать ПКМ 1.2 с — «Тесак в узел»</b> (вся сила, от 10, и все патроны): три взрывных разреза вокруг,
  * удар в землю и огненная волна; урон растёт от потраченной силы.
- * <b>Перезарядка</b> (клавиша) — 1.8 с, патроны бесплатные.
+ * <b>Перезарядка</b> (клавиша) — патроны из инвентаря по числу свободных камор.
  */
 public final class CleaverCombat {
 
@@ -109,8 +109,8 @@ public final class CleaverCombat {
     public static final int REST_N = 24;
     public static final int REST_B = 29;
     /** Шаг вперёд у ударов (скорость). */
-    public static final float[] DASH_N = {0.30f, 0.30f, 0.36f};
-    public static final float[] DASH_B = {0.46f, 0.40f, 0.30f};
+    public static final float[] DASH_N = {0.55f, 0.43f, 0.68f};
+    public static final float[] DASH_B = {0.73f, 0.57f, 0.80f};
     static final double[] REACH_N = {3.6, 3.6, 3.9};
     static final double[] HALF_N = {70, 75, 42};
     static final double[] REACH_B = {4.4, 3.9, 0};
@@ -160,7 +160,8 @@ public final class CleaverCombat {
     private static final List<Pending> PENDING = new ArrayList<>();
     private static final Map<UUID, Special> SPECIALS = new HashMap<>();
     private static final Map<UUID, int[]> CHARGES = new HashMap<>();       // {тик начала, вид}
-    private static final Map<UUID, Integer> RELOADS = new HashMap<>();     // тик начала
+    private record Reload(int start, int slot, ItemStack weapon) {}
+    private static final Map<UUID, Reload> RELOADS = new HashMap<>();
     private static final Map<UUID, Integer> S1_READY = new HashMap<>();
     private static final Map<UUID, Integer> S2_READY = new HashMap<>();
     private static final Map<UUID, int[]> INNER = new HashMap<>();         // {сила, тик следующего распада}
@@ -421,7 +422,7 @@ public final class CleaverCombat {
         } else {
             // удар в землю с выстрелом: взрыв по площади
             Vec3d g = smashPoint(player);
-            hits = explode(player, g, SMASH_RADIUS, B_DAMAGE[2], BLAST_FIRE, 0.9f, false);
+            hits = explode(player, g, SMASH_RADIUS, B_DAMAGE[2], BLAST_FIRE, 0.9f, false, true);
             if (hits > 0) {
                 addInner(player, 2);
             }
@@ -436,11 +437,12 @@ public final class CleaverCombat {
     }
 
     /** Взрыв патрона в точке c (без разрушения блоков): урон падает к краю до половины, поджог, подрыв дрожи. */
-    private static int explode(ServerPlayerEntity player, Vec3d c, double radius, float damage, int fire, float shake, boolean savage) {
+    private static int explode(ServerPlayerEntity player, Vec3d c, double radius, float damage, int fire, float shake, boolean savage, boolean compact) {
         ServerWorld w = player.getServerWorld();
         Fx.tigerBlast(w, c.add(0, 0.2, 0), radius, savage);
-        Fx.tigerFire(w, c, radius * 0.6);
-        Fx.impact(w, c.add(0, 0.1, 0), 1.2f, true);
+        // Keep the centre of an ordinary finisher clear for the blade and the target.
+        if (!compact) Fx.tigerFire(w, c, radius * 0.6);
+        Fx.impact(w, c.add(0, 0.1, 0), compact ? .78f : 1.2f, true);
         Shake.send(w, c, 14.0, shake, 8);
         w.playSound(null, c.x, c.y, c.z, ModSounds.CLEAVER_SMASH, SoundCategory.PLAYERS, 1.0f, 1.0f);
         w.playSound(player, c.x, c.y, c.z, ModSounds.CLEAVER_SHOT, SoundCategory.PLAYERS, 1.0f, 0.9f);
@@ -632,7 +634,7 @@ public final class CleaverCombat {
             }
             if (age >= S1_BLAST) {                       // второй патрон — взрыв на острие
                 Vec3d tip = player.getPos().add(forward(player).multiply(2.6));
-                int hits = explode(player, new Vec3d(tip.x, player.getY(), tip.z), S1_RADIUS, S1_BLAST_DAMAGE, 4, 1.0f, false);
+                int hits = explode(player, new Vec3d(tip.x, player.getY(), tip.z), S1_RADIUS, S1_BLAST_DAMAGE, 4, 1.0f, false, false);
                 if (hits > 0) contact(player,ANIM_S1);
                 if (hits > 0 || !s.hit.isEmpty()) {
                     addInner(player, 3);
@@ -663,7 +665,7 @@ public final class CleaverCombat {
         }
         if (age == S2_SMASH) {
             Vec3d g = smashPoint(player);
-            if(explode(player, g, S2_SMASH_RADIUS, S2_SMASH_DAMAGE * s.power, 5, 1.0f, true)>0)
+            if(explode(player, g, S2_SMASH_RADIUS, S2_SMASH_DAMAGE * s.power, 5, 1.0f, true, false)>0)
                 contact(player,ANIM_S2);
             w.playSound(null, g.x, g.y, g.z, ModSounds.CLEAVER_WAVE, SoundCategory.PLAYERS, 1.0f, 1.0f);
             s.waveCenter = g;
@@ -698,16 +700,19 @@ public final class CleaverCombat {
         if (busy(player) || CleaverItem.rounds(player.getMainHandStack()) >= CleaverItem.MAX_ROUNDS) {
             return;
         }
-        RELOADS.put(player.getUuid(), server.getTicks());
+        if (CleaverItem.reserve(player) == 0) return;
+        RELOADS.put(player.getUuid(), new Reload(server.getTicks(), player.getInventory().selectedSlot,
+                player.getMainHandStack()));
         sendAnim(player, ANIM_RELOAD);
     }
 
     /** @return true — закончена (или сорвана). */
-    private static boolean tickReload(ServerPlayerEntity player, int start, int now) {
-        if (!holding(player)) {
+    private static boolean tickReload(ServerPlayerEntity player, Reload reload, int now) {
+        if (player.isSpectator() || !holding(player) || player.getInventory().selectedSlot != reload.slot()
+                || player.getMainHandStack() != reload.weapon()) {
             return true;
         }
-        int age = now - start;
+        int age = now - reload.start();
         if (age == 5) {
             sound(player, true, ModSounds.CLEAVER_DRUM_OPEN, 0.8f, 1.0f);
         } else if (age == 9) {
@@ -715,7 +720,7 @@ public final class CleaverCombat {
             Fx.tigerShells(player.getServerWorld(), player.getPos().add(forward(player).multiply(0.5)).add(0, 1.0, 0), Math.max(1, empty));
             sound(player, true, ModSounds.CLEAVER_SHELL, 0.8f, 1.0f);
         } else if (age == RELOAD_LOAD) {
-            CleaverItem.setRounds(player.getMainHandStack(), CleaverItem.MAX_ROUNDS);
+            if (CleaverItem.reload(player, reload.weapon()) == 0) return true;
             sound(player, true, ModSounds.CLEAVER_DRUM_LOAD, 0.8f, 1.0f);
         } else if (age == RELOAD_LOAD + 7) {
             sound(player, true, ModSounds.CLEAVER_DRUM_CLOSE, 0.8f, 1.0f);
@@ -753,9 +758,9 @@ public final class CleaverCombat {
             }
         }
         if (!RELOADS.isEmpty()) {
-            Iterator<Map.Entry<UUID, Integer>> it = RELOADS.entrySet().iterator();
+            Iterator<Map.Entry<UUID, Reload>> it = RELOADS.entrySet().iterator();
             while (it.hasNext()) {
-                Map.Entry<UUID, Integer> e = it.next();
+                Map.Entry<UUID, Reload> e = it.next();
                 ServerPlayerEntity pl = server.getPlayerManager().getPlayer(e.getKey());
                 if (pl == null || !pl.isAlive() || tickReload(pl, e.getValue(), now)) {
                     it.remove();

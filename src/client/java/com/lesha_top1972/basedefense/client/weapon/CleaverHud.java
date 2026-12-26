@@ -45,6 +45,11 @@ public final class CleaverHud {
         int y = h - 74;
         int cx = x + 13;
         int cy = y + 13;
+        int reserve = CleaverItem.reserve(p);
+        String ammo = Integer.toString(reserve);
+        ctx.fill(x, y + 33, x + 26, y + 44, 0xB0180808);
+        ctx.drawText(c.textRenderer, ammo, cx - c.textRenderer.getWidth(ammo) / 2, y + 35,
+                reserve == 0 ? 0xFFFF7963 : 0xFFFFDF95, true);
         // рамка и фон
         ctx.fill(x, y, x + 26, y + 30, 0xC0180808);
         ctx.fill(x, y, x + 26, y + 1, 0xFFF0AE0D);
