@@ -1,0 +1,22 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "basedefense:block/organic_film",
+        "y": 0
+      },
+      {
+        "model": "basedefense:block/organic_film",
+        "y": 90
+      },
+      {
+        "model": "basedefense:block/organic_film",
+        "y": 180
+      },
+      {
+        "model": "basedefense:block/organic_film",
+        "y": 270
+      }
+    ]
+  }
+}

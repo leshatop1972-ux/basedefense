@@ -1,0 +1,85 @@
+package com.lesha_top1972.basedefense.chemistry;
+
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtList;
+import net.minecraft.network.PacketByteBuf;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.util.Identifier;
+import net.minecraft.world.PersistentState;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** World-wide, server-owned knowledge. Kept in the overworld so all dimensions share the journal. */
+public final class ChemistryJournalState extends PersistentState {
+    private static final String SAVE_ID = "basedefense_chemistry";
+    public static final Identifier SYNC = Chemistry.id("chemistry_journal");
+    public record Discovery(String source, String researcher, long day) {}
+    private final Map<String, Discovery> discoveries = new LinkedHashMap<>();
+
+    public static ChemistryJournalState get(MinecraftServer server) {
+        return server.getOverworld().getPersistentStateManager()
+                .getOrCreate(ChemistryJournalState::fromNbt, ChemistryJournalState::new, SAVE_ID);
+    }
+
+    public boolean contains(String source) { return discoveries.containsKey(source); }
+
+    public boolean discover(String source, ServerPlayerEntity player) {
+        if (contains(source) || !Chemistry.knownSource(source)) return false;
+        long day = Math.max(1, player.getServer().getOverworld().getTimeOfDay() / 24000L + 1);
+        discoveries.put(source, new Discovery(source, player.getGameProfile().getName(), day));
+        markDirty();
+        return true;
+    }
+
+    public List<Discovery> discoveries() { return List.copyOf(discoveries.values()); }
+
+    @Override
+    public NbtCompound writeNbt(NbtCompound nbt) {
+        NbtList list = new NbtList();
+        for (Discovery entry : discoveries.values()) {
+            NbtCompound tag = new NbtCompound();
+            tag.putString("Source", entry.source());
+            tag.putString("Researcher", entry.researcher());
+            tag.putLong("Day", entry.day());
+            list.add(tag);
+        }
+        nbt.put("Discoveries", list);
+        return nbt;
+    }
+
+    private static ChemistryJournalState fromNbt(NbtCompound nbt) {
+        ChemistryJournalState state = new ChemistryJournalState();
+        NbtList list = nbt.getList("Discoveries", NbtElement.COMPOUND_TYPE);
+        for (int i = 0; i < list.size(); i++) {
+            NbtCompound tag = list.getCompound(i);
+            String source = tag.getString("Source");
+            if (Chemistry.knownSource(source)) {
+                state.discoveries.putIfAbsent(source, new Discovery(source, tag.getString("Researcher"), tag.getLong("Day")));
+            }
+        }
+        return state;
+    }
+
+    public static void send(ServerPlayerEntity player, ChemistryJournalState state, boolean open) {
+        if (!ServerPlayNetworking.canSend(player, SYNC)) return;
+        PacketByteBuf buf = PacketByteBufs.create();
+        buf.writeBoolean(open);
+        buf.writeVarInt(state.discoveries.size());
+        for (Discovery entry : state.discoveries.values()) {
+            buf.writeString(entry.source());
+            buf.writeString(entry.researcher());
+            buf.writeLong(entry.day());
+        }
+        ServerPlayNetworking.send(player, SYNC, buf);
+    }
+
+    public static void broadcast(MinecraftServer server, ChemistryJournalState state) {
+        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) send(player, state, false);
+    }
+}

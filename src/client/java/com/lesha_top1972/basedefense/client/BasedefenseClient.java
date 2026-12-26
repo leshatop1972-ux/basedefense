@@ -40,6 +40,7 @@ public class BasedefenseClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        com.lesha_top1972.basedefense.client.chemistry.ChemistryClient.init();
         // Меню: стол амулетов
         HandledScreens.register(ModScreenHandlers.AMULET_TABLE,
                 com.lesha_top1972.basedefense.client.screen.AmuletTableScreen::new);

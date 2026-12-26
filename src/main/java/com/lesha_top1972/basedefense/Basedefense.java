@@ -25,6 +25,7 @@ public class Basedefense implements ModInitializer {
         ModBlocks.init();
         com.lesha_top1972.basedefense.block.ModBlockEntities.init();
         ModItems.init();
+        com.lesha_top1972.basedefense.chemistry.Chemistry.init();
         ModScreenHandlers.init();
         com.lesha_top1972.basedefense.artifact.Artifacts.init();   // слоты артефактов, амулет рывка
         com.lesha_top1972.basedefense.director.Director.init();   // «Режиссёр мира»: дни, акты, шкала, события
