@@ -46,7 +46,7 @@ public final class CleaverRender {
     /** Кромка тлеет всегда. */
     private static final float BASE_GLOW = 0.22f;
 
-    private static FpMesh mesh;
+    private static FpMesh mesh,heldMesh;
     private static final ArmRig.Sol SOL_R = new ArmRig.Sol();
     private static final ArmRig.Sol SOL_L = new ArmRig.Sol();
     private static final FpFx FX = new FpFx(TEXTURE, CleaverKeys.WHITE_U, CleaverKeys.WHITE_V);
@@ -77,12 +77,13 @@ public final class CleaverRender {
 
     /** Тесак с барабаном в точке p с поворотом q; scale — блоков на 1 px модели; open/spin — барабан; heat — накал 0..1. */
     private static void weapon(Vector3f p, Quaternionf q, float scale, float open, float spin, float heat, MatrixStack matrices,
-                               VertexConsumerProvider vcp, int light, int overlay, boolean glint) {
-        FpMesh m = mesh();
+                               VertexConsumerProvider vcp, int light, int overlay, boolean glint, boolean third) {
+        if(third && heldMesh==null) heldMesh=mesh().withGripScale("cleaver",.54f);
+        FpMesh m=third?heldMesh:mesh();
         matrices.push();
         matrices.translate(p.x, p.y, p.z);
         matrices.multiply(q);
-        matrices.scale(scale, scale, scale);
+        matrices.scale(scale*(third?1.13f:1.035f),scale,scale*(third?1.24f:1.06f));
         VertexConsumer vc = ItemRenderer.getDirectItemGlintConsumer(vcp, RenderLayer.getEntityCutoutNoCull(TEXTURE), false, glint);
         m.render("cleaver", matrices, vc, light, overlay, 0xFFFFFFFF);
         matrices.push();
@@ -94,8 +95,10 @@ public final class CleaverRender {
         int g = gray(Math.max(BASE_GLOW, heat));
         VertexConsumer glow = vcp.getBuffer(RenderLayer.getEyes(GLOW));
         m.render("drum", matrices, glow, 0xF000F0, overlay, g);
+        CleaverMetal.drum(matrices,vcp,light,overlay);
         matrices.pop();
-        m.render("cleaver", matrices, glow, 0xF000F0, overlay, g);
+        m.render("cleaver", matrices, vcp.getBuffer(RenderLayer.getEyes(GLOW)), 0xF000F0, overlay, g);
+        CleaverMetal.body(matrices,vcp,light,overlay,third,heat);
         matrices.pop();
     }
 
@@ -121,7 +124,7 @@ public final class CleaverRender {
         float flash = pose.ext[3];
         CleaverClient.State st = CleaverClient.get(player.getId());
         float heat = Math.max(Math.max(fire, pose.glow * 0.6f), st == null ? 0f : st.heat(CleaverClient.now()));
-        weapon(pose.g, pose.q, s, pose.ext[0], pose.ext[1], heat, matrices, vcp, light, OverlayTexture.DEFAULT_UV, item.hasGlint());
+        weapon(pose.g, pose.q, s, pose.ext[0], pose.ext[1], heat, matrices, vcp, light, OverlayTexture.DEFAULT_UV, item.hasGlint(),false);
         if (pose.saya > 0.01f) {                           // обойма в левой руке
             matrices.push();
             matrices.translate(pose.sp.x, pose.sp.y, pose.sp.z);
@@ -234,34 +237,44 @@ public final class CleaverRender {
             return false;
         }
         int overlay = LivingEntityRenderer.getOverlay(entity, 0f);
-        float sc = CleaverKeys.SCALE_3P / 16f;
+        float sc = CleaverMotion.SIZE / 16f;
         float now = CleaverClient.now();
         float heat = st.heat(now);
         if (st.chargeKind != 0) {
             heat = Math.max(heat, Math.min(1f, (now - st.chargeStart) / 20f));
         }
-        weapon(st.weapon.p, st.weapon.q, sc, CleaverClient.drumOpenTP(st, now), 0f, heat, matrices, vcp, light, overlay, stack.hasGlint());
-        if (entity instanceof AbstractClientPlayerEntity acp) {      // суставные руки (ванильные спрятаны в applyModel)
+        float age=now-st.start;
+        float open=CleaverClient.drumOpenTP(st,now);
+        float spin=st.clip==8?KatanaMotion.smooth((age-8)/6)+KatanaMotion.smooth((age-26)/5):0;
+        weapon(st.weapon.p,st.weapon.q,sc,open,spin,heat,matrices,vcp,light,overlay,stack.hasGlint(),true);
+        if(entity instanceof AbstractClientPlayerEntity player) st.arms.draw(player,matrices,vcp,light,overlay);
+        if(st.clip==8 && age>11 && age<20) {
+            // The hand carries the loader, and its centre meets the drum on tick 19.
             matrices.push();
-            matrices.scale(1f / 16f, 1f / 16f, 1f / 16f);
-            ArmRig.draw(acp, st.armR, st.backR, st.outR, 1f, true, 1f, 1f, matrices, vcp, light, overlay);
-            ArmRig.draw(acp, st.armL, st.backL, st.outL, 1f, false, 1f, 1f, matrices, vcp, light, overlay);
+            matrices.translate(st.loader.x,st.loader.y,st.loader.z);
+            matrices.multiply(st.weapon.q);
+            float show=KatanaMotion.smooth((age-11)/1.5f)*(1-KatanaMotion.smooth((age-19)/1));
+            matrices.scale(sc*1.13f*show,sc*show,sc*1.24f*show);
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotation(-open*CleaverKeys.DRUM_SWING));
+            mesh().render("loader",matrices,vcp.getBuffer(RenderLayer.getEntityCutoutNoCull(TEXTURE)),light,overlay,0xFFFFFFFF);
             matrices.pop();
         }
-        float a = now - st.start;
-        if (CleaverClient.fiery(st) && CleaverClient.trailTP(st, now) > 0f && a < 30f) {
-            jets(st.weapon.p, st.weapon.q, sc, 0.8f, matrices, FX.buffer(vcp), 0.5f);
-        }
+        float fire=CleaverMotion.exhaust(st.clip,age);
+        if(fire>.01f) jets(st.weapon.p,st.weapon.q,sc,fire,matrices,FX.buffer(vcp),.59f);
         trailThirdPerson(st, sc, now, matrices, vcp);
         return true;
     }
 
     private static void trailThirdPerson(CleaverClient.State st, float sc, float now, MatrixStack matrices, VertexConsumerProvider vcp) {
         FpAnim a = CleaverClient.anim();
-        float on = CleaverClient.trailTP(st, now);
+        float on = CleaverClient.trailTP(st,now-CleaverMotion.delay(st.clip,now-st.impact));
         Vector3f b = st.weapon.q.transform(new Vector3f(a.trailBase[0], a.trailBase[1], 0f).mul(sc)).add(st.weapon.p);
         Vector3f t = st.weapon.q.transform(new Vector3f(a.trailTip[0], a.trailTip[1], 0f).mul(sc)).add(st.weapon.p);
         float[] last = st.trail.peekLast();
+        if(last!=null && (now-last[0]>1 || now<last[0])) {
+            st.trail.clear();
+            last=null;
+        }
         if (last == null || now - last[0] > 0.05f) {
             st.trail.addLast(new float[]{now, b.x, b.y, b.z, t.x, t.y, t.z, on});
         }
@@ -284,7 +297,7 @@ public final class CleaverRender {
                 if (k0 > 0.001f || k1 > 0.001f) {
                     FX.quad(vc, matrices, new Vector3f(prev[1], prev[2], prev[3]), new Vector3f(prev[4], prev[5], prev[6]),
                             new Vector3f(e[4], e[5], e[6]), new Vector3f(e[1], e[2], e[3]),
-                            mix(fire, k0 * 0.3f), mix(fire, k0), mix(fire, k1), mix(fire, k1 * 0.3f));
+                            mix(fire,k0*.065f),mix(fire,k0*.71f),mix(fire,k1*.71f),mix(fire,k1*.065f));
                 }
             }
             prev = e;
@@ -310,7 +323,7 @@ public final class CleaverRender {
             return false;
         }
         BloodSwordPose.Frame f = BloodSwordPose.rest(fp, leftHanded, new BloodSwordPose.Frame());
-        weapon(f.p, f.q, CleaverKeys.SCALE_3P / 16f, 0f, 0f, 0f, matrices, vcp, light, OverlayTexture.DEFAULT_UV, stack.hasGlint());
+        weapon(f.p, f.q, CleaverKeys.SCALE_3P / 16f, 0f, 0f, 0f, matrices, vcp, light, OverlayTexture.DEFAULT_UV, stack.hasGlint(),false);
         return true;
     }
 }

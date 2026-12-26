@@ -1,6 +1,9 @@
 package com.lesha_top1972.basedefense.client.weapon;
 
-import com.lesha_top1972.basedefense.client.weapon.fp.ArmRig;
+import com.lesha_top1972.basedefense.client.skill.SkillRig;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
+import net.minecraft.entity.EquipmentSlot;
+import static com.lesha_top1972.basedefense.client.weapon.KatanaMotion.*;
 import com.lesha_top1972.basedefense.client.weapon.fp.FpAnim;
 import com.lesha_top1972.basedefense.sound.ModSounds;
 import com.lesha_top1972.basedefense.weapon.CleaverCombat;
@@ -29,7 +32,7 @@ import net.minecraft.sound.SoundEvent;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
-import org.joml.Matrix3f;
+
 import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 
@@ -47,8 +50,8 @@ import java.util.Map;
  * Ввод: ЛКМ клик — обычный удар серии, ПКМ клик — взрывной удар серии (патрон), зажать ЛКМ — «Тигриный выпад»,
  * зажать ПКМ — «Тесак в узел», клавиша (V) — перезарядка. Шаги, рывок и подскок своего игрока — здесь.
  * <p>
- * 3‑е лицо (все игроки): позы CleaverKeys — тесак лежит на правом плече (покой; после удара возвращается туда же),
- * удары, зарядки, особые атаки, перезарядка; бёдра опускаются при широкой стойке. Руки — суставные (fp/ArmRig):
+ * 3‑е лицо (все игроки): позы CleaverMotion — тесак лежит на правом плече (покой; после удара возвращается туда же),
+ * удары, зарядки, особые атаки, перезарядка; бёдра опускаются при широкой стойке. Руки — суставные (SkillRig.WeaponArms):
  * ванильные прячутся, вместо них рисуются гнутые в локте и запястье, кисть — точно на рукояти.
  */
 public final class CleaverClient {
@@ -56,18 +59,15 @@ public final class CleaverClient {
     // =====================================================================
     // 3‑е лицо
     // =====================================================================
-    /** Из боевой стойки в покой: через сколько тиков после начала удара и сколько длится. */
-    private static final float REST_AT = 44f;
-    private static final float REST_LEN = 10f;
-    private static final float BLEND = 1.5f;
     /** Нагрев клинка: остывает за столько тиков. */
     private static final float COOL_TICKS = 110f;
 
     static final class State {
         int clip = -1;
         float start = -1000f;
-        int prevClip = -1;
-        float prevStart = -1000f;
+        float[] entry;
+        float sampled=-100, impact=-100, carry;
+        final SkillRig.WeaponArms arms=new SkillRig.WeaponArms();
         float charge1;
         float charge2;
         /** Заряжает особую атаку: вид (0 — нет) и с какого тика. */
@@ -76,15 +76,9 @@ public final class CleaverClient {
         /** Нагрев: значение на момент heatAt (остывает линейно). */
         float heat;
         float heatAt;
+        final Vector3f loader=new Vector3f();
         final BloodSwordPose.Frame weapon = new BloodSwordPose.Frame();
         boolean posed;
-        /** Суставные руки от 3‑го лица (px модели): решение, тыльная сторона кисти, «наружу». */
-        final ArmRig.Sol armR = new ArmRig.Sol();
-        final ArmRig.Sol armL = new ArmRig.Sol();
-        final Vector3f backR = new Vector3f(0, 0, 1);
-        final Vector3f backL = new Vector3f(0, 0, 1);
-        final Vector3f outR = new Vector3f(-1, 0, 0);
-        final Vector3f outL = new Vector3f(1, 0, 0);
         /** След от 3‑го лица: {время, основание xyz, острие xyz, идёт ли} в пространстве модели (блоки). */
         final ArrayDeque<float[]> trail = new ArrayDeque<>();
 
@@ -117,7 +111,7 @@ public final class CleaverClient {
     private static float blendLen = 0.1f;
     private static double clock;
     private static double lastReal = -1;
-    private static double hitstopUntil;
+
     private static boolean active;
     private static boolean held;
 
@@ -159,7 +153,12 @@ public final class CleaverClient {
             int id = buf.readVarInt();
             int code = buf.readByte();
             client.execute(() -> {
-                if (client.player != null && id != client.player.getId()) {
+                if (client.player==null) return;
+                if (code>=CleaverCombat.CONTACT) {
+                    State st=get(id);
+                    if(st!=null && st.clip==code-CleaverCombat.CONTACT && now()-st.start<30)
+                        st.impact=now();
+                } else if (id != client.player.getId()) {
                     remoteAnim(state(id), code);
                 }
             });
@@ -223,8 +222,10 @@ public final class CleaverClient {
     }
 
     private static void begin(State s, int idx, float t) {
-        s.prevClip = s.clip;
-        s.prevStart = s.start;
+        s.entry=CleaverMotion.sample(s.clip,t-s.start,s.entry,s.charge1,s.charge2);
+        s.carry=CleaverMotion.plantWeight(s.clip,t-s.start,s.carry);
+        s.impact=-100;
+        s.charge1=s.charge2=0;
         s.clip = idx;
         s.start = t;
         s.trail.clear();
@@ -270,6 +271,7 @@ public final class CleaverClient {
             return;
         }
         if (blast && rounds(p) <= 0) {
+            play(ModSounds.CLEAVER_DRY,.65f,1);
             startReload(p);                              // пусто — щелчок курка и сразу перезарядка
             return;
         }
@@ -579,7 +581,7 @@ public final class CleaverClient {
             return;
         }
         lastReal = real;
-        clock += dt * (real < hitstopUntil ? 0.08 : 1.0);
+        clock += dt;
         boolean first = !active;
         active = true;
         FpAnim a = anim();
@@ -602,7 +604,7 @@ public final class CleaverClient {
                 }
             }
             if (action != null) {
-                a.sample(action, (float) (clock - actionStart), tmpB);
+                a.sample(action, actionTime(), tmpB);
                 target = tmpB;
             }
         }
@@ -614,6 +616,27 @@ public final class CleaverClient {
         } else {
             cur.set(target);
         }
+        State owner=get(p.getId());
+        if (owner!=null && action!=null && !action.name.startsWith("charge")) {
+            float age=now()-owner.start;
+            float recoil=CleaverMotion.exhaust(owner.clip,age);
+            float hit=pulse(now()-owner.impact,0,.8f,3.6f);
+            float push=hit+.6f*recoil;
+            // The hands load the shoulder together. Keep the thrust
+            // and the cartridges on the same clock as the server.
+            float wind=CleaverMotion.wind(owner.clip,age);
+            float side=(owner.clip%3==0?1:owner.clip%3==1?-1:0)*wind;
+            float lift=(owner.clip%3==2 || owner.clip==7?.044f:-.018f)*wind;
+            float drive=owner.clip==6?pulse(age,0,2,8):0;
+            float x=.049f*side, y=.012f*push+lift, z=.029f*push+.036f*wind-.06f*drive;
+            cur.g.add(x,y,z);
+            cur.lp.add(x,y,z);
+            cur.cam.z-=.95f*side;
+            cur.fov-=.014f*wind;
+            cur.cam.x-=1.15f*push;
+            cur.cam.z+=(owner.clip%3==1?-1:1)*.68f*push;
+            cur.fov-=.012f*hit;
+        }
     }
 
     private static void fireEvents(ClientPlayerEntity p, float t) {
@@ -621,34 +644,23 @@ public final class CleaverClient {
             String ev = action.events[nextEvent++];
             float rnd = p.getRandom().nextFloat();
             switch (ev) {
-                case "swing" -> play(ModSounds.TIGER_SWING, 0.9f, 0.95f + rnd * 0.1f);
-                case "swing_heavy" -> play(ModSounds.TIGER_SWING_HEAVY, 0.9f, 0.95f + rnd * 0.1f);
-                case "draw", "flick", "spin" -> play(ModSounds.TIGER_FLICK, 0.7f, ev.equals("spin") ? 1.3f : 1.0f);
-                case "shot" -> play(ModSounds.TIGER_SHOT, 1.0f, 0.97f + rnd * 0.08f);
-                case "dash" -> play(ModSounds.TIGER_DASH, 1.0f, 1.0f);
-                case "charge", "ignite" -> play(ModSounds.TIGER_IGNITE, 0.8f, ev.equals("charge") ? 1.1f : 0.9f);
-                case "rev" -> play(ModSounds.TIGER_DRUM_CLOSE, 0.6f, 1.4f);
-                case "ready" -> play(ModSounds.KATANA_READY, 0.9f, 0.8f);
-                case "drum_open" -> play(ModSounds.TIGER_DRUM_OPEN, 0.8f, 1.0f);
-                case "shells" -> play(ModSounds.TIGER_SHELL, 0.8f, 1.0f);
-                case "drum_load" -> play(ModSounds.TIGER_DRUM_LOAD, 0.8f, 1.0f);
-                case "drum_close" -> play(ModSounds.TIGER_DRUM_CLOSE, 0.8f, 1.0f);
-                case "hit" -> {
-                    if (hitsSomething(p)) {
-                        hitstopUntil = lastReal + (comboBlast || specialRunning ? 0.09 : 0.07);   // «стоп‑кадр» при попадании
-                    }
-                }
+                case "swing" -> play(ModSounds.CLEAVER_SWING, 0.9f, 0.95f + rnd * 0.1f);
+                case "swing_heavy" -> play(ModSounds.CLEAVER_SWING_HEAVY, 0.9f, 0.95f + rnd * 0.1f);
+                case "draw", "flick" -> play(ModSounds.CLEAVER_FLICK,.72f,1);
+                case "spin" -> play(ModSounds.CLEAVER_SPIN,.72f,1);
+                case "shot" -> play(ModSounds.CLEAVER_SHOT, 1.0f, 0.97f + rnd * 0.08f);
+                case "dash" -> play(ModSounds.CLEAVER_DASH, 1.0f, 1.0f);
+                case "charge", "ignite" -> play(ModSounds.CLEAVER_IGNITE, 0.8f, ev.equals("charge") ? 1.1f : 0.9f);
+                case "rev" -> play(ModSounds.CLEAVER_DRUM_CLOSE, 0.6f, 1.4f);
+                case "ready" -> play(ModSounds.CLEAVER_READY, 0.9f, 0.8f);
+                case "drum_open" -> play(ModSounds.CLEAVER_DRUM_OPEN, 0.8f, 1.0f);
+                case "shells" -> play(ModSounds.CLEAVER_SHELL, 0.8f, 1.0f);
+                case "drum_load" -> play(ModSounds.CLEAVER_DRUM_LOAD, 0.8f, 1.0f);
+                case "drum_close" -> play(ModSounds.CLEAVER_DRUM_CLOSE, 0.8f, 1.0f);
                 default -> {
                 }
             }
         }
-    }
-
-    private static boolean hitsSomething(ClientPlayerEntity p) {
-        if (specialRunning) {
-            return !CleaverCombat.targets(p, p.getWorld(), 4.6, 110).isEmpty();
-        }
-        return comboIdx >= 0 && !CleaverCombat.stepTargets(p, p.getWorld(), comboIdx, comboBlast).isEmpty();
     }
 
     /** Тесак от 1‑го лица сейчас рисуется (свой, в руке, вид из глаз). */
@@ -666,7 +678,11 @@ public final class CleaverClient {
     }
 
     static float actionTime() {
-        return (float) (clock - actionStart);
+        float phase=(float)(clock-actionStart);
+        var p=MinecraftClient.getInstance().player;
+        State st=p==null?null:get(p.getId());
+        if(st==null || action==null || action.name.startsWith("charge")) return phase;
+        return Math.max(0,phase-CleaverMotion.delay(st.clip,now()-st.impact)/20);
     }
 
     /** Камера (mixin GameRendererMixin, tiltViewWhenHurt): крен, наклон и поворот из клипа. */
@@ -695,181 +711,63 @@ public final class CleaverClient {
     // =====================================================================
     // 3‑е лицо: позы
     // =====================================================================
-    private static final int N = 18;
-
-    private static float smooth(float x) {
-        x = MathHelper.clamp(x, 0f, 1f);
-        return x * x * (3f - 2f * x);
-    }
-
-    private static float[] lerp(float[] a, float[] b, float w, float[] out) {
-        for (int i = 0; i < out.length; i++) {
-            out[i] = a[i] + (b[i] - a[i]) * w;
-        }
-        return out;
-    }
-
-    private static float[] row(float[][] pose) {
-        float[] out = new float[N];
-        System.arraycopy(pose[0], 1, out, 0, N);
-        return out;
-    }
-
-    /** Поза клипа: во время клипа — его кадры; после — боевая стойка, затем плавно в покой. */
-    private static float[] clip(int clip, float s, float[] out) {
-        if (clip < 0 || clip >= CleaverKeys.TP_CLIPS.length) {
-            System.arraycopy(CleaverKeys.TP_IDLE[0], 1, out, 0, N);
-            return out;
-        }
-        float[][] keys = CleaverKeys.TP_CLIPS[clip];
-        float end = keys[keys.length - 1][0];
-        if (s <= end) {
-            return BloodSwordPose.sample(keys, s, out);
-        }
-        return lerp(row(CleaverKeys.TP_GUARD), row(CleaverKeys.TP_IDLE), smooth((s - Math.max(REST_AT, end + 12f)) / REST_LEN), out);
-    }
-
-    static float[] values(State st, float now, float[] out) {
-        clip(st.clip, now - st.start, out);
-        float a = now - st.start;
-        if (a < BLEND) {
-            float[] prev = clip(st.prevClip, now - st.prevStart, new float[N]);
-            lerp(prev, out, smooth(a / BLEND), out);
-        }
-        if (st.charge1 > 0.001f) {
-            lerp(out, row(CleaverKeys.TP_CHARGE1), smooth(st.charge1), out);
-        }
-        if (st.charge2 > 0.001f) {
-            lerp(out, row(CleaverKeys.TP_CHARGE2), smooth(st.charge2), out);
-        }
-        return out;
-    }
-
-    /** Из миксина BipedEntityModel.setAngles: игрок с тесаком в руке — стойка, удары, зарядки. */
     public static void applyModel(BipedEntityModel<?> model, LivingEntity entity) {
-        if (!(model instanceof PlayerEntityModel) || !(entity instanceof PlayerEntity pl)) {
-            return;
-        }
-        // длина ванильных рук — обычная (тесак делает их короче у своего владельца, см. ниже)
-        model.rightArm.yScale = 1f;
-        model.leftArm.yScale = 1f;
-        if (!CleaverCombat.holding(pl)) {
-            if (bodyDirty && !KatanaCombat.holding(pl)) {    // вернуть сдвинутые нами опоры (ваниль их не сбрасывает)
-                bodyDirty = false;
-                model.body.pivotX = 0f;
-                model.body.pivotZ = 0f;
-                model.head.pivotX = 0f;
-                model.head.pivotZ = 0f;
+        if (!(model instanceof PlayerEntityModel<?> pm) || !(entity instanceof AbstractClientPlayerEntity pl)) return;
+        model.rightArm.yScale=model.leftArm.yScale=1;
+        if(!CleaverCombat.holding(pl)) {
+            if(bodyDirty && !KatanaCombat.holding(pl)) {
+                bodyDirty=false;
+                model.body.pivotX=model.body.pivotZ=model.head.pivotX=model.head.pivotZ=0;
                 model.hat.copyTransform(model.head);
             }
             return;
         }
-        State st = state(entity.getId());
-        float now = now();
-        st.charge1 += ((st.chargeKind == 1 ? MathHelper.clamp((now - st.chargeStart) / 6f, 0f, 1f) : 0f) - st.charge1) * 0.35f;
-        st.charge2 += ((st.chargeKind == 2 ? MathHelper.clamp((now - st.chargeStart) / 6f, 0f, 1f) : 0f) - st.charge2) * 0.35f;
-        float[] v = values(st, now, new float[N]);
-        float walk = MathHelper.clamp(1f - pl.limbAnimator.getSpeed() * 1.5f, 0f, 1f);  // на ходу ноги — свои
-        float legL = v[14] * walk;
-        float legR = v[15] * walk;
-        // бёдра опускаются, когда ноги расставлены (ступни остаются на земле)
-        float drop = 12f * (1f - MathHelper.cos((Math.abs(legL) + Math.abs(legR)) * 0.5f));
-        float hipY = (model.rightLeg.pivotY + model.leftLeg.pivotY) * 0.5f + drop;
-        float hipZ = (model.rightLeg.pivotZ + model.leftLeg.pivotZ) * 0.5f;
-        float lean = v[12] + model.body.pitch;
-        float twist = v[13];
-        boolean free = v[16] > 0.5f;
-        boolean grips = v[17] > 0.5f;
-        float swingL = model.leftArm.pitch;              // ванильное покачивание свободной руки
-        Matrix3f r = new Matrix3f().rotateY(twist).rotateX(lean);
-        Vector3f neck = new Vector3f(0, hipY, hipZ).add(r.transform(new Vector3f(0, -12, 0)));
-        Vector3f jR = r.transform(vec(CleaverKeys.SH_R)).add(neck);
-        Vector3f jL = r.transform(vec(CleaverKeys.SH_L)).add(neck);
-        Vector3f g = r.transform(new Vector3f(v[0], v[1], v[2])).add(neck);
-        Vector3f bw = r.transform(new Vector3f(v[3], v[4], v[5])).normalize();
-        Vector3f nw = r.transform(new Vector3f(v[6], v[7], v[8]));
-        Vector3f z = new Vector3f(nw).sub(new Vector3f(bw).mul(nw.dot(bw))).normalize();
-        Vector3f x = new Vector3f(bw).cross(z);
-        // правая: кисть на рукояти (костяшки — к кромке), локоть — наружу‑вниз‑назад
-        Vector3f hand = new Vector3f(x).mul(ArmRig.H0.x).add(new Vector3f(bw).mul(ArmRig.H0.y)).normalize();
-        ArmRig.solve(jR, g, hand, r.transform(vec(CleaverKeys.POLE_R)), 1f, 1f, bw, st.armR);
-        st.backR.set(z);
-        r.transform(st.outR.set(-1, 0, 0));
-        // левая: на рукояти / по ключу / свободно висит и качается
-        Vector3f lk;
-        Vector3f handL;
-        Vector3f handleL = null;
-        r.transform(st.outL.set(1, 0, 0));
-        if (free) {
-            Vector3f hang = vec(CleaverKeys.HANG_L).sub(vec(CleaverKeys.SH_L)).rotateX(swingL * 0.8f);
-            lk = r.transform(hang).add(jL);
-            handL = new Vector3f(lk).sub(jL).normalize();
-            st.backL.set(st.outL);
-        } else if (grips) {
-            lk = r.transform(new Vector3f(v[9], v[10], v[11])).add(neck);
-            handL = new Vector3f(hand);
-            st.backL.set(z).negate();
-            handleL = bw;
-        } else {
-            lk = r.transform(new Vector3f(v[9], v[10], v[11])).add(neck);
-            handL = new Vector3f(lk).sub(jL).normalize();
-            st.backL.set(st.outL);
-        }
-        ArmRig.solve(jL, lk, handL, r.transform(vec(CleaverKeys.POLE_L)), 1f, 1f, handleL, st.armL);
-
-        model.body.pivotX = neck.x;
-        model.body.pivotY = neck.y;
-        model.body.pivotZ = neck.z;
-        model.body.pitch = lean;
-        model.body.yaw = twist;
-        model.body.roll = 0f;
-        model.head.pivotX = neck.x;
-        model.head.pivotY = neck.y;
-        model.head.pivotZ = neck.z;
+        if(SkillRig.usesHands(pl)) return;
+        State st=state(pl.getId());
+        float now=now(),dt=MathHelper.clamp(now-st.sampled,0,5);
+        st.sampled=now;
+        float age=now-st.start;
+        st.charge1=st.chargeKind==1?clamp((now-st.chargeStart)/10):Math.max(0,st.charge1-dt/4);
+        st.charge2=st.chargeKind==2?clamp((now-st.chargeStart)/12):Math.max(0,st.charge2-dt/4);
+        float[] v=CleaverMotion.sample(st.clip,age-CleaverMotion.delay(st.clip,now-st.impact),st.entry,st.charge1,st.charge2);
+        boolean ground=pl.isOnGround() && !pl.hasVehicle() && !pl.isSwimming() && !pl.isFallFlying();
+        float support=ground?Math.max(Math.max(st.charge1,st.charge2),CleaverMotion.plantWeight(st.clip,age,st.carry)):0;
+        float delta=MinecraftClient.getInstance().getTickDelta();
+        float speed=pl.limbAnimator.getSpeed(delta);
+        float sway=MathHelper.sin(pl.limbAnimator.getPos(delta)*.6662f)*speed*(1-support);
+        var step=step(v[10],support,speed,ground?v[11]:0,pl.isInSneakingPose());
+        float y=(model.leftLeg.pivotY+model.rightLeg.pivotY)*.5f+step.drop();
+        float z=(model.leftLeg.pivotZ+model.rightLeg.pivotZ)*.5f;
+        v[7]+=model.body.pitch*(1-support)*.55f/DEG;
+        float armor=pl.getEquippedStack(EquipmentSlot.CHEST).isEmpty()?0:.75f;
+        float load=st.clip==8?CleaverMotion.load(age):0;
+        var r=CleaverMotion.solve(v,y,z,armor,sway,load);
+        st.arms.pose(pm,r.chest(),r.right(),r.left(),r.grip(),r.support(),MathHelper.clamp(v[6]*.0016f,-.23f,.23f));
+        st.loader.set(r.support()).div(16);
+        st.weapon.set(r.grip(),r.orientation());
+        st.weapon.p.div(16);
+        var neck=r.neck();
+        model.body.setPivot(neck.x,neck.y,neck.z);
+        model.body.pitch=v[7]*DEG;
+        model.body.yaw=v[8]*DEG;
+        model.body.roll=v[9]*DEG;
+        model.head.setPivot(neck.x,neck.y,neck.z);
         model.hat.copyTransform(model.head);
-        bodyDirty = true;
-        // ванильные руки спрятаны (их рисует CleaverRender суставными); их поворот — по плечу до локтя и вдвое короче:
-        // так наплечники брони и рукава одежды садятся на плечо, а не торчат прямой палкой
-        Vector3f xRef = r.transform(new Vector3f(1, 0, 0));
-        Matrix3f m = new Matrix3f();
-        Vector3f e = new Vector3f();
-        BloodSwordPose.basis(new Vector3f(st.armR.e).sub(st.armR.s), xRef, m);
-        BloodSwordPose.euler(m, e);
-        set(r.transform(new Vector3f(-5, 2, 0)).add(neck), e, model.rightArm);
-        BloodSwordPose.basis(new Vector3f(st.armL.e).sub(st.armL.s), xRef, m);
-        BloodSwordPose.euler(m, e);
-        set(r.transform(new Vector3f(5, 2, 0)).add(neck), e, model.leftArm);
-        model.rightArm.yScale = 0.5f;
-        model.leftArm.yScale = 0.5f;
-        model.rightArm.visible = false;
-        model.leftArm.visible = false;
-        model.leftLeg.pivotY += drop;
-        model.rightLeg.pivotY += drop;
-        model.leftLeg.pitch += legL;
-        model.rightLeg.pitch += legR;
-        if (model instanceof PlayerEntityModel<?> pm) {
-            pm.jacket.copyTransform(model.body);
-            pm.rightSleeve.visible = false;
-            pm.leftSleeve.visible = false;
-            pm.leftPants.copyTransform(model.leftLeg);
-            pm.rightPants.copyTransform(model.rightLeg);
+        bodyDirty=true;
+        model.leftLeg.pivotY+=step.drop();
+        model.rightLeg.pivotY+=step.drop();
+        model.leftLeg.pitch=model.leftLeg.pitch*step.gait()-step.angle();
+        model.rightLeg.pitch=model.rightLeg.pitch*step.gait()+step.angle();
+        if(ground) {
+            model.leftLeg.roll=-step.roll();
+            model.rightLeg.roll=step.roll();
         }
-        KatanaClient.frame(g, bw, nw, st.weapon);
-        st.weapon.p.div(16f);
-        st.posed = true;
-    }
-
-    private static Vector3f vec(float[] v) {
-        return new Vector3f(v[0], v[1], v[2]);
-    }
-
-    private static void set(Vector3f pivot, Vector3f euler, net.minecraft.client.model.ModelPart part) {
-        part.pivotX = pivot.x;
-        part.pivotY = pivot.y;
-        part.pivotZ = pivot.z;
-        part.pitch = euler.x;
-        part.yaw = euler.y;
-        part.roll = euler.z;
+        float reach=10*MathHelper.sin(step.angle());
+        st.arms.stance(pm,pl,support,y,z,-reach,reach,0,10*step.roll());
+        pm.jacket.copyTransform(model.body);
+        pm.leftPants.copyTransform(model.leftLeg);
+        pm.rightPants.copyTransform(model.rightLeg);
+        st.posed=true;
     }
 
     /** След от 3‑го лица идёт сейчас? */

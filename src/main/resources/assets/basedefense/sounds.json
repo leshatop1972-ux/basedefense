@@ -1672,6 +1672,24 @@
       }
     ]
   },
+  "item.cleaver.burst": {"sounds": ["basedefense:item/cleaver/burst"], "subtitle": "subtitles.basedefense.thunder_tiger.burst"},
+  "item.cleaver.dash": {"sounds": ["basedefense:item/cleaver/dash"], "subtitle": "subtitles.basedefense.thunder_tiger.dash"},
+  "item.cleaver.drum_close": {"sounds": ["basedefense:item/cleaver/drum_close"], "subtitle": "subtitles.basedefense.thunder_tiger.drum_close"},
+  "item.cleaver.drum_load": {"sounds": ["basedefense:item/cleaver/drum_load"], "subtitle": "subtitles.basedefense.thunder_tiger.drum_load"},
+  "item.cleaver.drum_open": {"sounds": ["basedefense:item/cleaver/drum_open"], "subtitle": "subtitles.basedefense.thunder_tiger.drum_open"},
+  "item.cleaver.dry": {"sounds": ["basedefense:item/cleaver/dry"]},
+  "item.cleaver.flick": {"sounds": ["basedefense:item/cleaver/flick"], "subtitle": "subtitles.basedefense.thunder_tiger.flick"},
+  "item.cleaver.hit": {"sounds": ["basedefense:item/cleaver/hit"], "subtitle": "subtitles.basedefense.thunder_tiger.hit"},
+  "item.cleaver.ignite": {"sounds": ["basedefense:item/cleaver/ignite"], "subtitle": "subtitles.basedefense.thunder_tiger.ignite"},
+  "item.cleaver.plant": {"sounds": ["basedefense:item/cleaver/plant"], "subtitle": "subtitles.basedefense.thunder_tiger.plant"},
+  "item.cleaver.ready": {"sounds": ["basedefense:item/cleaver/ready"]},
+  "item.cleaver.shell": {"sounds": ["basedefense:item/cleaver/shell"], "subtitle": "subtitles.basedefense.thunder_tiger.shell"},
+  "item.cleaver.shot": {"sounds": ["basedefense:item/cleaver/shot"], "subtitle": "subtitles.basedefense.thunder_tiger.shot"},
+  "item.cleaver.smash": {"sounds": ["basedefense:item/cleaver/smash"], "subtitle": "subtitles.basedefense.thunder_tiger.smash"},
+  "item.cleaver.spin": {"sounds": ["basedefense:item/cleaver/spin"], "subtitle": "subtitles.basedefense.thunder_tiger.spin"},
+  "item.cleaver.swing": {"sounds": ["basedefense:item/cleaver/swing"], "subtitle": "subtitles.basedefense.thunder_tiger.swing"},
+  "item.cleaver.swing_heavy": {"sounds": ["basedefense:item/cleaver/swing_heavy"], "subtitle": "subtitles.basedefense.thunder_tiger.swing_heavy"},
+  "item.cleaver.wave": {"sounds": ["basedefense:item/cleaver/wave"], "subtitle": "subtitles.basedefense.thunder_tiger.wave"},
   "item.katana.cut": {
     "subtitle": "subtitles.basedefense.katana.swing",
     "sounds": ["basedefense:item/katana/swing0"]

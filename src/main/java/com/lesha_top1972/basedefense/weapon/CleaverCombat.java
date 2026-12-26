@@ -85,6 +85,16 @@ public final class CleaverCombat {
     public static final int ANIM_CHARGE1 = 10;
     public static final int ANIM_CHARGE2 = 11;
     public static final int ANIM_CHARGE_END = 12;
+    public static final int CONTACT = 32;
+
+    // One acknowledgement per swing, irrespective of the number of targets.
+    private static void contact(ServerPlayerEntity player,int clip) {
+        PacketByteBuf buf=PacketByteBufs.create();
+        buf.writeVarInt(player.getId());
+        buf.writeByte(CONTACT+clip);
+        ServerPlayNetworking.send(player,S2C,buf);
+        sendAnim(player,CONTACT+clip);
+    }
 
     // ---- серия ----
     /** Урон шагов: обычный и взрывной. */
@@ -251,7 +261,7 @@ public final class CleaverCombat {
         int step = clientStep >= 1 && clientStep <= 2 && chain ? clientStep : 0;
         LAST.put(player.getUuid(), new int[]{now, step, blast ? 1 : 0});
         PENDING.add(new Pending(player.getUuid(), now + (blast ? B_HIT[step] : N_HIT[step]), step, blast));
-        sound(player, true, step == 2 || blast ? ModSounds.TIGER_SWING_HEAVY : ModSounds.TIGER_SWING, 0.9f, 0.95f + step * 0.04f);
+        sound(player, true, step == 2 || blast ? ModSounds.CLEAVER_SWING_HEAVY : ModSounds.CLEAVER_SWING, 0.9f, 0.95f + step * 0.04f);
         sendAnim(player, (blast ? ANIM_B : ANIM_N) + step);
     }
 
@@ -385,7 +395,7 @@ public final class CleaverCombat {
             if (step == 2) {
                 Vec3d g = smashPoint(player);
                 Fx.impact(w, g.add(0, 0.1, 0), 0.8f, false);
-                w.playSound(null, g.x, g.y, g.z, ModSounds.TIGER_PLANT, SoundCategory.PLAYERS, 0.8f, 1.0f);
+                w.playSound(null, g.x, g.y, g.z, ModSounds.CLEAVER_PLANT, SoundCategory.PLAYERS, 0.8f, 1.0f);
             }
             if (hits > 0) {
                 addInner(player, 1);
@@ -394,7 +404,7 @@ public final class CleaverCombat {
             // выстрел из сопел разгоняет клинок: пламя назад, огненная дуга впереди
             Fx.tigerShot(w, chest.add(fwd.multiply(0.6)), fwd.multiply(-1).add(0, 0.3, 0), false);
             Fx.tigerSlash(w, chest, player.getYaw(), REACH_B[step], step == 1 ? -0.9 : 0.0, step == 1 ? -1 : 1, true);
-            sound(player, true, ModSounds.TIGER_SHOT, 1.0f, 1.0f);
+            sound(player, true, ModSounds.CLEAVER_SHOT, 1.0f, 1.0f);
             for (LivingEntity e : targets(player, w, REACH_B[step], HALF_B[step])) {
                 if (strike(player, e, B_DAMAGE[step], step == 0 ? 0.7 : 0.3, player.getPos(), BLAST_FIRE)) {
                     hits++;
@@ -417,7 +427,8 @@ public final class CleaverCombat {
             }
         }
         if (hits > 0) {
-            w.playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.TIGER_HIT, SoundCategory.PLAYERS,
+            contact(player,(blast ? ANIM_B : ANIM_N)+step);
+            w.playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.CLEAVER_HIT, SoundCategory.PLAYERS,
                     0.9f, 0.95f + w.random.nextFloat() * 0.15f);
             wear(player, 1);
         }
@@ -431,8 +442,8 @@ public final class CleaverCombat {
         Fx.tigerFire(w, c, radius * 0.6);
         Fx.impact(w, c.add(0, 0.1, 0), 1.2f, true);
         Shake.send(w, c, 14.0, shake, 8);
-        w.playSound(null, c.x, c.y, c.z, ModSounds.TIGER_SMASH, SoundCategory.PLAYERS, 1.0f, 1.0f);
-        w.playSound(player, c.x, c.y, c.z, ModSounds.TIGER_SHOT, SoundCategory.PLAYERS, 1.0f, 0.9f);
+        w.playSound(null, c.x, c.y, c.z, ModSounds.CLEAVER_SMASH, SoundCategory.PLAYERS, 1.0f, 1.0f);
+        w.playSound(player, c.x, c.y, c.z, ModSounds.CLEAVER_SHOT, SoundCategory.PLAYERS, 1.0f, 0.9f);
         int hits = 0;
         for (LivingEntity e : around(player, w, c, radius)) {
             double d = Math.sqrt(e.squaredDistanceTo(c.x, e.getY(), c.z));
@@ -476,7 +487,7 @@ public final class CleaverCombat {
         e.damage(w.getDamageSources().indirectMagic(player, player), BURST_PER * s * bonus(player));
         e.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 20, 3, false, false, true), player);
         Fx.tigerBurst(w, e.getPos().add(0, e.getHeight() * 0.5, 0), s, true);
-        w.playSound(null, e.getX(), e.getY(), e.getZ(), ModSounds.TIGER_BURST, SoundCategory.PLAYERS, 0.9f, 0.9f + s * 0.03f);
+        w.playSound(null, e.getX(), e.getY(), e.getZ(), ModSounds.CLEAVER_BURST, SoundCategory.PLAYERS, 0.9f, 0.9f + s * 0.03f);
     }
 
     // =====================================================================
@@ -525,7 +536,7 @@ public final class CleaverCombat {
         CHARGES.put(player.getUuid(), new int[]{now, kind});
         slow(player, true);
         sendAnim(player, kind == 1 ? ANIM_CHARGE1 : ANIM_CHARGE2);
-        sound(player, true, ModSounds.TIGER_IGNITE, 0.8f, kind == 1 ? 1.1f : 0.9f);
+        sound(player, true, ModSounds.CLEAVER_IGNITE, 0.8f, kind == 1 ? 1.1f : 0.9f);
     }
 
     private static void cancelCharge(ServerPlayerEntity player, boolean tell) {
@@ -572,8 +583,8 @@ public final class CleaverCombat {
             player.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, S1_DASH_TICKS + 6, 4, false, false, false));
             Vec3d chest = player.getPos().add(0, player.getHeight() * 0.62, 0);
             Fx.tigerShot(player.getServerWorld(), chest, forward(player).multiply(-1), false);
-            sound(player, true, ModSounds.TIGER_SHOT, 1.0f, 1.05f);
-            sound(player, true, ModSounds.TIGER_DASH, 1.0f, 1.0f);
+            sound(player, true, ModSounds.CLEAVER_SHOT, 1.0f, 1.05f);
+            sound(player, true, ModSounds.CLEAVER_DASH, 1.0f, 1.0f);
             sendAnim(player, ANIM_S1);
         } else {
             int in = inner(player);
@@ -622,6 +633,7 @@ public final class CleaverCombat {
             if (age >= S1_BLAST) {                       // второй патрон — взрыв на острие
                 Vec3d tip = player.getPos().add(forward(player).multiply(2.6));
                 int hits = explode(player, new Vec3d(tip.x, player.getY(), tip.z), S1_RADIUS, S1_BLAST_DAMAGE, 4, 1.0f, false);
+                if (hits > 0) contact(player,ANIM_S1);
                 if (hits > 0 || !s.hit.isEmpty()) {
                     addInner(player, 3);
                     wear(player, 2);
@@ -637,19 +649,23 @@ public final class CleaverCombat {
                 Vec3d fwd = forward(player);
                 Fx.tigerShot(w, chest.add(fwd.multiply(0.6)), fwd.multiply(-1).add(0, 0.3, 0), true);
                 Fx.tigerSlash(w, chest, player.getYaw(), S2_REACH, i == 1 ? -0.9 : (i == 2 ? 0.6 : 0.0), i == 1 ? -1 : 1, true);
-                w.playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.TIGER_SHOT_SAVAGE, SoundCategory.PLAYERS, 1.0f, 1.0f + i * 0.05f);
+                sound(player,true,ModSounds.CLEAVER_SHOT,.87f,1.0f+i*.05f);
+                boolean connected=false;
                 for (LivingEntity e : targets(player, w, S2_REACH, 110)) {
                     if (strike(player, e, S2_CUT * s.power, 0.2, player.getPos(), 4)) {
+                        connected=true;
                         burst(e, player);
                         addTremor(e, 2, player);
                     }
                 }
+                if(connected) contact(player,ANIM_S2);
             }
         }
         if (age == S2_SMASH) {
             Vec3d g = smashPoint(player);
-            explode(player, g, S2_SMASH_RADIUS, S2_SMASH_DAMAGE * s.power, 5, 1.0f, true);
-            w.playSound(null, g.x, g.y, g.z, ModSounds.TIGER_WAVE, SoundCategory.PLAYERS, 1.0f, 1.0f);
+            if(explode(player, g, S2_SMASH_RADIUS, S2_SMASH_DAMAGE * s.power, 5, 1.0f, true)>0)
+                contact(player,ANIM_S2);
+            w.playSound(null, g.x, g.y, g.z, ModSounds.CLEAVER_WAVE, SoundCategory.PLAYERS, 1.0f, 1.0f);
             s.waveCenter = g;
             s.waveRadius = 1.2;
             wear(player, 3);
@@ -693,16 +709,16 @@ public final class CleaverCombat {
         }
         int age = now - start;
         if (age == 5) {
-            sound(player, true, ModSounds.TIGER_DRUM_OPEN, 0.8f, 1.0f);
+            sound(player, true, ModSounds.CLEAVER_DRUM_OPEN, 0.8f, 1.0f);
         } else if (age == 9) {
             int empty = CleaverItem.MAX_ROUNDS - CleaverItem.rounds(player.getMainHandStack());
             Fx.tigerShells(player.getServerWorld(), player.getPos().add(forward(player).multiply(0.5)).add(0, 1.0, 0), Math.max(1, empty));
-            sound(player, true, ModSounds.TIGER_SHELL, 0.8f, 1.0f);
+            sound(player, true, ModSounds.CLEAVER_SHELL, 0.8f, 1.0f);
         } else if (age == RELOAD_LOAD) {
             CleaverItem.setRounds(player.getMainHandStack(), CleaverItem.MAX_ROUNDS);
-            sound(player, true, ModSounds.TIGER_DRUM_LOAD, 0.8f, 1.0f);
+            sound(player, true, ModSounds.CLEAVER_DRUM_LOAD, 0.8f, 1.0f);
         } else if (age == RELOAD_LOAD + 7) {
-            sound(player, true, ModSounds.TIGER_DRUM_CLOSE, 0.8f, 1.0f);
+            sound(player, true, ModSounds.CLEAVER_DRUM_CLOSE, 0.8f, 1.0f);
         }
         return age >= RELOAD_LEN - 6;                    // последние тики клипа — уже можно бить
     }

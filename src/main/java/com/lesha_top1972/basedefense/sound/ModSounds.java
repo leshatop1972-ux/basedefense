@@ -140,6 +140,25 @@ public final class ModSounds {
     }
 
     // Громовой тигр (tools/thunder_tiger_sounds.py)
+    public static final SoundEvent CLEAVER_BURST = register("item.cleaver.burst");
+    public static final SoundEvent CLEAVER_DASH = register("item.cleaver.dash");
+    public static final SoundEvent CLEAVER_DRUM_CLOSE = register("item.cleaver.drum_close");
+    public static final SoundEvent CLEAVER_DRUM_LOAD = register("item.cleaver.drum_load");
+    public static final SoundEvent CLEAVER_DRUM_OPEN = register("item.cleaver.drum_open");
+    public static final SoundEvent CLEAVER_DRY = register("item.cleaver.dry");
+    public static final SoundEvent CLEAVER_FLICK = register("item.cleaver.flick");
+    public static final SoundEvent CLEAVER_HIT = register("item.cleaver.hit");
+    public static final SoundEvent CLEAVER_IGNITE = register("item.cleaver.ignite");
+    public static final SoundEvent CLEAVER_PLANT = register("item.cleaver.plant");
+    public static final SoundEvent CLEAVER_READY = register("item.cleaver.ready");
+    public static final SoundEvent CLEAVER_SHELL = register("item.cleaver.shell");
+    public static final SoundEvent CLEAVER_SHOT = register("item.cleaver.shot");
+    public static final SoundEvent CLEAVER_SMASH = register("item.cleaver.smash");
+    public static final SoundEvent CLEAVER_SPIN = register("item.cleaver.spin");
+    public static final SoundEvent CLEAVER_SWING = register("item.cleaver.swing");
+    public static final SoundEvent CLEAVER_SWING_HEAVY = register("item.cleaver.swing_heavy");
+    public static final SoundEvent CLEAVER_WAVE = register("item.cleaver.wave");
+
     public static final SoundEvent TIGER_SHOT = register("entity.thunder_tiger.shot");
     public static final SoundEvent TIGER_SHOT_SAVAGE = register("entity.thunder_tiger.shot_savage");
     public static final SoundEvent TIGER_SHELL = register("entity.thunder_tiger.shell");

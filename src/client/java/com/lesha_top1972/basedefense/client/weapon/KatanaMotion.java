@@ -83,7 +83,7 @@ final class KatanaMotion {
     static void blend(float[] dst,float[] target,float w) {
         for(int i=1;i<dst.length;i++) dst[i]+=(target[i]-dst[i])*w;
     }
-    private static float[] sample(float[][] keys,float t) {
+    static float[] sample(float[][] keys,float t) {
         int i=1;
         while(i<keys.length && keys[i][0]<t) i++;
         if(i==keys.length) return keys[i-1].clone();

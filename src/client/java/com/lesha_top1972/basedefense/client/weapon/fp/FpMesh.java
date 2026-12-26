@@ -44,6 +44,23 @@ public final class FpMesh {
         return m;
     }
 
+    /** Copy a held model once, compacting only the grip behind the palm.
+     * Keep shared first-person meshes and moving parts untouched. */
+    public FpMesh withGripScale(String part, float scale) {
+        FpMesh copy=new FpMesh();
+        copy.parts.putAll(parts);
+        float[] data=parts.get(part).clone();
+        for(int i=0;i<data.length;i+=STRIDE) {
+            if(data[i+1]>=0) continue;
+            data[i+1]*=scale;
+            data[i+6]/=scale;
+            float len=(float)Math.sqrt(data[i+5]*data[i+5]+data[i+6]*data[i+6]+data[i+7]*data[i+7]);
+            if(len>0) for(int n=5;n<8;n++) data[i+n]/=len;
+        }
+        copy.parts.put(part,data);
+        return copy;
+    }
+
     static JsonObject readJson(String path) {
         String full = "/assets/" + Basedefense.MOD_ID + "/" + path;
         try (InputStream in = FpMesh.class.getResourceAsStream(full)) {
