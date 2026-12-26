@@ -42,7 +42,7 @@ public final class SkillEffects {
     /** Скорость −10% за стак. */
     public static final StatusEffect BINDING = reg("binding", new Fx(StatusEffectCategory.HARMFUL, 0x8A8A5A)
             .speed("e07b52d4-91c3-4a6e-8f10-4b2a6c9d3e57", -0.10));
-    /** Оглушение: 5 с нельзя двигаться и действовать, +50% получаемого урона, экран размыт. */
+    /** Оглушение: нельзя двигаться и действовать, +50% получаемого урона, экран размыт. */
     public static final StatusEffect DAZE = reg("daze", new Fx(StatusEffectCategory.HARMFUL, 0xC9B458)
             .speed("52f8a1c6-7e0d-4b39-a5c2-d1e4b8076a93", -1.0).sparks());
     /** +10% получаемого урона за стак. */
@@ -55,8 +55,9 @@ public final class SkillEffects {
     public static final StatusEffect TREMOR_BURN = reg("tremor_burn",
             new MarkerEffect(StatusEffectCategory.HARMFUL, 0xE0702A));
 
-    /** Сколько Тремора тратит и вешает «Провокация тремора». */
+    /** Сколько Тремора расходует «Провокация тремора». */
     public static final int PROVOKE_COST = 10;
+    public static final int PROVOKE_DAZE_TICKS = 6 * 20;
 
     private SkillEffects() {
     }
@@ -160,7 +161,7 @@ public final class SkillEffects {
 
     /**
      * Провокация тремора (мгновенный эффект): если у цели ≥10 Тремора — тратит 10, наносит доп. урон,
-     * равный числу стаков Тремора‑ожога (он не расходуется), и оглушает цель на 5 с.
+     * равный числу стаков Тремора‑ожога (он не расходуется), и оглушает цель на 6 с.
      * @return сработала ли провокация
      */
     public static boolean provokeTremor(LivingEntity target, LivingEntity source) {
@@ -183,7 +184,7 @@ public final class SkillEffects {
             target.damage(target.getDamageSources().indirectMagic(source, source), burn);
         }
         if (target.isAlive()) {
-            add(target, DAZE, 1, Spirit.DAZE_TICKS);
+            add(target, DAZE, 1, PROVOKE_DAZE_TICKS);
         }
         return true;
     }

@@ -30,6 +30,7 @@ public final class EffectBillboard {
             "oppression", "damage_down", "rush", "binding", "daze", "vulnerable", "freeze", "duelist",
             "sneaky_rat", "stun", "spikes", "cartridge", "noise", "dome", "requiem", "crack",
             "bell_mark", "scorch", "prey", "inner_strength", "tiger_rounds", "savage_rounds");
+    private static final int DAZE = SYMBOLS.indexOf("daze");
     private record Badge(int index, String text, int priority) {}
     private static final Map<LivingEntity, List<Badge>> ACTIVE = new WeakHashMap<>();
     private static final float PIXEL = .0154f;
@@ -74,12 +75,20 @@ public final class EffectBillboard {
     private EffectBillboard() {
     }
 
-    public static void render(LivingEntity e, MatrixStack matrices, VertexConsumerProvider vcp) {
+    public static void render(LivingEntity e, MatrixStack matrices, VertexConsumerProvider vcp,
+                              double cameraX, double cameraY, double cameraZ, float tickDelta) {
         MinecraftClient mc = MinecraftClient.getInstance();
         List<Badge> list = ACTIVE.get(e);
         if (list == null || mc.options.hudHidden || e instanceof PlayerEntity || e.isInvisible() || !e.isAlive()) return;
         double dist = mc.gameRenderer.getCamera().getPos().distanceTo(e.getPos());
         if (dist > MAX_DIST) return;
+        // Check the full snapshot even if the badge itself falls past the row limit.
+        for (Badge badge : list) {
+            if (badge.index()==DAZE) {
+                DazeRing.render(e,matrices,vcp,cameraX,cameraY,cameraZ,tickDelta);
+                break;
+            }
+        }
         TextRenderer tr = mc.textRenderer;
         matrices.push();
         matrices.translate(0.0, e.getHeight() + (e.hasCustomName() ? .62 : .26), 0.0);
