@@ -1,6 +1,141 @@
 {
-  "parent": "minecraft:item/generated",
+  "gui_light": "side",
   "textures": {
-    "layer0": "basedefense:item/chemistry_journal"
-  }
+    "tools": "basedefense:item/chemistry_tools_atlas",
+    "sample": "basedefense:item/chemistry_sample_atlas",
+    "labels": "basedefense:item/chemistry_labels_atlas",
+    "particle": "basedefense:item/chemistry_tools_atlas"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        19,
+        32,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.95,
+        0.95,
+        0.95
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        2,
+        0
+      ],
+      "scale": [
+        0.48,
+        0.48,
+        0.48
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.96,
+        0.96,
+        0.96
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        0,
+        -90,
+        0
+      ],
+      "translation": [
+        0,
+        2.2,
+        1
+      ],
+      "scale": [
+        0.88,
+        0.88,
+        0.88
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "translation": [
+        0,
+        2.2,
+        1
+      ],
+      "scale": [
+        0.88,
+        0.88,
+        0.88
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        -70,
+        9
+      ],
+      "translation": [
+        1,
+        2,
+        0
+      ],
+      "scale": [
+        0.88,
+        0.88,
+        0.88
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        70,
+        -9
+      ],
+      "translation": [
+        -1,
+        2,
+        0
+      ],
+      "scale": [
+        0.88,
+        0.88,
+        0.88
+      ]
+    }
+  },
+  "elements": [
+    {"from":[2.65,1.15,7.3],"to":[13.35,14.85,9.15],"faces":{"north":{"uv":[4.0625,12.0625,7.9375,15.9375],"texture":"#tools"},"south":{"uv":[4.0625,12.0625,7.9375,15.9375],"texture":"#tools"},"east":{"uv":[4.0625,12.0625,7.9375,15.9375],"texture":"#tools"},"west":{"uv":[4.0625,12.0625,7.9375,15.9375],"texture":"#tools"},"up":{"uv":[4.0625,12.0625,7.9375,15.9375],"texture":"#tools"},"down":{"uv":[4.0625,12.0625,7.9375,15.9375],"texture":"#tools"}}},
+    {"from":[3.1,1.7,6.95],"to":[12.9,14.1,7.3],"faces":{"north":{"uv":[0.0625,12.0625,3.9375,15.9375],"texture":"#tools"},"south":{"uv":[12.0625,4.0625,15.9375,7.9375],"texture":"#tools"},"east":{"uv":[12.0625,4.0625,15.9375,7.9375],"texture":"#tools"},"west":{"uv":[12.0625,4.0625,15.9375,7.9375],"texture":"#tools"},"up":{"uv":[12.0625,4.0625,15.9375,7.9375],"texture":"#tools"},"down":{"uv":[12.0625,4.0625,15.9375,7.9375],"texture":"#tools"}}},
+    {"from":[3.25,1.85,6.65],"to":[12.75,13.9,6.95],"faces":{"north":{"uv":[0.0625,12.0625,3.9375,15.9375],"texture":"#tools"},"south":{"uv":[0.0625,12.0625,3.9375,15.9375],"texture":"#tools"},"east":{"uv":[0.0625,12.0625,3.9375,15.9375],"texture":"#tools"},"west":{"uv":[0.0625,12.0625,3.9375,15.9375],"texture":"#tools"},"up":{"uv":[0.0625,12.0625,3.9375,15.9375],"texture":"#tools"},"down":{"uv":[0.0625,12.0625,3.9375,15.9375],"texture":"#tools"}}},
+    {"from":[2.45,1.15,7.15],"to":[3.1,14.85,9.3],"faces":{"north":{"uv":[8.0625,0.0625,11.9375,3.9375],"texture":"#tools"},"south":{"uv":[8.0625,0.0625,11.9375,3.9375],"texture":"#tools"},"east":{"uv":[8.0625,0.0625,11.9375,3.9375],"texture":"#tools"},"west":{"uv":[8.0625,0.0625,11.9375,3.9375],"texture":"#tools"},"up":{"uv":[8.0625,0.0625,11.9375,3.9375],"texture":"#tools"},"down":{"uv":[8.0625,0.0625,11.9375,3.9375],"texture":"#tools"}}},
+    {"from":[12.9,1.15,7.15],"to":[13.55,14.85,9.3],"faces":{"north":{"uv":[8.0625,0.0625,11.9375,3.9375],"texture":"#tools"},"south":{"uv":[8.0625,0.0625,11.9375,3.9375],"texture":"#tools"},"east":{"uv":[8.0625,0.0625,11.9375,3.9375],"texture":"#tools"},"west":{"uv":[8.0625,0.0625,11.9375,3.9375],"texture":"#tools"},"up":{"uv":[8.0625,0.0625,11.9375,3.9375],"texture":"#tools"},"down":{"uv":[8.0625,0.0625,11.9375,3.9375],"texture":"#tools"}}},
+    {"from":[5.2,12.95,6.2],"to":[10.8,14.25,7.5],"faces":{"north":{"uv":[0.0625,0.0625,3.9375,3.9375],"texture":"#tools"},"south":{"uv":[0.0625,0.0625,3.9375,3.9375],"texture":"#tools"},"east":{"uv":[0.0625,0.0625,3.9375,3.9375],"texture":"#tools"},"west":{"uv":[0.0625,0.0625,3.9375,3.9375],"texture":"#tools"},"up":{"uv":[0.0625,0.0625,3.9375,3.9375],"texture":"#tools"},"down":{"uv":[0.0625,0.0625,3.9375,3.9375],"texture":"#tools"}}},
+    {"from":[6.25,14.25,6.7],"to":[9.75,15.15,8.2],"faces":{"north":{"uv":[0.0625,4.0625,3.9375,7.9375],"texture":"#tools"},"south":{"uv":[0.0625,4.0625,3.9375,7.9375],"texture":"#tools"},"east":{"uv":[0.0625,4.0625,3.9375,7.9375],"texture":"#tools"},"west":{"uv":[0.0625,4.0625,3.9375,7.9375],"texture":"#tools"},"up":{"uv":[0.0625,4.0625,3.9375,7.9375],"texture":"#tools"},"down":{"uv":[0.0625,4.0625,3.9375,7.9375],"texture":"#tools"}}},
+    {"from":[3.2,2.2,6.4],"to":[3.85,4.7,6.7],"faces":{"north":{"uv":[8.0625,4.0625,11.9375,7.9375],"texture":"#tools"},"south":{"uv":[8.0625,4.0625,11.9375,7.9375],"texture":"#tools"},"east":{"uv":[8.0625,4.0625,11.9375,7.9375],"texture":"#tools"},"west":{"uv":[8.0625,4.0625,11.9375,7.9375],"texture":"#tools"},"up":{"uv":[8.0625,4.0625,11.9375,7.9375],"texture":"#tools"},"down":{"uv":[8.0625,4.0625,11.9375,7.9375],"texture":"#tools"}}},
+    {"from":[12.05,5.4,6.4],"to":[12.75,8,6.7],"faces":{"north":{"uv":[8.0625,4.0625,11.9375,7.9375],"texture":"#tools"},"south":{"uv":[8.0625,4.0625,11.9375,7.9375],"texture":"#tools"},"east":{"uv":[8.0625,4.0625,11.9375,7.9375],"texture":"#tools"},"west":{"uv":[8.0625,4.0625,11.9375,7.9375],"texture":"#tools"},"up":{"uv":[8.0625,4.0625,11.9375,7.9375],"texture":"#tools"},"down":{"uv":[8.0625,4.0625,11.9375,7.9375],"texture":"#tools"}}}
+  ]
 }

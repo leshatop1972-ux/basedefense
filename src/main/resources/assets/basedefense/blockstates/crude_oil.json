@@ -1,6 +1,15 @@
 {
   "variants": {
-    "": {
+    "portions=1": {
+      "model": "basedefense:block/crude_oil"
+    },
+    "portions=2": {
+      "model": "basedefense:block/crude_oil"
+    },
+    "portions=3": {
+      "model": "basedefense:block/crude_oil"
+    },
+    "portions=4": {
       "model": "basedefense:block/crude_oil"
     }
   }

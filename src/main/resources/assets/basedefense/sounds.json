@@ -1851,5 +1851,23 @@
     "sounds": [
       "basedefense:chemistry/natural_gas_vent"
     ]
+  },
+  "chemistry.sample_solid": {
+    "subtitle": "subtitles.basedefense.chemistry.sample_solid",
+    "sounds": [
+      "basedefense:chemistry/sample_solid"
+    ]
+  },
+  "chemistry.sample_liquid": {
+    "subtitle": "subtitles.basedefense.chemistry.sample_liquid",
+    "sounds": [
+      "basedefense:chemistry/sample_liquid"
+    ]
+  },
+  "chemistry.sample_gas": {
+    "subtitle": "subtitles.basedefense.chemistry.sample_gas",
+    "sounds": [
+      "basedefense:chemistry/sample_gas"
+    ]
   }
 }

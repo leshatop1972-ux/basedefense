@@ -1,6 +1,15 @@
 {
   "variants": {
-    "": {
+    "portions=1": {
+      "model": "basedefense:block/mineral_water"
+    },
+    "portions=2": {
+      "model": "basedefense:block/mineral_water"
+    },
+    "portions=3": {
+      "model": "basedefense:block/mineral_water"
+    },
+    "portions=4": {
       "model": "basedefense:block/mineral_water"
     }
   }

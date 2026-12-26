@@ -60,11 +60,11 @@ public final class Chemistry {
                     .strength(0.4f).sounds(BlockSoundGroup.AMETHYST_CLUSTER).dropsNothing()));
 
     public static final Fluid MINERAL_WATER_FLUID = Registry.register(Registries.FLUID, id("mineral_water"), new StillChemistryFluid(() -> Chemistry.MINERAL_WATER, 14));
-    public static final Block MINERAL_WATER = deposit("mineral_water", 14, MapColor.WATER_BLUE, MINERAL_WATER_FLUID, BlockSoundGroup.SLIME);
+    public static final Block MINERAL_WATER = reservoir("mineral_water", MapColor.WATER_BLUE, MINERAL_WATER_FLUID);
     public static final Fluid BRINE_FLUID = Registry.register(Registries.FLUID, id("brine"), new StillChemistryFluid(() -> Chemistry.BRINE, 14));
-    public static final Block BRINE = deposit("brine", 14, MapColor.CYAN, BRINE_FLUID, BlockSoundGroup.SLIME);
+    public static final Block BRINE = reservoir("brine", MapColor.CYAN, BRINE_FLUID);
     public static final Fluid OIL_FLUID = Registry.register(Registries.FLUID, id("crude_oil"), new StillChemistryFluid(() -> Chemistry.CRUDE_OIL, 14));
-    public static final Block CRUDE_OIL = deposit("crude_oil", 14, MapColor.BLACK, OIL_FLUID, BlockSoundGroup.SLIME);
+    public static final Block CRUDE_OIL = reservoir("crude_oil", MapColor.BLACK, OIL_FLUID);
 
     public static final Block GEOTHERMAL_VENT = gasVent("geothermal_vent", GasVentBlock.Kind.GEOTHERMAL);
     public static final Block CARBON_DIOXIDE_VENT = gasVent("carbon_dioxide_vent", GasVentBlock.Kind.CARBON_DIOXIDE);
@@ -102,6 +102,11 @@ public final class Chemistry {
         return sourceBlock(name, new OrganicFormationBlock(settings, height, fluid));
     }
 
+    private static Block reservoir(String name, MapColor color, Fluid fluid) {
+        return sourceBlock(name, new ReservoirBlock(AbstractBlock.Settings.create().mapColor(color)
+                .noCollision().nonOpaque().strength(.1f).sounds(BlockSoundGroup.SLIME).dropsNothing().liquid(), fluid));
+    }
+
     private static Block gasVent(String name, GasVentBlock.Kind kind) {
         Identifier soundId = id("chemistry." + name);
         SoundEvent sound = Registry.register(Registries.SOUND_EVENT, soundId, SoundEvent.of(soundId));
@@ -120,10 +125,13 @@ public final class Chemistry {
     }
 
     public static void init() {
+        ChemistrySamples.init();
         Registry.register(Registries.ITEM_GROUP, id("chemistry"), FabricItemGroup.builder()
                 .displayName(Text.translatable("itemGroup.basedefense.chemistry"))
                 .icon(() -> new ItemStack(JOURNAL)).entries((context, entries) -> {
                     entries.add(JOURNAL);
+                    ChemistrySamples.tools().forEach(entries::add);
+                    ChemistrySamples.samples().forEach(entries::add);
                     for (Mineral mineral : MINERALS) {
                         entries.add(mineral.raw());
                         entries.add(mineral.ore());
@@ -157,12 +165,12 @@ public final class Chemistry {
                 ChemistryJournalState state = ChemistryJournalState.get(server);
                 boolean changed = false;
                 for (Mineral mineral : MINERALS) {
-                    if (state.contains(mineral.id())) continue;
+                    if (state.isSampled(mineral.id())) continue;
                     for (int slot = 0; slot < player.getInventory().size(); slot++) {
                         ItemStack stack = player.getInventory().getStack(slot);
                         if (stack.isOf(mineral.raw()) || stack.isOf(mineral.ore().asItem())
                                 || (mineral.deepOre() != null && stack.isOf(mineral.deepOre().asItem()))) {
-                            changed |= state.discover(mineral.id(), player);
+                            changed |= state.acquire(mineral.id(), player);
                             break;
                         }
                     }

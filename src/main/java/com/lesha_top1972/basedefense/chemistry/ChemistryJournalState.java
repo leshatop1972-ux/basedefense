@@ -18,8 +18,8 @@ import java.util.Map;
 /** World-wide, server-owned knowledge. Kept in the overworld so all dimensions share the journal. */
 public final class ChemistryJournalState extends PersistentState {
     private static final String SAVE_ID = "basedefense_chemistry";
-    public static final Identifier SYNC = Chemistry.id("chemistry_journal");
-    public record Discovery(String source, String researcher, long day) {}
+    public static final Identifier SYNC = Chemistry.id("chemistry_journal_v2");
+    public record Discovery(String source, String researcher, long day, boolean sampled) {}
     private final Map<String, Discovery> discoveries = new LinkedHashMap<>();
 
     public static ChemistryJournalState get(MinecraftServer server) {
@@ -32,7 +32,22 @@ public final class ChemistryJournalState extends PersistentState {
     public boolean discover(String source, ServerPlayerEntity player) {
         if (contains(source) || !Chemistry.knownSource(source)) return false;
         long day = Math.max(1, player.getServer().getOverworld().getTimeOfDay() / 24000L + 1);
-        discoveries.put(source, new Discovery(source, player.getGameProfile().getName(), day));
+        discoveries.put(source, new Discovery(source, player.getGameProfile().getName(), day, false));
+        markDirty();
+        return true;
+    }
+
+    public boolean isSampled(String source) {
+        Discovery entry = discoveries.get(source);
+        return entry != null && entry.sampled();
+    }
+
+    /** Preserve the first observation, while recording that an actual sample was acquired. */
+    public boolean acquire(String source, ServerPlayerEntity player) {
+        if (!Chemistry.knownSource(source) || isSampled(source)) return false;
+        discover(source, player);
+        Discovery first = discoveries.get(source);
+        discoveries.put(source, new Discovery(source, first.researcher(), first.day(), true));
         markDirty();
         return true;
     }
@@ -47,6 +62,7 @@ public final class ChemistryJournalState extends PersistentState {
             tag.putString("Source", entry.source());
             tag.putString("Researcher", entry.researcher());
             tag.putLong("Day", entry.day());
+            tag.putBoolean("Sampled", entry.sampled());
             list.add(tag);
         }
         nbt.put("Discoveries", list);
@@ -60,7 +76,7 @@ public final class ChemistryJournalState extends PersistentState {
             NbtCompound tag = list.getCompound(i);
             String source = tag.getString("Source");
             if (Chemistry.knownSource(source)) {
-                state.discoveries.putIfAbsent(source, new Discovery(source, tag.getString("Researcher"), tag.getLong("Day")));
+                state.discoveries.putIfAbsent(source, new Discovery(source, tag.getString("Researcher"), tag.getLong("Day"), tag.getBoolean("Sampled")));
             }
         }
         return state;
@@ -75,6 +91,7 @@ public final class ChemistryJournalState extends PersistentState {
             buf.writeString(entry.source());
             buf.writeString(entry.researcher());
             buf.writeLong(entry.day());
+            buf.writeBoolean(entry.sampled());
         }
         ServerPlayNetworking.send(player, SYNC, buf);
     }

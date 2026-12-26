@@ -35,7 +35,8 @@ public final class ChemistryClient {
                 String id = buf.readString();
                 String researcher = buf.readString();
                 long day = buf.readLong();
-                if (Chemistry.knownSource(id)) entries.add(new ChemistryJournalState.Discovery(id, researcher, day));
+                boolean sampled = buf.readBoolean();
+                if (Chemistry.knownSource(id)) entries.add(new ChemistryJournalState.Discovery(id, researcher, day, sampled));
             }
             List<ChemistryJournalState.Discovery> snapshot = List.copyOf(entries);
             client.execute(() -> {
