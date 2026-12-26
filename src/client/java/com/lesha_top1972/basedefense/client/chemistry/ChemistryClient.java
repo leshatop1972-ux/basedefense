@@ -2,6 +2,11 @@ package com.lesha_top1972.basedefense.client.chemistry;
 
 import com.lesha_top1972.basedefense.chemistry.Chemistry;
 import com.lesha_top1972.basedefense.chemistry.ChemistryJournalState;
+import com.lesha_top1972.basedefense.chemistry.LabEquipment;
+import com.lesha_top1972.basedefense.chemistry.LabData;
+import net.minecraft.client.gui.screen.ingame.HandledScreens;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.render.fluid.v1.FluidRenderHandlerRegistry;
@@ -22,6 +27,7 @@ public final class ChemistryClient {
     }
 
     public static void init() {
+        HandledScreens.register(LabEquipment.SCREEN, LabScreen::new);
         registerFluid(Chemistry.BIOFLUID, "hematic_still", true);
         registerFluid(Chemistry.MINERAL_WATER_FLUID, "mineral_water_still", true);
         registerFluid(Chemistry.BRINE_FLUID, "brine_still", true);
@@ -38,13 +44,21 @@ public final class ChemistryClient {
                 boolean sampled = buf.readBoolean();
                 if (Chemistry.knownSource(id)) entries.add(new ChemistryJournalState.Discovery(id, researcher, day, sampled));
             }
+            int analysisCount = buf.readVarInt();
+            if (analysisCount < 0 || analysisCount > 256) return;
+            Set<String> analyses = new LinkedHashSet<>();
+            for(int n=0;n<analysisCount;n++) { String id=buf.readString(); if(LabData.source(id)!=null) analyses.add(id); }
+            int experimentCount=buf.readVarInt();
+            if(experimentCount<0 || experimentCount>256) return;
+            Set<String> experiments=new LinkedHashSet<>();
+            for(int n=0;n<experimentCount;n++) { String id=buf.readString(); if(LabData.experiment(id)!=null) experiments.add(id); }
             List<ChemistryJournalState.Discovery> snapshot = List.copyOf(entries);
             client.execute(() -> {
                 if (client.getNetworkHandler() != handler) return;
                 if (client.currentScreen instanceof ChemistryJournalScreen journal) {
-                    journal.update(snapshot);
+                    journal.update(snapshot, analyses, experiments);
                 } else if (open) {
-                    client.setScreen(new ChemistryJournalScreen(snapshot));
+                    client.setScreen(new ChemistryJournalScreen(snapshot, analyses, experiments));
                 }
             });
         });

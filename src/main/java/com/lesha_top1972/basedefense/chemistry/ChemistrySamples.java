@@ -92,7 +92,7 @@ public final class ChemistrySamples {
         @Override
         public void appendTooltip(ItemStack stack, World world, List<Text> tooltip, TooltipContext context) {
             tooltip.add(measure().copy().formatted(Formatting.AQUA));
-            tooltip.add(Text.translatable("tooltip.basedefense.chemistry.unanalyzed").formatted(Formatting.GRAY));
+            tooltip.add(Text.translatable("tooltip.basedefense.chemistry.sample_catalog").formatted(Formatting.GRAY));
         }
     }
 

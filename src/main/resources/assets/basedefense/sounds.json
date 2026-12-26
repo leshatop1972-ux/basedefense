@@ -1869,5 +1869,11 @@
     "sounds": [
       "basedefense:chemistry/sample_gas"
     ]
-  }
+  },
+  "chemistry.lab_analyzer": {"subtitle": "subtitles.basedefense.chemistry.lab_analyzer", "sounds": ["basedefense:chemistry/lab_analyzer"]},
+  "chemistry.lab_mortar": {"subtitle": "subtitles.basedefense.chemistry.lab_mortar", "sounds": ["basedefense:chemistry/lab_mortar"]},
+  "chemistry.lab_filter": {"subtitle": "subtitles.basedefense.chemistry.lab_filter", "sounds": ["basedefense:chemistry/lab_filter"]},
+  "chemistry.lab_centrifuge": {"subtitle": "subtitles.basedefense.chemistry.lab_centrifuge", "sounds": ["basedefense:chemistry/lab_centrifuge"]},
+  "chemistry.lab_fractionator": {"subtitle": "subtitles.basedefense.chemistry.lab_fractionator", "sounds": ["basedefense:chemistry/lab_fractionator"]},
+  "chemistry.lab_reaction_bench": {"subtitle": "subtitles.basedefense.chemistry.lab_reaction_bench", "sounds": ["basedefense:chemistry/lab_reaction_bench"]}
 }

@@ -3,6 +3,10 @@ package com.lesha_top1972.basedefense.client.chemistry;
 import com.lesha_top1972.basedefense.chemistry.Chemistry;
 import com.lesha_top1972.basedefense.chemistry.ChemistryJournalState;
 import com.lesha_top1972.basedefense.chemistry.ChemistrySamples;
+import com.lesha_top1972.basedefense.chemistry.LabData;
+import com.lesha_top1972.basedefense.chemistry.LabEquipment;
+import java.util.Set;
+import java.util.LinkedHashSet;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
@@ -30,19 +34,22 @@ final class ChemistryJournalScreen extends Screen {
             TEAL_DARK = 0xFF255449, AMBER = 0xFFD9B780, GREEN = 0xFF83D39A;
     private static final int ROW_H = 27;
     private List<ChemistryJournalState.Discovery> entries;
+    private Set<String> analyses, experiments;
     private int tab, filter, page, detailScroll, equipmentScroll, detailMaxScroll, equipmentMaxScroll;
     private int left, top, panelWidth, panelHeight, contentX, contentY, contentW, contentH, listW, detailX, detailW, perPage;
     private String selected;
     private CatalogButton previous, next;
     private final CatalogButton[] filters = new CatalogButton[FILTERS.length];
 
-    ChemistryJournalScreen(List<ChemistryJournalState.Discovery> initial) {
+    ChemistryJournalScreen(List<ChemistryJournalState.Discovery> initial, Set<String> analyses, Set<String> experiments) {
         super(Text.translatable(PREFIX + "catalog_title"));
         entries = List.copyOf(initial);
+        this.analyses=Set.copyOf(analyses); this.experiments=Set.copyOf(experiments);
     }
 
-    void update(List<ChemistryJournalState.Discovery> snapshot) {
+    void update(List<ChemistryJournalState.Discovery> snapshot, Set<String> analyses, Set<String> experiments) {
         entries = List.copyOf(snapshot);
+        this.analyses=Set.copyOf(analyses); this.experiments=Set.copyOf(experiments);
         refresh();
     }
 
@@ -143,6 +150,8 @@ final class ChemistryJournalScreen extends Screen {
             context.drawText(textRenderer, textRenderer.trimToWidth(footer, Math.max(12, panelWidth - 140)), x, top + panelHeight - 18, MUTE, false);
         } else if (tab == 3) {
             equipmentPanel(context);
+        } else if (tab == 1 || tab == 2) {
+            researchPanel(context);
         } else {
             context.fill(contentX, top + 57, contentX + contentW, contentY + contentH, BACK);
             context.drawBorder(contentX, top + 57, contentW, contentY + contentH - top - 57, BORDER);
@@ -181,7 +190,7 @@ final class ChemistryJournalScreen extends Screen {
             int tx = contentX + 28;
             String name = text("source." + entry.source()).getString();
             context.drawText(textRenderer, textRenderer.trimToWidth(name, listW - 37), tx, y + 3, TEXT, false);
-            Text status = text(entry.sampled() ? "sample_acquired" : "source_observed");
+            Text status = text(analyses.contains(entry.source()) ? "analysis_done" : entry.sampled() ? "sample_acquired" : "source_observed");
             context.drawText(textRenderer, textRenderer.trimToWidth(status.getString(), listW - 37), tx, y + 14, entry.sampled() ? GREEN : MUTE, false);
         }
         for (ChemistryJournalState.Discovery entry : list) if (entry.source().equals(selected)) {
@@ -217,7 +226,19 @@ final class ChemistryJournalScreen extends Screen {
         y = label(context, text("label_discovery"), x, y);
         y = wrapped(context, text("discovered", entry.researcher(), entry.day()), x, y, innerW, TEXT) + 6;
         y = label(context, text("label_analysis"), x, y);
-        y = wrapped(context, text("analysis_pending"), x, y, innerW, AMBER);
+        LabData.Source source = LabData.source(entry.source());
+        if (analyses.contains(entry.source()) && source != null) {
+            y = wrapped(context, text("analysis_done"), x, y, innerW, GREEN) + 5;
+            for (String id : source.components()) {
+                LabData.Substance component = LabData.substance(id);
+                if(component == null) continue;
+                String formula = component.formula();
+                Text line = component.item().getName().copy().append(formula.isEmpty() ? "" : " · "+formula);
+                y = wrapped(context, line, x, y, innerW, TEXT);
+            }
+            y += 5;
+            y = wrapped(context, text("separator", LabEquipment.block(source.separator()).getName()), x, y, innerW, TEAL);
+        } else y = wrapped(context, text("analysis_pending"), x, y, innerW, AMBER);
         context.disableScissor();
         detailMaxScroll = Math.max(0, y + detailScroll + 7 - (contentY + contentH));
         drawScroll(context, detailX + detailW - 4, contentY + 3, contentH - 6, detailScroll, detailMaxScroll);
@@ -230,7 +251,9 @@ final class ChemistryJournalScreen extends Screen {
         context.enableScissor(contentX + 2, topY + 2, contentX + contentW - 4, topY + h - 2);
         int y = topY + 8 - equipmentScroll;
         context.drawText(textRenderer, text("collection_tools"), contentX + 8, y, TEAL, false); y += 17;
-        for (Item item : ChemistrySamples.tools()) {
+        List<Item> equipment = new ArrayList<>(ChemistrySamples.tools());
+        equipment.addAll(LabEquipment.items());
+        for (Item item : equipment) {
             String id = net.minecraft.registry.Registries.ITEM.getId(item).getPath();
             int rowY = y;
             int dx = contentX + 50;
@@ -250,6 +273,43 @@ final class ChemistryJournalScreen extends Screen {
         context.disableScissor();
         equipmentMaxScroll = Math.max(0, y + equipmentScroll - topY - h + 3);
         drawScroll(context, contentX + contentW - 4, topY + 3, h - 6, equipmentScroll, equipmentMaxScroll);
+    }
+
+    private void researchPanel(DrawContext ctx) {
+        int topY=top+57, h=contentY+contentH-topY;
+        ctx.fill(contentX,topY,contentX+contentW,topY+h,BACK);
+        ctx.drawBorder(contentX,topY,contentW,h,BORDER);
+        ctx.enableScissor(contentX+2,topY+2,contentX+contentW-4,topY+h-2);
+        int x=contentX+9, y=topY+8-equipmentScroll;
+        if(tab==1) {
+            Set<String> discovered = new LinkedHashSet<>();
+            for (LabData.Source source : LabData.sources()) if (analyses.contains(source.id())) discovered.addAll(source.components());
+            for (String id : experiments) { LabData.Experiment e=LabData.experiment(id); if(e!=null) discovered.add(e.output()); }
+            ctx.drawText(textRenderer,text("substances_count",discovered.size()),x,y,TEAL,false); y+=17;
+            if(discovered.isEmpty()) y=wrapped(ctx,text("empty.substances"),x,y,contentW-22,MUTE);
+            for(LabData.Substance component:LabData.substances()) {
+                if(!discovered.contains(component.id())) continue;
+                ctx.drawItem(new ItemStack(component.item()),x,y+2);
+                y=wrapped(ctx,component.item().getName(),x+24,y+1,contentW-47,TEXT);
+                Text info=text("phase."+component.phase()).copy().append(component.formula().isEmpty()?"":"  ·  "+component.formula());
+                y=wrapped(ctx,info,x+24,y+1,contentW-47,MUTE)+4;
+                ctx.fill(x,y,contentX+contentW-9,y+1,BORDER); y+=5;
+            }
+        } else {
+            ctx.drawText(textRenderer,text("experiments_count",experiments.size()),x,y,TEAL,false); y+=17;
+            if(experiments.isEmpty()) y=wrapped(ctx,text("empty.reactions"),x,y,contentW-22,MUTE);
+            for(LabData.Experiment e:LabData.experiments()) {
+                if(!experiments.contains(e.id())) continue;
+                ctx.drawItem(LabData.product(e.output()),x,y);
+                Text line=LabData.substance(e.a()).item().getName().copy().append(" + ").append(LabData.substance(e.b()).item().getName());
+                y=wrapped(ctx,line,x+23,y,contentW-45,TEXT);
+                y=wrapped(ctx,Text.literal("→ ").append(LabData.substance(e.output()).item().getName()),x+23,y+2,contentW-45,TEAL)+8;
+                ctx.fill(x,y,contentX+contentW-9,y+1,BORDER); y+=5;
+            }
+        }
+        ctx.disableScissor();
+        equipmentMaxScroll=Math.max(0,y+equipmentScroll-topY-h+3);
+        drawScroll(ctx,contentX+contentW-4,topY+3,h-6,equipmentScroll,equipmentMaxScroll);
     }
 
     private void drawScroll(DrawContext context, int x, int y, int h, int current, int max) {
@@ -295,7 +355,7 @@ final class ChemistryJournalScreen extends Screen {
         if (isList() && x >= contentX && x < contentX + listW && y >= contentY && y < contentY + contentH) {
             changePage(amount > 0 ? -1 : 1); return true;
         }
-        if (tab == 3 && x >= contentX && x < contentX + contentW && y >= top + 57 && y < contentY + contentH) {
+        if ((tab == 1 || tab == 2 || tab == 3) && x >= contentX && x < contentX + contentW && y >= top + 57 && y < contentY + contentH) {
             equipmentScroll = MathHelper.clamp(equipmentScroll - (int)(amount * 24), 0, equipmentMaxScroll); return true;
         }
         return super.mouseScrolled(x, y, amount);

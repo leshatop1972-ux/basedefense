@@ -126,12 +126,16 @@ public final class Chemistry {
 
     public static void init() {
         ChemistrySamples.init();
+        LabEquipment.init();
         Registry.register(Registries.ITEM_GROUP, id("chemistry"), FabricItemGroup.builder()
                 .displayName(Text.translatable("itemGroup.basedefense.chemistry"))
                 .icon(() -> new ItemStack(JOURNAL)).entries((context, entries) -> {
                     entries.add(JOURNAL);
                     ChemistrySamples.tools().forEach(entries::add);
                     ChemistrySamples.samples().forEach(entries::add);
+                    LabEquipment.items().forEach(entries::add);
+                    LabData.substances().forEach(s -> entries.add(s.item()));
+                    for (Mineral mineral : MINERALS) entries.add(LabData.powder(mineral.id()));
                     for (Mineral mineral : MINERALS) {
                         entries.add(mineral.raw());
                         entries.add(mineral.ore());
@@ -213,7 +217,7 @@ public final class Chemistry {
         for (Block formation : FORMATIONS) {
             if (Registries.BLOCK.getId(formation).getPath().equals(source)) return new ItemStack(formation);
         }
-        return ItemStack.EMPTY;
+        return LabData.vanillaIcon(source);
     }
 
     public static boolean knownSource(String source) {

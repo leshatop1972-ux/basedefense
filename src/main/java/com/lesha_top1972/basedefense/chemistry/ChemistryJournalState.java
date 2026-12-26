@@ -5,6 +5,9 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
+import net.minecraft.nbt.NbtString;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -18,9 +21,29 @@ import java.util.Map;
 /** World-wide, server-owned knowledge. Kept in the overworld so all dimensions share the journal. */
 public final class ChemistryJournalState extends PersistentState {
     private static final String SAVE_ID = "basedefense_chemistry";
-    public static final Identifier SYNC = Chemistry.id("chemistry_journal_v2");
+    public static final Identifier SYNC = Chemistry.id("chemistry_journal_v3");
     public record Discovery(String source, String researcher, long day, boolean sampled) {}
     private final Map<String, Discovery> discoveries = new LinkedHashMap<>();
+    private final Set<String> analyses = new LinkedHashSet<>();
+    private final Set<String> experiments = new LinkedHashSet<>();
+    public boolean analyzed(String source) { return analyses.contains(source); }
+    public boolean recordAnalysis(String source) {
+        if (LabData.source(source) == null || !analyses.add(source)) return false;
+        markDirty(); return true;
+    }
+    public boolean recordExperiment(String id) {
+        if (LabData.experiment(id) == null || !experiments.add(id)) return false;
+        markDirty(); return true;
+    }
+    public Set<String> analyses() { return Set.copyOf(analyses); }
+    public Set<String> experiments() { return Set.copyOf(experiments); }
+    private static NbtList strings(Set<String> values) {
+        NbtList list = new NbtList(); for (String value : values) list.add(NbtString.of(value)); return list;
+    }
+    private static void readStrings(NbtCompound nbt, String key, java.util.function.Consumer<String> accept) {
+        NbtList list = nbt.getList(key, NbtElement.STRING_TYPE);
+        for (int i=0;i<list.size();i++) accept.accept(list.getString(i));
+    }
 
     public static ChemistryJournalState get(MinecraftServer server) {
         return server.getOverworld().getPersistentStateManager()
@@ -66,6 +89,8 @@ public final class ChemistryJournalState extends PersistentState {
             list.add(tag);
         }
         nbt.put("Discoveries", list);
+        nbt.put("Analyses", strings(analyses));
+        nbt.put("Experiments", strings(experiments));
         return nbt;
     }
 
@@ -79,6 +104,8 @@ public final class ChemistryJournalState extends PersistentState {
                 state.discoveries.putIfAbsent(source, new Discovery(source, tag.getString("Researcher"), tag.getLong("Day"), tag.getBoolean("Sampled")));
             }
         }
+        readStrings(nbt, "Analyses", id -> { if (LabData.source(id) != null) state.analyses.add(id); });
+        readStrings(nbt, "Experiments", id -> { if (LabData.experiment(id) != null) state.experiments.add(id); });
         return state;
     }
 
@@ -93,6 +120,10 @@ public final class ChemistryJournalState extends PersistentState {
             buf.writeLong(entry.day());
             buf.writeBoolean(entry.sampled());
         }
+        buf.writeVarInt(state.analyses.size());
+        for (String source : state.analyses) buf.writeString(source);
+        buf.writeVarInt(state.experiments.size());
+        for (String id : state.experiments) buf.writeString(id);
         ServerPlayNetworking.send(player, SYNC, buf);
     }
 
