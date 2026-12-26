@@ -80,9 +80,9 @@ final class Motion {
     static final Track DIP = new Track(0,0, 2,-.035f, 12,-.16f, 16,-.02f, 18,-.095f, 25,-.02f, 33,0);
 
     // Sample in real animation time: the shoulder absorbs load even during hit stop.
-    private static final Track IMPACT = new Track(0,0, .85f,1, 2.3f,-.16f, 4.5f,0);
-    static float impact(float t, float confirmedAt) {
-        return confirmedAt < 0 || confirmedAt > 20 ? 0 : IMPACT.at(t-Math.max(COUNTER.hit(0),confirmedAt));
+    static final Track IMPACT = new Track(0,0, .85f,1, 2.3f,-.16f, 4.5f,0);
+    static float contactAge(float t, float confirmedAt) {
+        return confirmedAt < 0 || confirmedAt > 20 ? -1 : t-Math.max(COUNTER.hit(0),confirmedAt);
     }
 
     static float contactTime(float t, float confirmedAt) {

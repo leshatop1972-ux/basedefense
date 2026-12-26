@@ -1,6 +1,9 @@
 package com.lesha_top1972.basedefense.client.skill;
 
 import com.lesha_top1972.basedefense.skill.Skills;
+import com.lesha_top1972.basedefense.skill.Skill;
+import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.util.math.RotationAxis;
 import com.lesha_top1972.basedefense.Basedefense;
 import com.lesha_top1972.basedefense.client.weapon.fp.FpFx;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -68,7 +71,7 @@ public final class CounterFx {
     public static Vec3d follow(Vec3d position, boolean thirdPerson) {
         float t=(SkillClient.now()-launch)/2.25f;
         if (t<0 || t>=1 || world==null || world!=MinecraftClient.getInstance().world) return position;
-        Vec3d offset=lag.multiply((thirdPerson?1:.65)*MotionStudio.cameraStrength()*(1-t)*(1-t));
+        Vec3d offset=lag.multiply((thirdPerson?1:.94)*MotionStudio.cameraStrength()*(1-t)*(1-t));
         int steps=(int)Math.ceil(offset.length()/.08);
         Vec3d last=position;
         for (int i=1;i<=steps;i++) {
@@ -79,11 +82,76 @@ public final class CounterFx {
         return last;
     }
 
+    private static final Motion.Track LOAD = new Motion.Track(0,0, 7,0, 14,-4, 16,0);
+    private static final Motion.Track ROLL = new Motion.Track(0,0, 2,-1.2f, 8,1.6f,
+            14.4f,4.1f, 17,-2.6f, 19,-3.4f, 24,.65f, 30,0);
+
+    private static boolean localCounter(MinecraftClient mc) {
+        return mc.player!=null && mc.getCameraEntity()==mc.player && mc.options.getPerspective().isFirstPerson()
+                && SkillClient.skillOf(mc.player.getId())==Skill.BLOCK_TREMOR.ordinal();
+    }
+
+    public static void bank(MatrixStack matrices) {
+        var mc=MinecraftClient.getInstance();
+        if (!localCounter(mc)) return;
+        int id=mc.player.getId();
+        float roll=ROLL.at(SkillClient.counterTime(id))-1.15f*SkillClient.impact(id);
+        if (roll!=0) matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(
+                roll*SkillClient.weight(id)*MotionStudio.cameraStrength()));
+    }
+
     public static float fov() {
         var mc=MinecraftClient.getInstance();
         if (mc.player==null || mc.world!=world || mc.getCameraEntity()!=mc.player) return 0;
         float t=(SkillClient.now()-launch)/4.5f;
-        return t<0 || t>=1 ? 0 : speed*8*(1-t)*(1-t)*MotionStudio.cameraStrength();
+        float boost=t<0 || t>=1 ? 0 : speed*8*(1-t)*(1-t);
+        if (localCounter(mc)) {
+            int id=mc.player.getId();
+            boost+=(LOAD.at(SkillClient.counterTime(id))-3*SkillClient.impact(id))*SkillClient.weight(id);
+        }
+        return boost*MotionStudio.cameraStrength();
+    }
+
+    // The world trail is behind the eyes. Carry its near edge past the
+    // player in hand space, only when a step actually happened.
+    static void firstPerson(MatrixStack m, VertexConsumerProvider buffers,
+                            Vector3f fist, float age, float weight) {
+        float u=(SkillClient.now()-launch)/3.6f;
+        if (world==MinecraftClient.getInstance().world && u>=0 && u<1 && speed!=0) {
+            var vc=FX.buffer(buffers);
+            float scale=Math.abs(speed)*weight*(1-u)*MotionStudio.cameraStrength();
+            for (int i=0;i<8;i++) {
+                int side=i%2==0?1:-1;
+                double y=(i/2-1.5)*.166+.034*side;
+                Vec3d p=new Vec3d(side*(.48+.032*(i%3)),y,-.68);
+                double phase=speed>0?u:1-u;
+                stroke(vc,m,p.add(p.x*.42*phase,y*.42*phase,0),
+                        p.add(side*(.28+.21*phase),y*.53,.105),
+                        new Vec3d(0,.006*(1-u),0),i%3==0?0xff9a52:0xffdfbb,scale*.64f);
+            }
+        }
+        sparks(m,buffers,fist,age,weight,1);
+    }
+
+    static void sparks(MatrixStack m, VertexConsumerProvider buffers, Vector3f fist,
+                       float age, float weight, float units) {
+        if (age<0 || age>=4) return;
+        m.push();
+        m.translate(fist.x,fist.y,fist.z);
+        m.scale(units,units,units);
+        var vc=FX.buffer(buffers);
+        float t=age/4, fade=1-t;
+        Vec3d center=new Vec3d(0,0,.055);
+        for (int i=0;i<9;i++) {
+            double angle=.52+i*.64;
+            Vec3d dir=new Vec3d(Math.cos(angle),Math.sin(angle),0);
+            double radius=.105+(.29+.04*(i%3))*(1-fade*fade);
+            stroke(vc,m,center.add(dir.multiply(radius)),
+                    center.add(dir.multiply(radius+(.09+.045*(i%3))*fade)),
+                    new Vec3d(-dir.y*.015*fade,dir.x*.015*fade,0),
+                    i%3==1?0xffdc9b:0xff712d,weight*fade);
+        }
+        m.pop();
     }
 
     private static void render(WorldRenderContext ctx) {
@@ -108,12 +176,12 @@ public final class CounterFx {
         Vec3d d=mark.to.subtract(mark.from);
         Vec3d side=new Vec3d(-d.z,0,d.x).normalize();
         float k=1-age/5;
-        for(int i=0;i<8;i++) {
+        for(int i=0;i<10;i++) {
             double offset=(i%2==0?1:-1)*(.23+.055*(i%4));
             Vec3d base=side.multiply(offset).add(0,.13+i*.16,0);
             Vec3d a=base.add(d.multiply(.04*(i%4)+age*.09));
             Vec3d b=base.add(d.multiply(.91-.075*(i%3))).add(0,.09,0);
-            float power=k*k*(mark.forward?.78f:.35f);
+            float power=k*k*(mark.forward?.85f:.39f);
             stroke(vc,m,a,b,new Vec3d(0,(i%3==0?.058:.023)*k,0),mark.tint,power);
         }
     }

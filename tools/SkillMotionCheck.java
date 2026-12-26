@@ -48,11 +48,51 @@ public final class SkillMotionCheck {
         }
     }
 
+    private static void firstPerson(float confirmed) {
+        float unit=SkillRigKeys.FP_UNIT, lm=SkillRigKeys.FP_LM, tip=SkillRigKeys.TIP*unit*lm;
+        Vector3f forward=new Vector3f(0,0,-1);
+        BlockyArm.Sol[] prev=new BlockyArm.Sol[2];
+        for (int i=0;i<=3600;i++) {
+            float clock=i*.01f, t=Motion.contactTime(clock,confirmed);
+            float kick=Motion.IMPACT.at(Motion.contactAge(clock,confirmed));
+            if (confirmed<0 || clock<Math.max(confirmed,17)) require(kick==0,"unconfirmed kick");
+            float[] pose=Motion.sample(SkillRigKeys.FP,1,t,18);
+            Vector3f right=new Vector3f(SkillRigKeys.FP_ANCHOR_R), left=new Vector3f(SkillRigKeys.FP_ANCHOR_L);
+            Vector3f pole=new Vector3f(SkillRigKeys.FP_POLE_R);
+            Vector3f fist=new Vector3f(pose).fma(tip,new Vector3f(pose[3],pose[4],pose[5]).normalize());
+            Vector3f guard=new Vector3f(pose[9],pose[10],pose[11]).fma(tip,new Vector3f(pose[12],pose[13],pose[14]).normalize());
+            ArmPath.counter(t,1,kick,right,pole,fist,left,guard);
+            for (int n=0;n<2;n++) {
+                Vector3f anchor=n==0?right:left, goal=n==0?fist:guard;
+                ArmPath.soften(anchor,goal,unit,lm);
+                var sol=new BlockyArm.Sol();
+                if (n==0) sol.wrist=-Motion.WRIST.at(t);
+                BlockyArm.solve(anchor,goal,n==0?pole:new Vector3f(SkillRigKeys.FP_POLE_L),
+                        forward,new Vector3f(n==0?1:-1,0,0),unit,lm,sol);
+                require(sol.valid && sol.t.z<-.2f,"camera plane");
+                if (i>0) {
+                    require(prev[n].foreSide.dot(sol.foreSide)>.998f,"counter twist");
+                    require(prev[n].e.distance(sol.e)<.012f,"counter elbow snap");
+                }
+                prev[n]=sol;
+                float x=.5f-sol.t.x/(2.49f*sol.t.z), y=.5f+sol.t.y/(1.4f*sol.t.z);
+                // Approximate tip projection at 70 degrees vertical, 16:9, before view bob.
+                if (n==0 && i>=800 && i<=1700) {
+                    require(x>.5f && x<.85f && y>.25f && y<.55f,"fist outside loaded arc");
+                    if (i==1500) require(x>.72f && y<.45f,"high windup");
+                    if (i==1700) require(x<.59f && y>.44f,"contact near crosshair");
+                }
+                if (n==1 && i>=500 && i<=1400) require(x<.44f,"guard covers target");
+            }
+        }
+    }
+
     public static void main(String[] args) {
         for (int sign : new int[]{-1,1}) {
             arm(sign,1);
             arm(sign,SkillRigKeys.FP_UNIT*SkillRigKeys.FP_LM);
         }
+        for (float confirmation : new float[]{-1,16,17,18.5f,20}) firstPerson(confirmation);
         int contact = SkillTimeline.COUNTER.hit(0);
         require(Motion.LEAD_UP.at(15)>2 && Motion.LEAD_UP.at(contact)==0, "plant before contact");
         require(Motion.REAR_UP.at(contact)>0 && Motion.REAR_UP.at(22)==0, "rear recovery");

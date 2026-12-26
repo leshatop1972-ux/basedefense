@@ -319,6 +319,7 @@ public final class SkillRig {
             float now = pl.age + tickDelta;
             float ct = st.counter;
             int rgb = Skill.BLOCK_TREMOR.color;
+            if (ct>=0) CounterFx.sparks(matrices,vcp,st.r.t,SkillClient.contactAge(pl.getId()),st.weight,16);
             if (ct >= 15f && ct <= 19f) {                 // шлейф правого кулака — только на самом ударе
                 float[] last = st.trail.peekLast();
                 if (last == null || now - last[0] > 0.04f) {
@@ -394,15 +395,10 @@ public final class SkillRig {
         FP_R.wrist = -Motion.WRIST.at(ct)*w;
         Vector3f shoulder = vec(SkillRigKeys.FP_ANCHOR_R);
         Vector3f pole = vec(SkillRigKeys.FP_POLE_R);
-        if (skill == Skill.BLOCK_TREMOR.ordinal() && ct >= 0) {
-            ArmPath.CROSS.apply(ct,w,shoulder,pole,tR);
-            ArmPath.OFFHAND.add(tL,ct,w);
-            float impact = SkillClient.impact(id)*w;
-            shoulder.add(.012f*impact,-.012f*impact,.032f*impact);
-            tR.add(.016f*impact,.009f*impact,.049f*impact);
-        }
         Vector3f left = vec(SkillRigKeys.FP_ANCHOR_L);
+        boolean counter = skill == Skill.BLOCK_TREMOR.ordinal() && ct >= 0;
         if (skill == Skill.BLOCK_TREMOR.ordinal()) {
+            ArmPath.counter(ct,w,SkillClient.impact(id),shoulder,pole,tR,left,tL);
             ArmPath.soften(shoulder,tR,unit,lm);
             ArmPath.soften(left,tL,unit,lm);
         }
@@ -413,6 +409,7 @@ public final class SkillRig {
                 OverlayTexture.DEFAULT_UV);
         BlockyArm.draw(player, FP_L, unit, false, SkillRigKeys.FP_WIDTH, lm, matrices, vcp, light,
                 OverlayTexture.DEFAULT_UV);
+        if (counter) CounterFx.firstPerson(matrices,vcp,FP_R.t,SkillClient.contactAge(id),w);
         return true;
     }
 }

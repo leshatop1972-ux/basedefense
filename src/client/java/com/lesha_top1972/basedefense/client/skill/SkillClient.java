@@ -248,11 +248,15 @@ public final class SkillClient {
         return age < 0f || age > 6f ? 0f : (float) Math.sin(age / 6f * Math.PI);
     }
 
-    static float impact(int entityId) {
+    static float contactAge(int entityId) {
         Anim a = ANIMS.get(entityId);
-        if (a != null) return Motion.impact(now()-a.counter, a.confirmedAt);
+        if (a != null) return Motion.contactAge(now()-a.counter,a.confirmedAt);
         return MotionStudio.skill(entityId) == Skill.BLOCK_TREMOR.ordinal()
-                ? Motion.impact(MotionStudio.time(),COUNTER.hit(0)) : 0;
+                ? Motion.contactAge(MotionStudio.time(),COUNTER.hit(0)) : -1;
+    }
+
+    static float impact(int entityId) {
+        return Motion.IMPACT.at(contactAge(entityId));
     }
 
     public static float counterTime(int entityId) {

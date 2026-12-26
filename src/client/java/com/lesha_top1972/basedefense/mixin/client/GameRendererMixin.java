@@ -1,6 +1,7 @@
 package com.lesha_top1972.basedefense.mixin.client;
 
 import com.lesha_top1972.basedefense.client.weapon.CleaverClient;
+import com.lesha_top1972.basedefense.client.skill.CounterFx;
 import com.lesha_top1972.basedefense.client.weapon.KatanaClient;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.util.math.MatrixStack;
@@ -19,12 +20,13 @@ public abstract class GameRendererMixin {
     private void basedefense$dashFov(net.minecraft.client.render.Camera camera, float delta, boolean changing,
             org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Double> result) {
         if (!changing) return;
-        float boost = com.lesha_top1972.basedefense.client.skill.CounterFx.fov();
+        float boost = CounterFx.fov();
         if (boost != 0) result.setReturnValue(result.getReturnValue() + boost);
     }
 
     @Inject(method = "tiltViewWhenHurt", at = @At("HEAD"))
     private void basedefense$katanaCamera(MatrixStack matrices, float tickDelta, CallbackInfo ci) {
+        CounterFx.bank(matrices);
         KatanaClient.applyCamera(matrices, tickDelta);
         CleaverClient.applyCamera(matrices, tickDelta);
     }
