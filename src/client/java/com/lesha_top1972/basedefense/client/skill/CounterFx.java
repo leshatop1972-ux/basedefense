@@ -20,7 +20,14 @@ import java.util.ArrayDeque;
 
 /** Marks the actual path left in the world, independent of the local arm animation. */
 public final class CounterFx {
-    private static final FpFx FX = new FpFx(new Identifier(Basedefense.MOD_ID,"textures/fx/skill_white.png"),.5f,.5f);
+    private static final Identifier WHITE = new Identifier(Basedefense.MOD_ID,"textures/fx/skill_white.png");
+    private static final FpFx FX = new FpFx(WHITE,.5f,.5f);
+    private static final int BURST_TICKS=16;
+    private static final float[] FAULT={0,.04f,-.09f,.37f,-.26f,.12f,-.065f,.025f,0};
+    private static final float[] INK={.21f,.085f,.045f};
+    private static final float[] GOLD={1,.71f,.16f};
+    private static final float[] EMBER={1,.36f,.065f};
+    private static final float[] CORE={1,.94f,.65f};
     private record Mark(Vec3d from, Vec3d to, float born, boolean forward, float height, int tint) {}
     private static final ArrayDeque<Mark> marks = new ArrayDeque<>();
     private static ClientWorld world;
@@ -47,7 +54,7 @@ public final class CounterFx {
         WorldRenderEvents.AFTER_ENTITIES.register(CounterFx::render);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client->{
             if (client.world!=world) reset(client.world);
-            marks.removeIf(m->SkillClient.now()-m.born>12);
+            marks.removeIf(m->SkillClient.now()-m.born>=(m.height>0?BURST_TICKS:5));
         });
     }
 
@@ -161,7 +168,7 @@ public final class CounterFx {
         float now=SkillClient.now();
         for (Mark mark:marks) {
             float age=now-mark.born;
-            if (age<0 || age>=(mark.height>0?12:5)) continue;
+            if (age<0 || age>=(mark.height>0?BURST_TICKS:5)) continue;
             Vec3d origin=mark.from.subtract(camera);
             if (origin.lengthSquared()>48*48) continue;
             m.push();
@@ -187,7 +194,7 @@ public final class CounterFx {
     }
 
     private static void burst(WorldRenderContext ctx, MatrixStack m, Mark mark, float age) {
-        float t=age/12, k=1-t;
+        float t=Math.min(1,age/12), k=1-t;
         var vc=FX.buffer(ctx.consumers());
         // Broken compression fronts, the second one delayed and tighter.
         for(int wave=0;wave<2;wave++) {
@@ -206,7 +213,7 @@ public final class CounterFx {
         m.translate(0,mark.height*.59,0);
         m.multiply(ctx.camera().getRotation());
         // Leave the middle open so the target remains visible.
-        for(int side:new int[]{-1,1}) {
+        if (k>0) for(int side=-1;side<=1;side+=2) {
             for(int i=0;i<6;i++) {
                 double a=(i-2.5)*.44+.045*(i%2);
                 Vec3d dir=new Vec3d(side*Math.cos(a),Math.sin(a),0);
@@ -215,17 +222,78 @@ public final class CounterFx {
                         new Vec3d(-dir.y*.055*k,dir.x*.055*k,0),i%2==0?mark.tint:0xffdf8c,k);
             }
         }
-        if (age<10 && !MinecraftClient.getInstance().options.hudHidden) {
-            m.translate(.64,mark.height*.34+t*.36,.04);
-            float size=.34f*Math.min(1,(10-age)/3);
-            m.scale(-size,-size,size);
-            EffectBillboard.symbol(m,ctx.consumers(),0,-.5f,-.5f,1);
-            var tr=MinecraftClient.getInstance().textRenderer;
-            m.translate(.46,-.19,.01);
-            m.scale(.052f,.052f,.052f);
-            tr.draw("ТРЕМОР",0,0,0xffffc557,false,m.peek().getPositionMatrix(),ctx.consumers(),
-                    net.minecraft.client.font.TextRenderer.TextLayerType.NORMAL,0xe7221110,0xf000f0);
+        // Keep the two halves in view at melee range. Scale the graphic only,
+        // so the dust and ground waves still travel in world units.
+        double distance=ctx.camera().getPos().distanceTo(mark.from.add(0,mark.height*.59,0));
+        if (distance<.35) return;
+        float scale=(float)Math.min(1,distance*.62);
+        m.scale(scale,scale,scale);
+        // A delayed, lighter fracture travels out past the first peaks.
+        if (age>=3 && age<12) {
+            float u=(age-3)/9, fade=1-u;
+            for (int side=-1;side<=1;side+=2) {
+                for (int i=0;i<5;i++) {
+                    double slope=(i-2)*.37;
+                    double x=.49+(.48+.10*(i%3))*(1-fade*fade);
+                    double y=slope*(x-.18)-.29*u*u;
+                    Vec3d a=new Vec3d(side*x,y,0);
+                    Vec3d b=a.add(side*.27*fade,(slope-.47*u)*.27*fade,0);
+                    stroke(vc,m,a,b,new Vec3d(-side*slope*.035*fade,.035*fade,0),
+                            i%2==0?0xffda79:mark.tint,.88f*fade);
+                }
+            }
         }
+        if (age<9) fault(ctx,m,age,mark.tint);
+        if (!MinecraftClient.getInstance().options.hudHidden) badge(ctx,m,age,mark.tint);
+    }
+
+    // A short inward squeeze followed by a split seismic trace. The dark
+    // border stays readable against snow where additive sparks disappear.
+    private static void fault(WorldRenderContext ctx, MatrixStack m, float age, int tint) {
+        float squeeze=Math.max(0,1-age/1.4f);
+        float release=1-Math.max(0,Math.min(1,(age-1.4f)/4));
+        float travel=1-release*release;
+        float fade=Math.min(1,(9-age)/5);
+        float amplitude=(1-.74f*squeeze)*fade;
+        float width=(.038f+.014f*release)*fade;
+        float[] warm=tint==0xff6420?EMBER:GOLD;
+        var vc=ctx.consumers().getBuffer(net.minecraft.client.render.RenderLayer.getEntityCutoutNoCull(WHITE));
+        for (int side=-1;side<=1;side+=2) {
+            double start=.24+.23*squeeze+.27*travel;
+            double step=.075+.065*travel;
+            double sign=side==1?1:-.78;
+            for (int layer=0;layer<2;layer++) {
+                double z=.02+.008*layer;
+                for (int i=0;i<FAULT.length-1;i++) {
+                    double x=side*(start+step*i);
+                    double y=sign*amplitude*FAULT[i], next=sign*amplitude*FAULT[i+1];
+                    double dx=side*step, dy=next-y;
+                    double w=width*(layer==0?1:.52)/Math.hypot(dx,dy);
+                    var normal=new Vector3f((float)(-dy*w),(float)(dx*w),0);
+                    var a=new Vector3f((float)x,(float)y,(float)z);
+                    var b=new Vector3f((float)(x+dx),(float)next,(float)z);
+                    var l=new Vector3f(normal).mul(i==0?.04f:1);
+                    var r=new Vector3f(normal).mul(i==FAULT.length-2?.04f:1);
+                    float[] c=layer==0?INK:warm, hot=layer==0?INK:CORE;
+                    FX.quad(vc,m,new Vector3f(a).sub(l),new Vector3f(b).sub(r),b.add(r),a.add(l),c,c,hot,hot);
+                }
+            }
+        }
+    }
+
+    private static void badge(WorldRenderContext ctx, MatrixStack m, float age, int tint) {
+        float settle=Math.max(0,1-age/4);
+        float exit=Math.min(1,(BURST_TICKS-age)/3);
+        float size=(.35f+.16f*settle*settle)*exit;
+        m.translate(.59+.09*settle,Math.min(.68,.35+age*.024),.08);
+        m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-11*settle));
+        m.scale(-size,-size,size);
+        EffectBillboard.symbol(m,ctx.consumers(),0,-.5f,-.5f,1);
+        var tr=MinecraftClient.getInstance().textRenderer;
+        m.translate(.48,-.22,.01);
+        m.scale(.055f,.055f,.055f);
+        tr.draw("ТРЕМОР",0,0,0xff000000|tint,false,m.peek().getPositionMatrix(),ctx.consumers(),
+                net.minecraft.client.font.TextRenderer.TextLayerType.NORMAL,0xf421110a,0xf000f0);
     }
 
     private static void stroke(VertexConsumer vc,MatrixStack m,Vec3d a,Vec3d b,Vec3d half,int rgb,float power) {
