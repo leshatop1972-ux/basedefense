@@ -100,10 +100,9 @@ public final class SpearRender {
     private static void wind(MatrixStack m,VertexConsumerProvider vcp,SpearClient.State st){
         float t=st.age(),d=t-beat(st.stage).hit();
         boolean finish=st.stage%3==2;
-        if(d<(finish?-6.6f:-2.6f) || d>4)return;
+        if(d<(st.stage==5?-6.6f:-2.6f) || d>4)return;
         float fade=KatanaMotion.pulse(d,-2.6f,0,4);
         float spin=switch(st.stage){
-            case 2 -> KatanaMotion.pulse(t,2.4f,4.8f,7.4f);
             case 5 -> KatanaMotion.pulse(t,2.6f,5.9f,8.4f);
             default -> 0;
         };
@@ -115,7 +114,6 @@ public final class SpearRender {
         // Retain the cut after contact even when the next displayed frame is late.
         float span=spin>fade?1.22f:(st.stage%3==1?1.75f:1.95f)+Math.min(1.45f,Math.max(0,d));
         float width=spin>fade?5:st.stage==5?4:finish?12:9;
-        Vector3f tail=st.rig.point(0),inner=st.rig.point(2.7f);
         Vector3f a=tip,b=st.rig.point(SpearMotion.LENGTH-width),rim=st.rig.point(41.95f);
         for(int i=1;i<=18;i++){
             float u=i/18f,at=Math.max(0,t-u*span);
@@ -132,14 +130,6 @@ public final class SpearRender {
             float light=alpha*(1-u*u);
             AIR.quadA(out,m,rim,b,e,lip,blueSteel(.79f*light),clear,clear,blueSteel(.74f*light));
             AIR.quadA(out,m,a,rim,lip,c,silver(light),silver(.74f*light),silver(.7f*light),silver(light));
-            // Let the counterweight trace a second, fainter crescent during the palm roll.
-            if(spin>0 && st.stage==2){
-                var nextTail=new Vector3f(c).fma(-SpearMotion.LENGTH,axis);
-                var nextInner=new Vector3f(nextTail).fma(2.7f*(1-u),axis);
-                var glint=silver(.38f*spin*(1-u));
-                AIR.quadA(out,m,tail,inner,nextInner,nextTail,glint,clear,clear,glint);
-                tail=nextTail;inner=nextInner;
-            }
             a=c;b=e;rim=lip;
         }
         if(!finish || d< -1.25f || d>2.7f)return;

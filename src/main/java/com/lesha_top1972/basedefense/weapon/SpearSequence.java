@@ -11,12 +11,16 @@ public final class SpearSequence {
             if(i<0 || i>=steps)return 0;
             return travel*(ease((i+1.0)/steps)-ease((double)i/steps));
         }
+        // Sample live input on every step. Skipped distance is never paid back later.
+        public double forwardStep(int age,float forward,float sideways){
+            return forward>0 && sideways==0?step(age):0;
+        }
         private static double ease(double u){return u*u*(3-2*u);}
     }
     private static final Beat[] SERIES={
-        new Beat(4,7,13,2,.6,36),
-        new Beat(5,8,14,2,.48,90),
-        new Beat(9,16,21,3,1.2,0)
+        new Beat(4,7,13,3,.6,36),
+        new Beat(5,8,14,0,0,90),
+        new Beat(9,16,21,5,1.2,0)
     };
     public static int clip(int stage,boolean alternate){return stage+(alternate?SERIES.length:0);}
     public static boolean validClip(int id){return id>=0 && id<2*SERIES.length;}

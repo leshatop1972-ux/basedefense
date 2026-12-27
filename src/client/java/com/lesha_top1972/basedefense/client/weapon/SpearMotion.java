@@ -30,10 +30,11 @@ final class SpearMotion {
          {8,113,19,-8,-1,6,-6, 78,-12,10,10,-91,.97f,0},
          {11,62,4,4,-2,4,-6, 94,12,10,11,-13,.4f,0},
          end(14)},
-        {GUARD, // Palm roll, high catch, then drive down through the line.
-         {1.6f,26,19,-8,-1,5,-6, 94,-9,9,15,0,1.1f,0},
-         {2.6f,7,0,0,0,1,-7.9f, 90,0,6,21,2,.44f,1},
-         {5.8f,7,0,0,0,1,-7.9f, 90,0,6,21,2,.35f,1},
+        {GUARD, // Load low across the hips, lift with both hands and drive down in one arc.
+         {1.65f,49,19,-9,-2,6,-6, 98,-14,11,13,0,1.13f,0},
+         {2.6f,16,16,-10,-2,6,-6, 100,-11,11,13,5,.93f,.4f},
+         {4.4f,-8,0,-6,-1,4,-7.6f, 94,19,10,12,13,.53f,1},
+         {5.9f,16,-10,-8,-1,2,-8, 90,41,8,11,21,.36f,1.3f},
          {7,35,-12,-8,-1,2,-7.9f, 90,45,7,11,26,.48f,1.6f},
          {7.7f,49,-9,-7,0,2,-8, 90,49,7,9,21,.55f,1.3f},
          {9,86,21,1,4.5f,4,-5, 86,0,8,3,0,1.31f,1.4f},
@@ -102,7 +103,7 @@ final class SpearMotion {
     }
     static float release(int stage,float t){
         if(stage==5)return smooth((t-7.55f)/1.4f)*(1-smooth((t-10)/2.4f));
-        return stage==2?smooth((t-1.65f)/.95f)*(1-smooth((t-5.8f)/1.1f)):0;
+        return 0;
     }
     private static float[] end(int tick){var v=GUARD.clone();v[0]=tick;return v;}
     static float weight(int stage,float t){
@@ -121,7 +122,6 @@ final class SpearMotion {
         v[5]+=move*(float)Math.cos(cycle*2)*.55f;
         v[7]+=move*(13*sprint+wave*4);
         v[8]+=move*(wave*4-10*sprint)-aim*(.26f+.74f*w)*(stage<0?1:.34f+.66f*pulse(t,beat(stage).hit()-1.6f,beat(stage).hit(),beat(stage).hit()+1.6f));
-        if(stage==2)v[8]*=1-release(stage,t);
         return v;
     }
 
@@ -185,8 +185,7 @@ final class SpearMotion {
         Rig r=solve(v,hip,depth,armor);
         float free=release(stage,time);
         if(free<=0)return r;
-        float spin=stage==2 && time>2.6f && time<5.8f?-360*smooth((time-2.6f)/3.2f):0;
-        Rig pose=flourish(r,free,spin,v[10]);
+        Rig pose=flourish(r,free,0,v[10]);
         if(stage==5){
             // Throw the open arm back for balance on the single-handed drive.
             Vector3f counter=r.chest.transform(new Vector3f(2,4,6.8f)).add(r.left);

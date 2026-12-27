@@ -63,8 +63,13 @@ public final class SpearMotionCheck {
             check(SpearMotion.clock(i,b.hit())==b.hit() && SpearMotion.clock(i,b.next())==b.next(),"sync");
             check(SpearMotion.clock(i,b.hit()+.5f)-b.hit()<.2f,"readable contact");
             double step=0;
-            for(int t=0;t<b.length();t++)step+=b.step(t);
-            check(Math.abs(step-new double[]{.6,.48,1.2}[i%3])<1e-6 && b.next()>b.hit(),"stride");
+            for(int t=0;t<b.length();t++){
+                step+=b.forwardStep(t,1,0);
+                check(b.forwardStep(t,0,0)==0 && b.forwardStep(t,-1,0)==0,"stationary or retreat");
+                check(b.forwardStep(t,1,1)==0 && b.forwardStep(t,1,-1)==0,"dodge");
+                check(b.step(t)<.36,"bounded substep");
+            }
+            check(Math.abs(step-new double[]{.6,0,1.2}[i%3])<1e-6 && b.next()>b.hit(),"stride");
             for(float armor:new float[]{0,.55f})for(int mode=0;mode<5;mode++){
                 float[] entry=mode==0?prior:null;
                 SpearMotion.Rig prev=null;
@@ -83,6 +88,7 @@ public final class SpearMotionCheck {
                     var action=SpearMotion.perform(v,12,0,armor,i,t);
                     check(action.lead().distance(action.left())<=9.11 && action.point(v[10]).distance(action.rear())<.001,"release "+key);
                     Vector3f edge=new Vector3f(action.axis()).rotateY(SpearMotion.turn(i,t)*KatanaMotion.DEG);
+                    if(i==2)check(r.chest().transformTranspose(new Vector3f(action.axis())).x>0 && action.lead().distance(action.point(v[10]+v[9]))<.001,"two hand finish");
                     if(previousEdge!=null){
                         float angle=previousEdge.angle(edge);
                         check(angle<.085f,"edge discontinuity "+key);
@@ -101,7 +107,8 @@ public final class SpearMotionCheck {
                     }
                     prev=r;
                 }
-                check(rotation>new double[]{4,6,7,4,6,6}[i],"swing coverage "+i);
+                if(i==2)check(rotation>2,"single overhead arc "+rotation);
+                else check(rotation>new double[]{4,6,0,4,6,6}[i],"swing coverage "+i);
             }
         }
         var spin=SpearMotion.solve(SpearMotion.pose(-1,0,null,0,0,0,0),12,0,.55f);

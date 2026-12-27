@@ -21,7 +21,7 @@ import net.minecraft.world.RaycastContext;
 import java.util.*;
 import static com.lesha_top1972.basedefense.weapon.SpearSequence.*;
 
-/** Clients request one swing. Stage, movement, reach, and damage are determined here. */
+/** Clients request one swing. Stage, reach, and damage are determined here. */
 public final class SpearCombat {
     private SpearCombat(){}
     public static final Identifier INPUT=new Identifier(Basedefense.MOD_ID,"spear_input");
@@ -35,7 +35,7 @@ public final class SpearCombat {
         final ServerWorld world;
         int stage,start;
         final Map<UUID,Integer> contacts=new HashMap<>();
-        boolean queued,blocked,alternate;
+        boolean queued,alternate;
         Chain(ServerPlayerEntity p){
             stack=p.getMainHandStack();slot=p.getInventory().selectedSlot;world=p.getServerWorld();
         }
@@ -48,7 +48,7 @@ public final class SpearCombat {
                 alternate=SECOND.remove(p.getUuid());
                 if(!alternate)SECOND.add(p.getUuid());
             }
-            start=now;stage=index;queued=blocked=false;
+            start=now;stage=index;queued=false;
             broadcast(p,clip(index,alternate));
             sound(p,ModSounds.SPEAR_GRIP,.55f,index==2?.8f:1.08f);
         }
@@ -82,15 +82,11 @@ public final class SpearCombat {
                 var beat=beat(c.stage);
                 if(c.queued && age>=beat.next()){c.begin(p,next(c.stage,age),now);continue;}
                 if(age>Math.max(WINDOW,beat.length())){it.remove();continue;}
-                if(c.stage==2 && age==2)sound(p,ModSounds.SPEAR_SWEEP,.73f,c.alternate?.87f:1.32f);
+                if(c.alternate && c.stage==2 && age==2)sound(p,ModSounds.SPEAR_SWEEP,.73f,.87f);
                 if(c.alternate && c.stage==2 && age==7)sound(p,ModSounds.SPEAR_THRUST,.83f,1.24f);
                 if(age==beat.hit()-(c.stage==2?4:3))
                     sound(p,switch(c.stage){case 1->ModSounds.SPEAR_SWEEP;case 2->ModSounds.SPEAR_DRIVE;default->c.alternate?ModSounds.SPEAR_SWEEP:ModSounds.SPEAR_THRUST;},
                             .96f,c.alternate?(c.stage==1?1.29f:.92f):(c.stage==0?1.21f:c.stage==1?1.08f:.94f));
-                double stride=beat.step(age);
-                if(stride>0 && !c.blocked && p.isOnGround() && !p.isTouchingWater() && !p.getAbilities().flying){
-                    c.blocked=!stride(p,stride,c.stage==1?-68:0);
-                }
                 if(age==beat.hit())strike(p,c);
             }
         });
@@ -106,17 +102,13 @@ public final class SpearCombat {
         ServerPlayConnectionEvents.DISCONNECT.register((h,s)->{ACTIVE.remove(h.player);SECOND.remove(h.player.getUuid());});
         ServerLifecycleEvents.SERVER_STOPPED.register(s->{ACTIVE.clear();SECOND.clear();});
     }
-    // Future skills can steer each checked substep independently of the thrust direction.
-    static boolean stride(ServerPlayerEntity p,double distance,float offset){
-        if(!(distance>0 && distance<=1.5) || !Float.isFinite(offset))return false;
+    // Relative collision check shared with the other lunges. The local player moves via
+    // vanilla movement packets, so an old network position never overwrites a dodge.
+    public static Vec3d stride(PlayerEntity p,double distance,float offset){
+        if(!(distance>0 && distance<=1.5) || !Float.isFinite(offset))return Vec3d.ZERO;
         var from=p.getPos();
         var step=Vec3d.fromPolar(0,p.getYaw()+offset).multiply(distance);
-        var to=CounterStep.sweep(p.getServerWorld(),p,from,step);
-        if(from.squaredDistanceTo(to)>1e-8){
-            p.move(MovementType.SELF,to.subtract(from));
-            StrengthTest.syncStride(p);
-        }
-        return from.distanceTo(p.getPos())>=distance-.001;
+        return CounterStep.sweep(p.getWorld(),p,from,step).subtract(from);
     }
     private static void broadcast(ServerPlayerEntity p,int stage){
         send(p,p,stage,0);

@@ -28,7 +28,7 @@ public final class SpearClient {
         int stage=-1,start;
         float[] entry;
         float aim,armor,depth,entryWeight;
-        boolean crouched;
+        boolean crouched,stepStopped;
         float age(){return SpearMotion.clock(stage,(ticks-start)+MinecraftClient.getInstance().getTickDelta());}
         float weight(float time){
             float w=SpearMotion.weight(stage,time);
@@ -50,11 +50,12 @@ public final class SpearClient {
                 st.entry=age==0 && st.stage>=0 && st.age()<beat(st.stage).length()
                         ?st.keys(st.age(),0,0,0,0):null;
                 st.entryWeight=st.entry==null?0:st.weight(st.age());
-                st.stage=stage;st.start=ticks-age;
+                st.stage=stage;st.start=ticks-age;st.stepStopped=age!=0;
             });
         });
         ClientTickEvents.END_CLIENT_TICK.register(c->{
             ticks++;
+            forwardStep(c);
             states.entrySet().removeIf(e->{
                 var p=e.getKey();var st=e.getValue();
                 if(p.getWorld()!=c.world || p.isRemoved() || !p.isAlive() || !SpearCombat.holding(p))return true;
@@ -68,6 +69,25 @@ public final class SpearClient {
             }else restore(c);
         });
         ClientPlayConnectionEvents.DISCONNECT.register((h,c)->{states.clear();restore(c);});
+    }
+    private static void forwardStep(MinecraftClient c){
+        var p=c.player;
+        if(p==null || !active(p) || p!=c.getCameraEntity())return;
+        var st=state(p);
+        var beat=beat(st.stage);
+        int age=ticks-st.start;
+        if(st.stepStopped || beat.step(age)<=0)return;
+        double step=beat.forwardStep(age,p.input.movementForward,p.input.movementSideways);
+        if(step<=0 || c.currentScreen!=null || !poses(p) || !p.isOnGround() || p.isSneaking()
+                || p.input.jumping || p.hasPassengers() || p.isTouchingWater() || p.isInLava()
+                || p.getAbilities().flying){
+            st.stepStopped=true;
+            return;
+        }
+        Vec3d from=p.getPos();
+        var delta=SpearCombat.stride(p,step,0);
+        if(delta.lengthSquared()>1e-8)p.move(MovementType.SELF,delta);
+        if(from.distanceTo(p.getPos())<step-.001)st.stepStopped=true;
     }
     private static void perspective(MinecraftClient c,Perspective view){
         if(c.options.getPerspective()==view)return;
