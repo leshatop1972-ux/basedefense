@@ -14,9 +14,9 @@ public final class SpearSequence {
         private static double ease(double u){return u*u*(3-2*u);}
     }
     private static final Beat[] SERIES={
-        new Beat(6,10,16,3,.6,0),
-        new Beat(7,11,18,0,0,66),
-        new Beat(11,22,24,4,1.2,0)
+        new Beat(4,7,13,2,.6,36),
+        new Beat(5,8,14,2,.48,90),
+        new Beat(9,16,21,3,1.2,0)
     };
     public static Beat beat(int i){return SERIES[i];}
     public static int next(int i,int age){return age>WINDOW?0:(i+1)%SERIES.length;}

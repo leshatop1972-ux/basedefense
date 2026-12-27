@@ -32,6 +32,7 @@ public final class SpearCombat {
         final int slot;
         final ServerWorld world;
         int stage,start;
+        final Map<UUID,Integer> contacts=new HashMap<>();
         boolean queued,blocked;
         Chain(ServerPlayerEntity p){
             stack=p.getMainHandStack();slot=p.getInventory().selectedSlot;world=p.getServerWorld();
@@ -40,6 +41,7 @@ public final class SpearCombat {
             return p.getServerWorld()==world && p.getMainHandStack()==stack && slot==p.getInventory().selectedSlot && ready(p);
         }
         void begin(ServerPlayerEntity p,int index,int now){
+            if(index==0)contacts.clear();
             start=now;stage=index;queued=blocked=false;
             broadcast(p,index);
             sound(p,ModSounds.SPEAR_GRIP,.55f,index==2?.8f:1.08f);
@@ -74,11 +76,12 @@ public final class SpearCombat {
                 var beat=beat(c.stage);
                 if(c.queued && age>=beat.next()){c.begin(p,next(c.stage,age),now);continue;}
                 if(age>Math.max(WINDOW,beat.length())){it.remove();continue;}
+                if(c.stage==2 && age==2)sound(p,ModSounds.SPEAR_SWEEP,.73f,1.32f);
                 if(age==beat.hit()-(c.stage==2?4:3))
-                    sound(p,switch(c.stage){case 1->ModSounds.SPEAR_SWEEP;case 2->ModSounds.SPEAR_DRIVE;default->ModSounds.SPEAR_THRUST;},.96f,1);
+                    sound(p,switch(c.stage){case 1->ModSounds.SPEAR_SWEEP;case 2->ModSounds.SPEAR_DRIVE;default->ModSounds.SPEAR_THRUST;},.96f,c.stage==0?1.21f:c.stage==1?1.08f:.94f);
                 double stride=beat.step(age);
                 if(stride>0 && !c.blocked && p.isOnGround() && !p.isTouchingWater() && !p.getAbilities().flying){
-                    c.blocked=!stride(p,stride,0);
+                    c.blocked=!stride(p,stride,c.stage==1?-68:0);
                 }
                 if(age==beat.hit())strike(p,c);
             }
@@ -128,7 +131,7 @@ public final class SpearCombat {
                 e->e.isAlive() && !e.isSpectator() && !e.isInvulnerable() && !BloodSwordCombat.excluded(p,e));
         if(candidates.isEmpty())return;
         Map<LivingEntity,Double> hits=new HashMap<>();
-        // Trace the blade fan against real block shapes. Only the finishing thrust pierces.
+        // Trace the blade fan against real block shapes. The rising cut stops at the nearest body, the final cut pierces in a line.
         for(int angle=-arc;angle<=arc;angle+=3){
             Vec3d end=eye.add(Vec3d.fromPolar(p.getPitch(),p.getYaw()+angle).normalize().multiply(REACH+1e-6));
             Vec3d stop=world.raycast(new RaycastContext(eye,end,RaycastContext.ShapeType.COLLIDER,
@@ -145,7 +148,16 @@ public final class SpearCombat {
             if(!e.isAlive() || !c.valid(p))continue;
             double d=hit.getValue();
             float amount=damage(d)+EnchantmentHelper.getAttackDamage(c.stack,e.getGroup());
-            if(e.damage(world.getDamageSources().playerAttack(p),amount)){
+            // Let the follow-up connect only inside our own previous damage window.
+            int now=p.getServer().getTicks();
+            int regen=e.timeUntilRegen;
+            Integer last=c.contacts.get(e.getUuid());
+            boolean follow=last!=null && now-last<10 && regen>10 && e.getAttacker()==p;
+            if(follow)e.timeUntilRegen=0;
+            boolean dealt=e.damage(world.getDamageSources().playerAttack(p),amount);
+            if(follow && !dealt)e.timeUntilRegen=regen;
+            if(dealt){
+                c.contacts.put(e.getUuid(),now);
                 int fire=EnchantmentHelper.getFireAspect(p);
                 if(fire>0)e.setOnFireFor(4*fire);
                 EnchantmentHelper.onTargetDamaged(p,e);

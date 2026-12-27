@@ -10,12 +10,17 @@ public final class SpearMotionCheck {
         check(next(0,10)==1 && next(1,11)==2 && next(2,22)==0 && next(1,23)==0,"chain");
         for(int i=0;i<3;i++){
             var b=beat(i);
+            check(b.hit()==new int[]{4,5,9}[i] && b.next()==new int[]{7,8,16}[i],"contact tempo");
+            check(SpearMotion.lift(i,b.next())==0 && SpearMotion.turn(i,b.next())%360==0,"clean handoff");
+            check(SpearMotion.lift(i,b.hit())==0,"landing");
             double step=0;
             for(int t=0;t<b.length();t++)step+=b.step(t);
-            check(Math.abs(step-new double[]{.6,0,1.2}[i])<1e-6 && b.next()>b.hit(),"stride");
+            check(Math.abs(step-new double[]{.6,.48,1.2}[i])<1e-6 && b.next()>b.hit(),"stride");
             for(float armor:new float[]{0,.55f})for(int mode=0;mode<5;mode++){
                 float[] entry=i>0 && mode==0?SpearMotion.pose(i-1,beat(i-1).next(),null,0,0,0,0):null;
                 SpearMotion.Rig prev=null;
+                Vector3f previousEdge=null;
+                double rotation=0;
                 for(int j=0;j<=b.length()*50;j++){
                     float t=j*.02f;
                     float[] v=SpearMotion.pose(i,t,entry,mode==0?0:1,t*.6f,mode==2?1:0,mode==3?-27:mode==4?31:0);
@@ -27,15 +32,24 @@ public final class SpearMotionCheck {
                     check(r.point(v[10]).distance(r.rear())<.001 && r.point(v[10]+v[9]).distance(r.lead())<.001,"grip "+key);
                     var action=SpearMotion.perform(v,12,0,armor,i,t);
                     check(action.lead().distance(action.left())<=9.11 && action.point(v[10]).distance(action.rear())<.001,"release "+key);
+                    Vector3f edge=new Vector3f(action.axis()).rotateY(SpearMotion.turn(i,t)*KatanaMotion.DEG);
+                    if(previousEdge!=null){
+                        float angle=previousEdge.angle(edge);
+                        check(angle<.085f,"edge discontinuity "+key);
+                        rotation+=angle;
+                    }
+                    previousEdge=edge;
+                    if(mode==0 && j==50*b.hit())check(edge.z<-.98f,"contact aim "+key);
                     if(prev!=null)check(prev.axis().dot(r.axis())>.998 && prev.rear().distance(r.rear())<.6,"snap "+key);
                     for(float u=0;u<43.2;u+=.4f){
-                        Vector3f q=r.point(u).sub(r.neck());
+                        Vector3f q=action.point(u).sub(r.neck());
                         check(q.y>=0 || q.y< -9 || Math.abs(q.x)>5 || Math.abs(q.z)>5,"helmet "+key);
                         r.chest().transformTranspose(q);
                         check(q.y<=0 || q.y>=12 || Math.abs(q.x)>5 || Math.abs(q.z)>3.35,"armor "+key);
                     }
                     prev=r;
                 }
+                check(rotation>new double[]{4,6,7}[i],"swing coverage "+i);
             }
         }
         var spin=SpearMotion.solve(SpearMotion.pose(-1,0,null,0,0,0,0),12,0,.55f);

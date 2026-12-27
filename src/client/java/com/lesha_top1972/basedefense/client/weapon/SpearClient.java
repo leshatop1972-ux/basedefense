@@ -27,6 +27,8 @@ public final class SpearClient {
         SpearMotion.Rig rig;
         int stage=-1,start;
         float[] entry;
+        float aim,armor,depth;
+        boolean crouched;
         float age(){return ticks+MinecraftClient.getInstance().getTickDelta()-start;}
         float[] keys(float time,float speed,float cycle,float sprint,float aim){
             return SpearMotion.pose(stage,time,entry,speed,cycle,sprint,aim);
@@ -95,9 +97,10 @@ public final class SpearClient {
     public record CameraCue(float fov,float roll){}
     public static CameraCue camera(int stage,float time){
         float d=time-beat(stage).hit();
-        float pull=stage==2?4.3f:2.1f;
-        return new CameraCue(pull*pulse(d,-3,0,5)-1.1f*pulse(d,-6,-3,0),
-                (stage==1?1.55f:.7f)*(pulse(d,-4,-2,0)-pulse(d,0,1.4f,5)));
+        float pull=stage==2?5.8f:stage==1?4:3;
+        float widen=stage==2?4*pulse(time,1,5.8f,9):0;
+        return new CameraCue(widen+pull*pulse(d,-3,0,5)-1.1f*pulse(d,-6,-3,0),
+                (stage==1?-2.4f:1.35f)*(pulse(d,-4,-2,0)-pulse(d,0,1.4f,5)));
     }
     public static float fov(){
         var st=local();if(st==null)return 0;
@@ -113,7 +116,10 @@ public final class SpearClient {
         if(!active(p))return;
         var st=state(p);
         float turn=MathHelper.wrapDegrees(yaw-MathHelper.lerpAngleDegrees(delta,p.prevHeadYaw,p.headYaw));
-        m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(turn*SpearMotion.weight(st.stage,st.age())));
+        float t=st.age();
+        m.translate(0,SpearMotion.lift(st.stage,t),0);
+        // Vanilla mirrors model X and Y after setupTransforms. Keep the camera and aim steady.
+        m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(turn*SpearMotion.weight(st.stage,t)-SpearMotion.turn(st.stage,t)));
     }
     static boolean poses(AbstractClientPlayerEntity p){
         return SpearCombat.holding(p) && !SkillRig.usesHands(p) && !p.isSwimming() && !p.isFallFlying()
@@ -125,14 +131,18 @@ public final class SpearClient {
         float delta=MinecraftClient.getInstance().getTickDelta(),t=st.age();
         float speed=Math.min(1,p.limbAnimator.getSpeed(delta));
         float cycle=p.limbAnimator.getPos(delta)*.6662f;
-        float[] v=st.keys(t,speed,cycle,p.isSprinting()?1:0,MathHelper.clamp(p.getPitch(delta),-27,31));
+        st.aim=MathHelper.clamp(p.getPitch(delta),-27,31);
+        float[] v=st.keys(t,speed,cycle,p.isSprinting()?1:0,st.aim);
         float w=SpearMotion.weight(st.stage,t);
         float plant=p.isOnGround()?w:0;
         var legs=step(v[12],plant,speed,p.isOnGround()?1:0,p.isInSneakingPose());
         float hip=(pm.leftLeg.pivotY+pm.rightLeg.pivotY)*.5f+legs.drop();
         float depth=(pm.leftLeg.pivotZ+pm.rightLeg.pivotZ)*.5f;
-        if(p.isInSneakingPose())v[2]+=10;
-        var r=SpearMotion.perform(v,hip,depth,p.getEquippedStack(EquipmentSlot.CHEST).isEmpty()?0:.55f,st.stage,t);
+        st.crouched=p.isInSneakingPose();
+        st.depth=depth;
+        st.armor=p.getEquippedStack(EquipmentSlot.CHEST).isEmpty()?0:.55f;
+        if(st.crouched)v[2]+=10;
+        var r=SpearMotion.perform(v,hip,depth,st.armor,st.stage,t);
         st.rig=r;
         st.arms.pose(pm,r.chest(),r.right(),r.left(),r.rear(),r.lead(),v[11]*.0017f);
         pm.body.setPivot(r.neck().x,r.neck().y,r.neck().z);
@@ -149,7 +159,12 @@ public final class SpearClient {
         // Pivot both feet slightly into the sweep instead of twisting the spine alone.
         float hips=(v[1]-44)*.32f*DEG*plant;
         pm.leftLeg.yaw+=hips;pm.rightLeg.yaw+=hips;
-        st.arms.stance(pm,p,plant,hip,depth,-reach,reach,heel,legs.roll()*10);
+        float tuck=SpearMotion.lift(st.stage,t);
+        pm.leftLeg.pitch-=.97f*tuck;
+        pm.rightLeg.pitch+=.53f*tuck;
+        pm.leftLeg.roll-=.12f*tuck;
+        pm.rightLeg.roll+=.16f*tuck;
+        st.arms.stance(pm,p,plant*(1-tuck),hip,depth,-reach,reach,heel,legs.roll()*10);
         pm.leftPants.copyTransform(pm.leftLeg);pm.rightPants.copyTransform(pm.rightLeg);
     }
 }
