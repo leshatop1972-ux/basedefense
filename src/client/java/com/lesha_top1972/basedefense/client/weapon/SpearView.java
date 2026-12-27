@@ -28,6 +28,7 @@ public final class SpearView {
     private static float shoulder=1,oldShoulder=1,zoom,oldZoom;
     private static Entity owner;
     private static double clearance;
+    private static Vec3d anchor;
     private static float wallScale=1;
     private static boolean renderingEntities;
     private static long lastFrame;
@@ -69,14 +70,14 @@ public final class SpearView {
         double y=Math.toRadians(yaw),p=Math.toRadians(pitch);
         return new Vec3d(-Math.sin(y)*Math.cos(p),-Math.sin(p),Math.cos(y)*Math.cos(p));
     }
-    static Vec3d offset(float yaw,float pitch,float lateral,float focus,float pull){
+    static Vec3d offset(float yaw,float pitch,float lateral,float focus){
         var forward=direction(pitch,yaw);
         var right=direction(0,yaw+90);
         var up=right.crossProduct(forward);
         double vertical=Math.max(0,Math.min(1,(90-Math.abs(pitch))/24.0));
-        return forward.multiply(-3.45+.88*focus-pull)
-                .add(right.multiply(lateral*(1.04-.19*focus)*vertical))
-                .add(up.multiply((.52-.17*focus)*vertical));
+        return forward.multiply(-3.45+.88*focus)
+                .add(right.multiply(lateral*(1.48-.32*focus)*vertical))
+                .add(up.multiply((.78-.28*focus)*vertical));
     }
     static Frame compose(Vec3d eye,Vec3d forward,Vec3d displacement,float baseYaw){
         Vec3d target=forward.multiply(FOCUS).subtract(displacement);
@@ -96,6 +97,17 @@ public final class SpearView {
         }
         return limit;
     }
+    static float slide(float current,float target,double dt){
+        float step=(float)Math.min(.28,Math.max(0,dt)*(target<current?7:4));
+        return current+Math.max(-step,Math.min(step,target-current));
+    }
+    // Smooth only short horizontal steps. Never filter mouse input, eye height or teleports.
+    static Vec3d follow(Vec3d previous,Vec3d eye,double dt){
+        if(previous==null || dt>.15 || previous.squaredDistanceTo(eye)>2.25)return eye;
+        double dx=previous.x-eye.x,dz=previous.z-eye.z;
+        double lag=Math.min(Math.exp(-Math.max(0,dt)*29),.18/Math.max(.18,Math.sqrt(dx*dx+dz*dz)));
+        return eye.add(dx*lag,0,dz*lag);
+    }
     static double recover(double current,double limit,double dt){
         return Math.min(limit,current+Math.min(.1,Math.max(0,dt))*7);
     }
@@ -105,34 +117,34 @@ public final class SpearView {
         Vec3d eye=player.getCameraPosVec(delta);
         float shoulderNow=MathHelper.lerp(delta,oldShoulder,shoulder);
         float zoomNow=MathHelper.lerp(delta,oldZoom,zoom);
-        float pull=0;
-        var state=SpearClient.state(c.player);
-        if(state!=null && state.stage>=0){
-            float t=state.age();
-            float amount=c.options.getFovEffectScale().getValue().floatValue();
-            pull=amount*(state.stage%3==2?.76f:.32f)*KatanaMotion.pulse(t,0,
-                    SpearSequence.beat(state.stage).hit()-.6f,SpearSequence.beat(state.stage).length());
-        }
         long now=System.nanoTime();
         double dt=(now-lastFrame)*1e-9;
-        wallScale=owner!=player?1:Math.min(1,wallScale+(float)Math.min(.1,dt)*4);
+        anchor=owner==player && SpearClient.active(c.player)?follow(anchor,eye,dt):eye;
+        Vec3d damping=anchor.subtract(eye);
+        float desired=1;
+        if(owner!=player)wallScale=1;
         // Probe the requested full shoulder first, even while centered. Otherwise a
         // stationary wall makes the camera oscillate between the two positions.
-        var shift=offset(yaw,pitch,shoulderNow,zoomNow,pull);
+        var shift=offset(yaw,pitch,shoulderNow,zoomNow).add(damping);
         double limit=available(world,player,eye,shift);
         // Keep the rear view usable alongside a parallel wall.
         if(limit<shift.length()-.15 && Math.abs(shoulderNow)>.01){
-            var centered=offset(yaw,pitch,0,zoomNow,pull);
+            var centered=offset(yaw,pitch,0,zoomNow).add(damping);
             double back=available(world,player,eye,centered);
-            if(back>limit+.25){shift=centered;limit=back;wallScale=0;}
+            if(back>limit+.25)desired=0;
         }
-        if(wallScale>0 && wallScale<1){
-            shift=offset(yaw,pitch,shoulderNow*wallScale,zoomNow,pull);
+        // Approach the centered fallback continuously. Recheck the interpolated diagonal
+        // every frame so easing can never take the camera through a wall.
+        wallScale=slide(wallScale,desired,dt);
+        if(wallScale<1){
+            shift=offset(yaw,pitch,shoulderNow*wallScale,zoomNow).add(damping);
             limit=available(world,player,eye,shift);
         }
         clearance=owner!=player?limit:recover(clearance,limit,dt);
         lastFrame=now;owner=player;
-        return compose(eye,direction(pitch,yaw),shift.normalize().multiply(clearance),yaw);
+        // Apply the same translation to the focus and camera, avoiding corrective yaw.
+        double ratio=clearance/shift.length();
+        return compose(eye.add(damping.multiply(ratio)),direction(pitch,yaw),shift.subtract(damping).multiply(ratio),yaw);
     }
 
     // Use the same central ray, box entry and ally filters as SpearCombat. Never send a target.
@@ -170,15 +182,24 @@ public final class SpearView {
     private static void draw(DrawContext g,float delta){
         var c=MinecraftClient.getInstance();
         if(!visible || !enabled(c) || c.options.hudHidden || c.currentScreen!=null)return;
-        int x=Math.round(screenX*g.getScaledWindowWidth()),y=Math.round(screenY*g.getScaledWindowHeight());
+        // Half a GUI pixel per stroke, including the outline. Keep the former outer span.
+        var m=g.getMatrices();
+        m.push();
+        float pixel=(float)(1/c.getWindow().getScaleFactor());
+        float line=Math.max(pixel,.5f);
+        m.translate(screenX*g.getScaledWindowWidth()-line*.5f,screenY*g.getScaledWindowHeight()-line*.5f,0);
+        m.scale(line,line,1);
+        int x=0,y=0;
         for(int pass=1;pass>=0;pass--){
             int ink=pass==1?0xc0101319:color;
             for(int sign:new int[]{-1,1}){
-                int a=sign*4;
-                g.fill(x+a-1-pass,y-pass,x+a+2+pass,y+1+pass,ink);
-                g.fill(x-pass,y+a-1-pass,x+1+pass,y+a+2+pass,ink);
+                int a=sign*Math.round(4/line);
+                int extent=Math.round(1/line);
+                g.fill(x+a-extent-pass,y-pass,x+a+extent+1+pass,y+1+pass,ink);
+                g.fill(x-pass,y+a-extent-pass,x+1+pass,y+a+extent+1+pass,ink);
             }
             g.fill(x-pass,y-pass,x+1+pass,y+1+pass,ink);
         }
+        m.pop();
     }
 }

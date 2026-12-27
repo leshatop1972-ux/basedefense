@@ -10,12 +10,12 @@ public final class SpearMotionCheck {
         for(float pitch:new float[]{-90,-89,-65,-30,0,30,65,89,90})
         for(float side:new float[]{-1,0,1})for(float zoom:new float[]{0,1}){
             var forward=SpearView.direction(pitch,yaw);
-            var offset=SpearView.offset(yaw,pitch,side,zoom,0);
+            var offset=SpearView.offset(yaw,pitch,side,zoom);
             check(offset.dotProduct(forward)<-2.5,"rear view");
             if(pitch==0){
                 check(offset.y>.3,"camera height");
                 var right=SpearView.direction(0,yaw+90);
-                check(Math.abs(offset.dotProduct(right)-side*(1.04-.19*zoom))<.002,"camera shoulder");
+                check(Math.abs(offset.dotProduct(right)-side*(1.48-.32*zoom))<.002,"camera shoulder");
             }
             for(double scale:new double[]{0,.15,.55,1}){
                 var view=SpearView.compose(eye,forward,offset.multiply(scale),yaw);
@@ -24,6 +24,12 @@ public final class SpearMotionCheck {
                 check(dir.dotProduct(aim)>.9999,"camera convergence");
             }
         }
+        var stride=eye.add(.6,.2,0);
+        var follow=SpearView.follow(eye,stride,.016);
+        check(follow.y==stride.y && follow.x<stride.x && stride.x-follow.x<=.18001,"bounded stride damping");
+        check(SpearView.follow(eye,eye.add(4,0,0),.016).x==eye.x+4,"no teleport drag");
+        check(SpearView.follow(eye,stride,.2)==stride,"reset after frame stall");
+        check(SpearView.slide(1,0,.016)>.8f && SpearView.slide(0,1,.016)<.1f,"smooth shoulder");
         check(SpearView.recover(4,.35,.03)==.35,"wall collision");
         check(Math.abs(SpearView.recover(.35,4,.05)-.7)<1e-6,"wall recovery");
         check(SpearView.tint(3)!=SpearView.tint(2.999) && SpearView.tint(3)==SpearView.tint(4.5)
@@ -46,6 +52,16 @@ public final class SpearMotionCheck {
             check(b.hit()==new int[]{4,5,9}[i%3] && b.next()==new int[]{7,8,16}[i%3],"contact tempo");
             check(SpearMotion.lift(i,b.next())==0 && SpearMotion.turn(i,b.next())%360==0,"clean handoff");
             check(SpearMotion.lift(i,b.hit())==0,"landing");
+            float before=-1;
+            for(int j=0;j<=b.length()*50;j++){
+                float tick=j*.02f,now=SpearMotion.clock(i,tick);
+                check(now>before && now-before<=1.01,"monotone clock");
+                before=now;
+                var camera=SpearClient.camera(i,tick);
+                check(camera.fov()==0 && camera.roll()==0,"stationary lens");
+            }
+            check(SpearMotion.clock(i,b.hit())==b.hit() && SpearMotion.clock(i,b.next())==b.next(),"sync");
+            check(SpearMotion.clock(i,b.hit()+.5f)-b.hit()<.2f,"readable contact");
             double step=0;
             for(int t=0;t<b.length();t++)step+=b.step(t);
             check(Math.abs(step-new double[]{.6,.48,1.2}[i%3])<1e-6 && b.next()>b.hit(),"stride");
@@ -56,7 +72,7 @@ public final class SpearMotionCheck {
                 double rotation=0;
                 Vector3f lastPalm=null;
                 for(int j=0;j<=b.length()*50;j++){
-                    float t=j*.02f;
+                    float t=SpearMotion.clock(i,j*.02f);
                     float[] v=SpearMotion.pose(i,t,entry,mode==0?0:1,t*.6f,mode==2?1:0,mode==3?-27:mode==4?31:0);
                     if(mode==4)v[2]+=10;
                     var r=SpearMotion.solve(v,12,0,armor);
@@ -98,7 +114,7 @@ public final class SpearMotionCheck {
         var clock=new com.lesha_top1972.basedefense.skill.SkillTimeline(48,contacts).start();
         for(int i=0;i<15;i++){
             check(clock.poll(contacts[i])==i && clock.poll(contacts[i])==-1,"single contact");
-            check(SpearClient.camera(i%6,beat(i%6).hit()).fov()>0,"camera cue");
+
         }
         System.out.println("Spear checks passed");
     }

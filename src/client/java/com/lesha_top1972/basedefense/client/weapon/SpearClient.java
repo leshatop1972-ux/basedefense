@@ -29,7 +29,7 @@ public final class SpearClient {
         float[] entry;
         float aim,armor,depth,entryWeight;
         boolean crouched;
-        float age(){return ticks+MinecraftClient.getInstance().getTickDelta()-start;}
+        float age(){return SpearMotion.clock(stage,(ticks-start)+MinecraftClient.getInstance().getTickDelta());}
         float weight(float time){
             float w=SpearMotion.weight(stage,time);
             return w+(1-w)*entryWeight*(time<2?1:0);
@@ -96,35 +96,13 @@ public final class SpearClient {
         var st=state(p);
         return st!=null && st.stage>=0 && SpearCombat.holding(p) && !SkillClient.casting(p.getId());
     }
-    private static State local(){
-        var c=MinecraftClient.getInstance();
-        return c.player!=null && c.getCameraEntity()==c.player && active(c.player)?state(c.player):null;
-    }
+    // The shoulder camera must not recoil at the start of a buffered clip.
+    // Keep the camera hooks available for future skill choreography.
     public record CameraCue(float fov,float roll){}
-    public static CameraCue camera(int stage,float time){
-        float d=time-beat(stage).hit();
-        float pull=stage%3==2?5.8f:stage%3==1?4:3;
-        float bank=switch(stage){
-            case 1 -> -2.4f;
-            case 3 -> -1.65f;
-            case 4 -> 2.4f;
-            case 5 -> -.95f;
-            default -> 1.35f;
-        };
-        float widen=stage%3==2?4*pulse(time,1,5.8f,9):0;
-        return new CameraCue(widen+pull*pulse(d,-3,0,5)-1.1f*pulse(d,-6,-3,0),
-                bank*(pulse(d,-4,-2,0)-pulse(d,0,1.4f,5)));
-    }
-    public static float fov(){
-        var st=local();if(st==null)return 0;
-        return camera(st.stage,st.age()).fov()
-                *MinecraftClient.getInstance().options.getFovEffectScale().getValue().floatValue();
-    }
-    public static void bank(MatrixStack m){
-        var st=local();if(st==null)return;
-        float scale=MinecraftClient.getInstance().options.getFovEffectScale().getValue().floatValue();
-        m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(scale*camera(st.stage,st.age()).roll()));
-    }
+    private static final CameraCue STEADY=new CameraCue(0,0);
+    public static CameraCue camera(int stage,float time){return STEADY;}
+    public static float fov(){return STEADY.fov();}
+    public static void bank(MatrixStack m){}
     public static void face(AbstractClientPlayerEntity p,MatrixStack m,float yaw,float delta){
         if(!poses(p) || SkillClient.casting(p.getId()))return;
         var st=state(p);

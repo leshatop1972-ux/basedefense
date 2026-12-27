@@ -96,6 +96,7 @@ public final class SpearRender {
     }
 
     private static float[] silver(float a){return new float[]{.76f,.9f,1,a};}
+    private static float[] blueSteel(float a){return new float[]{.09f,.26f,.38f,a};}
     private static void wind(MatrixStack m,VertexConsumerProvider vcp,SpearClient.State st){
         float t=st.age(),d=t-beat(st.stage).hit();
         boolean finish=st.stage%3==2;
@@ -111,10 +112,11 @@ public final class SpearRender {
         var clear=silver(0);
         // Reconstruct the cutting edge in the current root's frame, including the one-handed roll.
         float alpha=Math.max(fade,.68f*spin);
-        float span=spin>fade?1.22f:st.stage%3==1?2.1f:1.7f;
+        // Retain the cut after contact even when the next displayed frame is late.
+        float span=spin>fade?1.22f:(st.stage%3==1?1.75f:1.95f)+Math.min(1.45f,Math.max(0,d));
         float width=spin>fade?5:st.stage==5?4:finish?12:9;
         Vector3f tail=st.rig.point(0),inner=st.rig.point(2.7f);
-        Vector3f a=tip,b=st.rig.point(SpearMotion.LENGTH-width),rim=st.rig.point(42.4f);
+        Vector3f a=tip,b=st.rig.point(SpearMotion.LENGTH-width),rim=st.rig.point(41.95f);
         for(int i=1;i<=18;i++){
             float u=i/18f,at=Math.max(0,t-u*span);
             float[] keys=st.keys(at,0,0,0,st.aim);
@@ -126,9 +128,9 @@ public final class SpearRender {
             var c=past.point(SpearMotion.LENGTH).rotateY(yaw).add(0,dy,0);
             var axis=new Vector3f(past.axis()).rotateY(yaw);
             var e=new Vector3f(c).fma(-width*(1-u),axis);
-            var lip=new Vector3f(c).fma(-.8f*(1-u),axis);
-            float light=alpha*(1-u);
-            AIR.quadA(out,m,a,b,e,c,silver(.6f*light),clear,clear,silver(.55f*light));
+            var lip=new Vector3f(c).fma(-1.25f*(1-u),axis);
+            float light=alpha*(1-u*u);
+            AIR.quadA(out,m,rim,b,e,lip,blueSteel(.79f*light),clear,clear,blueSteel(.74f*light));
             AIR.quadA(out,m,a,rim,lip,c,silver(light),silver(.74f*light),silver(.7f*light),silver(light));
             // Let the counterweight trace a second, fainter crescent during the palm roll.
             if(spin>0 && st.stage==2){

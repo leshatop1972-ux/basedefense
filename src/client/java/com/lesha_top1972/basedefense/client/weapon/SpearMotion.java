@@ -73,6 +73,16 @@ final class SpearMotion {
          {16,13,2,-4,-1,4,-7, 89,23,9,11,14,.43f,0},
          end(21)}
     };
+    // Ease through the exact contact pose, then spend the recovered time on the follow-through.
+    // Root, legs and hands use the same local clock. Hit and buffered handoff stay on server time.
+    static float clock(int stage,float tick){
+        if(stage<0)return tick;
+        float d=tick-beat(stage).hit();
+        float radius=d<0?2.25f:2.95f;
+        float u=Math.abs(d)/radius;
+        if(u>=1)return tick;
+        return tick-.76f*d*(1-smooth(u));
+    }
     // Unwrapped model-space yaw. Finish the turn before buffered input can take over.
     static float turn(int stage,float t){
         return switch(stage){
