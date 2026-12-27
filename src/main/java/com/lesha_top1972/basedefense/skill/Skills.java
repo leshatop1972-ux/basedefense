@@ -65,6 +65,7 @@ public final class Skills {
         SkillTimeline.Cursor contacts;
         public UUID counterTarget;
         boolean steppedBack, lunged;
+        CounterStep.Run run;
         double counterFloor = Double.NaN;
 
         Active(Skill skill, int start, int end) {

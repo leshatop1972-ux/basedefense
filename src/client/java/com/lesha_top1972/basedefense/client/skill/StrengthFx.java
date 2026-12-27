@@ -27,22 +27,31 @@ final class StrengthFx {
     private static Vec3d point(PacketByteBuf b) { return new Vec3d(b.readDouble(),b.readDouble(),b.readDouble()); }
 
     private record Step(ClientWorld world,int actor,Vec3d end,float yaw,float pitch) {}
-    private static Step step;
+    private static final ArrayDeque<Step> steps=new ArrayDeque<>();
 
     static void init() {
         ClientPlayNetworking.registerGlobalReceiver(StrengthTest.STRIDE,(client,handler,b,sender)->{
             int actor=b.readInt();
             Vec3d end=point(b);
             float yaw=b.readFloat(),pitch=b.readFloat();
-            client.execute(()->step=new Step(client.world,actor,end,yaw,pitch));
+            client.execute(()->{
+                if (client.getNetworkHandler()!=handler || client.world==null) return;
+                if (steps.size()>=8) steps.removeFirst();
+                steps.addLast(new Step(client.world,actor,end,yaw,pitch));
+            });
         });
         // Apply after vanilla snapshots the previous transform, so every rendered frame interpolates.
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client->{
-            Step s=step;
-            step=null;
+            Step s=steps.pollFirst();
+            // Do not collapse several updates arriving in the same frame into a single jump.
+            // Bound latency under a long stall, without skipping the entire stride.
+            if (steps.size()>3) s=steps.removeFirst();
             var p=client.player;
             if (s==null || p==null || s.world!=client.world || p.getId()!=s.actor || !p.isAlive()) return;
-            if (p.squaredDistanceTo(s.end)>64) return;
+            if (p.squaredDistanceTo(s.end)>64 || !SkillClient.casting(p.getId())) {
+                steps.clear();
+                return;
+            }
             p.setPosition(s.end);
             p.setYaw(p.getYaw()+net.minecraft.util.math.MathHelper.wrapDegrees(s.yaw-p.getYaw()));
             p.setPitch(s.pitch);
@@ -56,11 +65,22 @@ final class StrengthFx {
                 if (world!=client.world) { marks.clear(); world=client.world; }
                 if (marks.size()>=48) marks.removeFirst();
                 marks.add(new Mark(from,to,stage,full,SkillClient.now()));
+                if (stage>=5 && client.player!=null && client.player.squaredDistanceTo(to)<32*32) {
+                    // Short-lived embers continue along the impact even after a kill releases the pose.
+                    int count=stage==9?36:stage==5?24:12;
+                    for (int j=0;j<count;j++) {
+                        double a=j*2.39996, speed=.08+.035*(j%6);
+                        var type=j%3==0?net.minecraft.particle.ParticleTypes.SMOKE:
+                                net.minecraft.particle.ParticleTypes.SMALL_FLAME;
+                        world.addParticle(type,to.x,to.y-(stage==9?.65:0),to.z,
+                                Math.sin(a)*speed,(stage==9?.28:.07)+.035*(j%7),Math.cos(a)*speed);
+                    }
+                }
             });
         });
         WorldRenderEvents.AFTER_ENTITIES.register(StrengthFx::draw);
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((h,c)->{
-            step=null; marks.clear(); world=null;
+            steps.clear(); marks.clear(); world=null;
         });
     }
 

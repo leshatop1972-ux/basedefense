@@ -30,12 +30,24 @@ public abstract class CameraMixin {
     @Shadow
     public abstract net.minecraft.util.math.Vec3d getPos();
 
+    @Shadow private double clipToSpace(double distance) { throw new AssertionError(); }
+    @Shadow protected abstract void moveBy(double x,double y,double z);
+
     @Inject(method = "update", at = @At("TAIL"))
     private void basedefense$shake(BlockView area, Entity focusedEntity, boolean thirdPerson, boolean inverseView,
                                    float tickDelta, CallbackInfo ci) {
         float dy = CameraShake.yaw(tickDelta);
         float dp = CameraShake.pitch(tickDelta);
         if (!inverseView && focusedEntity != null && focusedEntity == net.minecraft.client.MinecraftClient.getInstance().player) {
+            if (thirdPerson) {
+                var shot=com.lesha_top1972.basedefense.client.skill.SkillView.shot(focusedEntity);
+                if (shot!=null) {
+                    var pivot=com.lesha_top1972.basedefense.client.skill.SkillView.pivot(focusedEntity,tickDelta,shot.height());
+                    setPos(pivot.x,pivot.y,pivot.z);
+                    setRotation(shot.yaw(),shot.pitch());
+                    moveBy(-clipToSpace(shot.distance()),0,0);
+                }
+            }
             var origin = getPos();
             var follow = com.lesha_top1972.basedefense.client.skill.CounterFx.follow(origin, thirdPerson);
             if (follow != origin) setPos(follow.x, follow.y, follow.z);

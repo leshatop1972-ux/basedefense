@@ -100,11 +100,13 @@ public final class SkillClient {
                     Anim a = ANIMS.get(id);
                     if (a != null && a.released < 0f) {
                         a.released = ticks;
+                        if (client.player!=null && id==client.player.getId()) SkillView.end(client);
                     }
                 } else {
                     if (client.player != null && client.player.getId()==id) MotionStudio.stop();
                     int elapsed=skill==Skill.STRENGTH_TEST.ordinal()?Math.max(0,Skill.STRENGTH_TEST.duration-duration):0;
                     ANIMS.put(id, new Anim(skill, ticks-elapsed, ticks + duration));
+                    if (client.player!=null && id==client.player.getId()) SkillView.begin(client);
                     if (skill == Skill.STRENGTH_TEST.ordinal() && client.player != null && client.player.getId() == id) {
                         client.player.setVelocity(net.minecraft.util.math.Vec3d.ZERO);
                     }
@@ -146,6 +148,7 @@ public final class SkillClient {
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             ANIMS.clear();
+            SkillView.end(client);
             MotionStudio.stop();
             SkillRig.clear();
             COOLDOWNS.clear();
@@ -161,10 +164,12 @@ public final class SkillClient {
 
     private static void tick(MinecraftClient client) {
         ticks++;
+        SkillView.tick(client);
         ANIMS.entrySet().removeIf(e -> e.getValue().released >= 0f ? ticks - e.getValue().released > 8
                 : ticks > e.getValue().end + 40);
         if (client.player == null || client.world == null) {
             ANIMS.clear();
+            SkillView.end(client);
             MotionStudio.stop();
             SkillRig.clear();
             return;

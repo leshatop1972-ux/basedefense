@@ -15,7 +15,7 @@ public final class TestSequence {
     }
 
     public static int hit(int i) { return TIMELINE.hit(i); }
-    public static int launch(int i) { return hit(i) - (i == 1 || i == 2 ? 3 : 4); }
+    public static int launch(int i) { return hit(i) - (i == 1 || i == 2 ? 5 : 6); }
 
     /** Distance travelled by the end of a movement tick. Peak speed is in the middle. */
     public static double progress(int elapsed,int duration) {

@@ -14,15 +14,32 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 
-/** Two discrete, server-authoritative steps. Never chase after the contact frame. */
+/** Server-authoritative strides ending before contact. */
 final class CounterStep {
     private CounterStep() {}
 
+    record Run(Vec3d start,Vec3d delta,int first,int length) {}
+
+    private static void advance(ServerPlayerEntity player, Skills.Active cast,int age) {
+        Run r=cast.run;
+        int index=age-r.first;
+        if (index>=r.length) { cast.run=null; return; }
+        Vec3d here=player.getPos();
+        Vec3d next=r.start.add(r.delta.multiply(TestSequence.progress(index,r.length)));
+        Vec3d step=new Vec3d(next.x-here.x,0,next.z-here.z);
+        if (step.length()>1.5 || Math.abs(here.y-r.start.y)>1.05) { cast.run=null; return; }
+        Vec3d safe=sweep(player.getServerWorld(),player,new Vec3d(here.x,r.start.y,here.z),step);
+        if (safe.squaredDistanceTo(next)>.001 || index+1==r.length) cast.run=null;
+        player.move(net.minecraft.entity.MovementType.SELF,safe.subtract(here));
+        StrengthTest.syncStride(player);
+    }
+
     static void tick(ServerPlayerEntity player, Skills.Active cast, int age) {
         int hit = SkillTimeline.COUNTER.hit(0);
-        boolean back = age >= 8 && age <= hit-5 && !cast.steppedBack;
-        boolean forward = age >= hit-2 && age <= hit && !cast.lunged;
-        if (!back && !forward) return;
+        boolean back = age >= 8 && age <= hit-8 && !cast.steppedBack;
+        boolean forward = age >= hit-4 && age <= hit-3 && !cast.lunged;
+        if (age>=hit) { cast.run=null; return; }
+        if (!back && !forward && cast.run==null) return;
         ServerWorld world = player.getServerWorld();
         if (player.hasVehicle() || player.hasPassengers() || player.isFallFlying() || player.isSleeping()
                 || player.getAbilities().flying || player.isSwimming() || player.isTouchingWater()
@@ -35,6 +52,10 @@ final class CounterStep {
                 || !enemy.isAlive() || enemy.isSpectator() || !player.canSee(enemy)
                 || player.squaredDistanceTo(enemy) > BlockTremorSkill.HIT_REACH * BlockTremorSkill.HIT_REACH) return;
 
+        if (cast.run!=null) {
+            advance(player,cast,age);
+            return;
+        }
         Vec3d start = player.getPos().subtract(0,rise,0);
         Vec3d delta = enemy.getPos().subtract(start);
         double distance = delta.horizontalLength();
@@ -52,7 +73,8 @@ final class CounterStep {
 
         if (back) cast.steppedBack = true;
         else cast.lunged = true;
-        player.networkHandler.requestTeleport(end.x, end.y, end.z, player.getYaw(), player.getPitch());
+        cast.run=new Run(start,end.subtract(start),age,Math.min(4,(back?hit-4:hit)-age));
+        advance(player,cast,age);
         Skills.sendStep(player, start, end, forward);
         grit(world, start, back ? 3 : 10);
         grit(world, end, back ? 5 : 7);

@@ -96,13 +96,27 @@ public final class SkillMotionCheck {
         }
         var owner = new java.util.UUID(1,2);
         var helper = new java.util.UUID(3,4);
+        for (int tick=0;tick<=TestSequence.LENGTH*10;tick++) {
+            float time=tick*.1f;
+            var shot=SkillView.frame(time,175,175,0,1.62f);
+            require(shot.distance()>=4 && shot.distance()<6 && Math.abs(shot.pitch())<18,"camera framing");
+            if(time>=15 && time<=90) {
+                var flank=SkillView.frame(time,175,132,0,1.62f);
+                require(Math.abs(shot.yaw()-flank.yaw())<.001,"stable line of action");
+            }
+        }
         for(int stage=0;stage<TestSequence.COUNT;stage++) {
+            if(stage!=3) {
+                var start=TigerSweep.point(stage,-1.4f,2.5f,0);
+                var finish=TigerSweep.point(stage,1.4f,2.5f,0);
+                require(start.distance(finish)>4.8f && TigerSweep.point(stage,0,2.5f,0).z>2.5f,"sweep span");
+            }
             int length=TestSequence.hit(stage)-TestSequence.launch(stage);
-            require(length>=3 && length<=4,"stride length");
+            require(length==(stage==1 || stage==2?5:6),"stride length");
             double previous=0;
             for(int j=0;j<length;j++) {
                 double next=TestSequence.progress(j,length);
-                require(next>previous && next-previous<.5,"continuous stride");
+                require(next>previous && next-previous<.30,"continuous stride");
                 previous=next;
             }
             require(previous==1 && TestSequence.progress(-1,length)==0,"arrival before contact");

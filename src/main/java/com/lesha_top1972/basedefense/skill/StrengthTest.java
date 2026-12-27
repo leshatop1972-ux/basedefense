@@ -182,12 +182,12 @@ public final class StrengthTest {
         LivingEntity e = target;
         if (e.getWorld()!=world || !eligible(p,e)
                 || p.squaredDistanceTo(e)>100 || Math.abs(p.getY()-e.getY())>2) return false;
-        if (t==22 || t==53 || t==75) {
+        if (t==20 || t==53 || t==75) {
             // Make space for the thrust without ever backing over a ledge.
             double distance = t==53 ? 4.9 : 3.65;
             double back = Math.min(t==53 ? 3.1 : 1.9, distance + e.getWidth()*.5 - p.distanceTo(e));
             if (back>.15) begin(p,flat(e.getPos().subtract(p.getPos()),p).multiply(-back),-1);
-            if (t!=22) sound(p,ModSounds.CLEAVER_IGNITE,.64f,t==53?.86f:1.15f);
+            if (t!=20) sound(p,ModSounds.CLEAVER_IGNITE,.64f,t==53?.86f:1.15f);
         }
         for (int i=0;i<COUNT;i++) {
             if (t==launch(i)) {
@@ -277,6 +277,13 @@ public final class StrengthTest {
         float pitch=(float)Math.toDegrees(Math.atan2(p.getEyeY()-.25-aimY,d.horizontalLength()));
         p.setPitch(p.getPitch()+MathHelper.clamp(MathHelper.clamp(pitch,-18,24)-p.getPitch(),-8,8));
         p.setHeadYaw(p.getYaw());
+        syncStride(p);
+        if (from.distanceTo(end)>.025) mark(p,from.add(0,.92,0),end.add(0,.92,0),stage);
+    }
+
+    static void syncStride(ServerPlayerEntity p) {
+        Vec3d end=p.getPos();
+        var world=p.getServerWorld();
         p.networkHandler.syncWithPlayerPosition();
         pending.put(p,new Pending(world,end,p.age+12));
         var buf=PacketByteBufs.create();
@@ -284,7 +291,6 @@ public final class StrengthTest {
         buf.writeDouble(end.x); buf.writeDouble(end.y); buf.writeDouble(end.z);
         buf.writeFloat(p.getYaw()); buf.writeFloat(p.getPitch());
         ServerPlayNetworking.send(p,STRIDE,buf);
-        if (from.distanceTo(end)>.025) mark(p,from.add(0,.92,0),end.add(0,.92,0),stage);
     }
 
     private void sound(ServerPlayerEntity p, SoundEvent sound, float volume, float pitch) {

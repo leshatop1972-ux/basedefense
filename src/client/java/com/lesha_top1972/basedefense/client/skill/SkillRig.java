@@ -427,6 +427,10 @@ public final class SkillRig {
         }
         int id = e.getId();
         int skill = SkillClient.skillOf(id);
+        if (skill==Skill.STRENGTH_TEST.ordinal()) {
+            TigerSweep.render(e,tickDelta,matrices,vcp);
+            return;
+        }
         if (!ours(skill)) {
             return;
         }
