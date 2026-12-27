@@ -24,8 +24,9 @@ final class ChemistryJournalScreen extends Screen {
     private static final String[] TABS={"sources","substances","reactions","equipment"};
     private static final String[] SOURCE_FILTERS={"all","minerals","liquids","gases","organic"};
     private static final String[] SUBSTANCE_FILTERS={"all","solid","liquid","gas"};
-    private static final int PANEL=0xff152127,LIST=0xff101a20,RAISED=0xff20313a,LINE=0xff354b53,
-            TEXT=0xffe4eef0,MUTE=0xffa2b6bf,TEAL=0xff80d7c7,SELECT=0xff25443f,AMBER=0xffdab984;
+    private static final int PANEL=ChemistryPalette.PANEL,LIST=ChemistryPalette.SURFACE,RAISED=ChemistryPalette.RAISED,
+            LINE=ChemistryPalette.BORDER,TEXT=ChemistryPalette.TEXT,MUTE=ChemistryPalette.MUTED,
+            ACCENT=ChemistryPalette.ACCENT,SELECT=ChemistryPalette.SELECTED,AMBER=ChemistryPalette.WARNING;
     private static final int ROW=24;
     private List<ChemistryJournalState.Discovery> entries;
     private Set<String> analyses,experiments;
@@ -101,7 +102,8 @@ final class ChemistryJournalScreen extends Screen {
             final int index=i;
             addDrawableChild(new CatalogButton(cx+i*nw,top+29,nw-2,19,t("tab."+TABS[i]),b->switchTab(index),()->tab==index));
         }
-        search=addDrawableChild(new TextFieldWidget(textRenderer,cx+1,top+53,cw-2,18,t("journal.search")));
+        search=addDrawableChild(new TextFieldWidget(textRenderer,cx+6,top+58,cw-12,13,t("journal.search")));
+        search.setDrawsBackground(false); search.setEditableColor(TEXT); search.setUneditableColor(MUTE);
         search.setMaxLength(80);search.setText(query);search.setSuggestion(query.isEmpty()?t("journal.search").getString():null);
         search.setChangedListener(s->{query=s;first=0;selected=null;detailScroll=0;search.setSuggestion(s.isEmpty()?t("journal.search").getString():null);refresh();});
         for(int i=0;i<filters.length;i++){
@@ -148,11 +150,13 @@ final class ChemistryJournalScreen extends Screen {
     }
     @Override public void render(DrawContext ctx,int mx,int my,float delta){
         mouseX=mx;mouseY=my;links.clear();renderBackground(ctx);
-        ctx.fill(left-2,top-2,left+pw+2,top+ph+2,0xa0000000);
+        ctx.fill(left-2,top-2,left+pw+2,top+ph+2,0x70000000);
         ctx.fill(left,top,left+pw,top+ph,PANEL);ctx.drawBorder(left,top,pw,ph,LINE);
-        ctx.fill(left+1,top+1,left+pw-1,top+25,RAISED);ctx.fill(left+2,top+2,left+4,top+24,TEAL);
+        ctx.fill(left+1,top+1,left+pw-1,top+25,RAISED);ctx.fill(left+2,top+2,left+4,top+24,ACCENT);
         ctx.drawItem(new ItemStack(Chemistry.JOURNAL),left+10,top+5);
         ctx.drawText(textRenderer,getTitle(),left+32,top+8,TEXT,false);
+        ctx.fill(cx,top+53,cx+cw,top+71,LIST);
+        ctx.drawBorder(cx,top+53,cw,18,search.isFocused()?ACCENT:LINE);
         ctx.fill(cx,cy,cx+lw,cy+ch,LIST);ctx.fill(dx,cy,dx+dw,cy+ch,LIST);
         ctx.enableScissor(cx,cy,cx+lw,cy+ch);
         if(visible.isEmpty())ctx.drawTextWrapped(textRenderer,query.isEmpty()?t("empty."+TABS[tab]):t("no_matches"),cx+8,cy+8,lw-16,MUTE);
@@ -160,12 +164,12 @@ final class ChemistryJournalScreen extends Screen {
             Entry e=visible.get(i);int yy=cy+(i-first)*ROW;
             boolean sel=e.id().equals(selected),hover=mx>=cx&&mx<cx+lw&&my>=yy&&my<yy+ROW;
             if(sel||hover)ctx.fill(cx+1,yy+1,cx+lw-1,yy+ROW-1,sel?SELECT:RAISED);
-            if(sel)ctx.fill(cx+1,yy+1,cx+3,yy+ROW-1,TEAL);
+            if(sel)ctx.fill(cx+1,yy+1,cx+3,yy+ROW-1,ACCENT);
             ctx.drawItem(e.icon(),cx+6,yy+4);
             int reserve=tab==0?9:0;
             String name=textRenderer.trimToWidth(e.name().getString(),lw-33-reserve);
             ctx.drawText(textRenderer,name,cx+27,yy+8,TEXT,false);
-            if(tab==0){int clr=analyses.contains(e.id())?TEAL:0xff6c777b;ctx.fill(cx+lw-8,yy+10,cx+lw-4,yy+14,clr);}
+            if(tab==0){int clr=analyses.contains(e.id())?ACCENT:0xff999c91;ctx.fill(cx+lw-8,yy+10,cx+lw-4,yy+14,clr);}
         }
         ctx.disableScissor();
         Entry e=visible.stream().filter(x->x.id().equals(selected)).findFirst().orElse(null);
@@ -181,7 +185,7 @@ final class ChemistryJournalScreen extends Screen {
         int titleEnd=wrapped(ctx,e.name(),x+39,y+3,w-39,TEXT);
         if(tab==1){
             LabData.Substance s=LabData.substance(e.id());
-            if(s!=null&&!s.formula().isEmpty())titleEnd=wrapped(ctx,Text.literal(s.formula()),x+39,titleEnd+2,w-39,TEAL);
+            if(s!=null&&!s.formula().isEmpty())titleEnd=wrapped(ctx,Text.literal(s.formula()),x+39,titleEnd+2,w-39,ACCENT);
         }
         y=Math.max(y+39,titleEnd+7);
         switch(tab){
@@ -228,7 +232,7 @@ final class ChemistryJournalScreen extends Screen {
     }
     private int reactionDetail(DrawContext ctx,String id,int x,int y,int w){
         LabData.Experiment e=LabData.experiment(id);if(e==null)return y;
-        y=wrapped(ctx,LabEquipment.block(LabEquipment.Kind.REACTION).getName(),x,y,w,TEAL)+8;
+        y=wrapped(ctx,LabEquipment.block(LabEquipment.Kind.REACTION).getName(),x,y,w,ACCENT)+8;
         y=section(ctx,t("journal.ingredients"),x,y,w);
         for(String part:List.of(e.a(),e.b())){LabData.Substance s=LabData.substance(part);if(s!=null)y=linkRow(ctx,LabData.product(part),s.item().getName(),null,x,y,w,1,part);}
         y+=7;y=section(ctx,t("journal.product"),x,y,w);
@@ -236,7 +240,7 @@ final class ChemistryJournalScreen extends Screen {
         return linkRow(ctx,LabData.product(e.output()),result.item().getName(),null,x,y,w,1,e.output());
     }
     private int section(DrawContext ctx,Text name,int x,int y,int w){
-        ctx.fill(x,y,x+w,y+1,LINE);ctx.drawText(textRenderer,name,x,y+5,TEAL,false);return y+18;
+        ctx.fill(x,y,x+w,y+1,LINE);ctx.drawText(textRenderer,name,x,y+5,ACCENT,false);return y+18;
     }
     private int linkRow(DrawContext ctx,ItemStack stack,Text title,Text extra,int x,int y,int w,int to,String id){
         int tx=x+22,tw=Math.max(20,w-29);
@@ -248,7 +252,7 @@ final class ChemistryJournalScreen extends Screen {
         ctx.drawItem(stack,x+1,y+3);
         int yy=wrapped(ctx,title,tx,y+3,tw,TEXT);
         if(extra!=null)wrapped(ctx,extra,tx,yy+1,tw,MUTE);
-        ctx.drawText(textRenderer,"›",x+w-6,y+5,TEAL,false);
+        ctx.drawText(textRenderer,"›",x+w-6,y+5,ACCENT,false);
         if(y+h>cy+2&&y<cy+ch-2)links.add(new Link(x,Math.max(y,cy+2),w,Math.min(y+h,cy+ch-2)-Math.max(y,cy+2),to,id));
         return y+h+1;
     }
@@ -258,7 +262,7 @@ final class ChemistryJournalScreen extends Screen {
     private void scrollbar(DrawContext ctx){
         if(detailMax<=0)return;
         int h=ch-6,bar=Math.max(9,h*h/(h+detailMax)),pos=(h-bar)*detailScroll/detailMax;
-        ctx.fill(dx+dw-3,cy+3,dx+dw-2,cy+3+h,LINE);ctx.fill(dx+dw-3,cy+3+pos,dx+dw-2,cy+3+pos+bar,TEAL);
+        ctx.fill(dx+dw-3,cy+3,dx+dw-2,cy+3+h,LINE);ctx.fill(dx+dw-3,cy+3+pos,dx+dw-2,cy+3+pos+bar,ACCENT);
     }
     @Override public boolean mouseClicked(double x,double y,int button){
         if(super.mouseClicked(x,y,button))return true;
@@ -284,10 +288,10 @@ final class ChemistryJournalScreen extends Screen {
         @Override protected void renderButton(DrawContext ctx,int mx,int my,float delta){
             int x=getX(),y=getY();boolean on=selected.getAsBoolean();
             ctx.fill(x,y,x+getWidth(),y+getHeight(),on?SELECT:isHovered()||isFocused()?RAISED:LIST);
-            if(on)ctx.fill(x,y+getHeight()-2,x+getWidth(),y+getHeight(),TEAL);
+            if(on)ctx.fill(x,y+getHeight()-2,x+getWidth(),y+getHeight(),ACCENT);
             TextRenderer font=MinecraftClient.getInstance().textRenderer;
             String name=font.trimToWidth(getMessage().getString(),getWidth()-6);
-            ctx.drawText(font,name,x+(getWidth()-font.getWidth(name))/2,y+(getHeight()-8)/2,active?on?TEAL:TEXT:MUTE,false);
+            ctx.drawText(font,name,x+(getWidth()-font.getWidth(name))/2,y+(getHeight()-8)/2,active?on?ACCENT:TEXT:MUTE,false);
         }
     }
 }

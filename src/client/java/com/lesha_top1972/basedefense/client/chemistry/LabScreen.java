@@ -11,7 +11,8 @@ import net.minecraft.util.math.MathHelper;
 
 /** One shared visual language, six purpose-built workspaces. Only usable slots are displayed. */
 final class LabScreen extends HandledScreen<LabScreenHandler> {
-    private static final int BG=0xff131e25, WELL=0xff0d161c, LINE=0xff354b55, TEXT=0xffe5eff0, MUTED=0xffa1b3ba, SLOT=0xff263840;
+    private static final int BG=ChemistryPalette.PANEL,WELL=ChemistryPalette.SURFACE,LINE=ChemistryPalette.BORDER,
+            TEXT=ChemistryPalette.TEXT,MUTED=ChemistryPalette.MUTED,SLOT=ChemistryPalette.SLOT;
     private static final String P="screen.basedefense.chemistry.lab.";
     private ButtonWidget start;
     private final LabLayout.Layout layout;
@@ -20,10 +21,10 @@ final class LabScreen extends HandledScreen<LabScreenHandler> {
         super(handler,inventory,title);backgroundWidth=LabLayout.WIDTH;backgroundHeight=LabLayout.HEIGHT;
         layout=LabLayout.of(handler.kind());
         accent=switch(handler.kind()){
-            case ANALYZER -> 0xff7edecb; case MORTAR -> 0xffddbf82; case FILTER -> 0xff83cbdc;
-            case CENTRIFUGE -> 0xffa8c5eb; case FRACTIONATOR -> 0xffe6ad70; case REACTION -> 0xffbcaddf;
+            case ANALYZER -> ChemistryPalette.ACCENT; case MORTAR -> 0xff785a30; case FILTER -> 0xff496651;
+            case CENTRIFUGE -> 0xff625d40; case FRACTIONATOR -> 0xff804f32; case REACTION -> 0xff6b506c;
         };
-        dim=blend(BG,accent,.22f);
+        dim=blend(BG,accent,.13f);
     }
     private static int blend(int a,int b,float t) {
         int r=(int)(((a>>16)&255)*(1-t)+((b>>16)&255)*t),g=(int)(((a>>8)&255)*(1-t)+((b>>8)&255)*t),bl=(int)((a&255)*(1-t)+(b&255)*t);
@@ -42,7 +43,7 @@ final class LabScreen extends HandledScreen<LabScreenHandler> {
             super(xx,yy,w,h,title,action,DEFAULT_NARRATION_SUPPLIER);
         }
         @Override protected void renderButton(DrawContext ctx,int mx,int my,float delta){
-            int fill=active?(isHovered()||isFocused()?blend(BG,accent,.38f):dim):WELL;
+            int fill=active?(isHovered()||isFocused()?blend(BG,accent,.23f):dim):WELL;
             ctx.fill(getX(),getY(),getX()+getWidth(),getY()+getHeight(),fill);
             ctx.drawBorder(getX(),getY(),getWidth(),getHeight(),active?accent:LINE);
             String s=textRenderer.trimToWidth(getMessage().getString(),getWidth()-6);
@@ -87,20 +88,20 @@ final class LabScreen extends HandledScreen<LabScreenHandler> {
     private void schematic(DrawContext c,float progress){
         int ax=layout.artX(),ay=layout.artY(),aw=layout.artW(),ah=layout.artH(),cx=ax+aw/2,cy=ay+ah/2;
         long frame=handler.busy()?System.currentTimeMillis()/65:0;
-        int metal=0xff66818a,deep=0xff263d47,glass=blend(WELL,accent,.30f),bright=blend(TEXT,accent,.4f);
+        int metal=ChemistryPalette.METAL,deep=ChemistryPalette.DEEP,glass=blend(WELL,accent,.18f),bright=ChemistryPalette.HIGHLIGHT;
         switch(handler.kind()){
             case ANALYZER -> {
-                rect(c,ax,ay+2,aw,ah-4,0xff26353c,LINE);
+                rect(c,ax,ay+2,aw,ah-4,ChemistryPalette.RAISED,LINE);
                 rect(c,ax+5,ay+8,aw-10,ah-20,WELL,deep);
-                for(int k=1;k<6;k++)fill(c,ax+6+k*(aw-12)/6,ay+9,1,ah-22,deep);
-                for(int k=1;k<4;k++)fill(c,ax+6,ay+9+k*(ah-22)/4,aw-12,1,deep);
+                for(int k=1;k<6;k++)fill(c,ax+6+k*(aw-12)/6,ay+9,1,ah-22,ChemistryPalette.GRID);
+                for(int k=1;k<4;k++)fill(c,ax+6,ay+9+k*(ah-22)/4,aw-12,1,ChemistryPalette.GRID);
                 int lastY=cy;
                 for(int i=0;i<aw-13;i++){
                     int yy=cy+(int)(Math.sin(i*.33+frame*.22)*6+Math.sin(i*.89+frame*.15)*3);
-                    if(i>0)line(c,ax+6+i-1,lastY,ax+6+i,yy,handler.busy()?accent:glass);
+                    if(i>0)line(c,ax+6+i-1,lastY,ax+6+i,yy,handler.busy()?accent:ChemistryPalette.METAL);
                     lastY=yy;
                 }
-                if(handler.busy())fill(c,ax+6+(int)((aw-13)*progress),ay+10,2,ah-24,bright);
+                if(handler.busy())fill(c,ax+6+(int)((aw-13)*progress),ay+10,2,ah-24,accent);
                 fill(c,ax+8,ay+ah-9,24,2,metal);fill(c,ax+aw-15,ay+ah-10,6,4,handler.busy()?accent:glass);
             }
             case MORTAR -> {
@@ -111,7 +112,7 @@ final class LabScreen extends HandledScreen<LabScreenHandler> {
                 fill(c,l,bottom-28,68,4,0xffe4ddc5);fill(c,l+7,bottom-26,54,2,0xff726d60);
                 if(handler.busy())for(int i=0;i<12;i++){int k=(i*13+(int)frame)%48;fill(c,l+10+k,bottom-23+(i%3),2,2,accent);}
                 int stroke=handler.busy()?(int)(3+3*Math.sin(frame*.65)):0;
-                for(int yy=0;yy<29;yy++)fill(c,cx-4+(29-yy)/4,ay+7+yy+stroke,8,1,yy%5==0?metal:0xff93a0a0);
+                for(int yy=0;yy<29;yy++)fill(c,cx-4+(29-yy)/4,ay+7+yy+stroke,8,1,yy%5==0?metal:0xff989a90);
                 rect(c,cx+3,ay+3+stroke,12,10,deep,metal);
             }
             case FILTER -> {
@@ -168,7 +169,7 @@ final class LabScreen extends HandledScreen<LabScreenHandler> {
     }
     @Override protected void drawBackground(DrawContext ctx,float delta,int mx,int my){
         rect(ctx,0,0,W(),backgroundHeight,BG,LINE);
-        fill(ctx,1,1,W()-2,26,0xff1d3038);fill(ctx,2,2,3,23,accent);
+        fill(ctx,1,1,W()-2,26,ChemistryPalette.RAISED);fill(ctx,2,2,3,23,accent);
         ctx.drawItem(new ItemStack(LabEquipment.block(handler.kind())),x+10,y+5);
         for(var p:layout.inputs())slot(ctx,p,true);
         for(var p:layout.outputs())slot(ctx,p,false);
