@@ -1,4 +1,5 @@
 {
+  "key.basedefense.spear_shoulder": "Копьё — сменить плечо камеры",
   "item.basedefense.spear": "Копьё",
   "item.basedefense.spear.combo": "ЛКМ · Срез → разворот → удар сверху или выпад",
   "item.basedefense.spear.tip": "Дальность 4,5 блока · +30% урона с 3 до 4,5 блока",

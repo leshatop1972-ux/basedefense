@@ -47,6 +47,13 @@ public abstract class CameraMixin {
                     setRotation(shot.yaw(),shot.pitch());
                     moveBy(-clipToSpace(shot.distance()),0,0);
                     if(shot.cinematic()) return;
+                } else {
+                    var combat=com.lesha_top1972.basedefense.client.weapon.SpearView.frame(area,focusedEntity,getYaw(),getPitch(),tickDelta);
+                    if(combat!=null){
+                        var pos=combat.position();
+                        setPos(pos.x,pos.y,pos.z);
+                        setRotation(combat.yaw(),combat.pitch());
+                    }
                 }
             }
             var origin = getPos();

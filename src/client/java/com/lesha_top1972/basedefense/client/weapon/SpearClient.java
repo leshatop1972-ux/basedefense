@@ -40,6 +40,7 @@ public final class SpearClient {
     }
     static State state(AbstractClientPlayerEntity p){return states.get(p);}
     public static void init(){
+        SpearView.init();
         ClientPlayNetworking.registerGlobalReceiver(SpearCombat.ANIM,(c,h,b,s)->{
             int id=b.readVarInt(),stage=b.readByte(),age=b.readVarInt();
             c.execute(()->{
@@ -125,13 +126,13 @@ public final class SpearClient {
         m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(scale*camera(st.stage,st.age()).roll()));
     }
     public static void face(AbstractClientPlayerEntity p,MatrixStack m,float yaw,float delta){
-        if(!active(p))return;
+        if(!poses(p) || SkillClient.casting(p.getId()))return;
         var st=state(p);
         float turn=MathHelper.wrapDegrees(yaw-MathHelper.lerpAngleDegrees(delta,p.prevHeadYaw,p.headYaw));
-        float t=st.age();
-        m.translate(0,SpearMotion.lift(st.stage,t),0);
+        float t=st==null?0:st.age();
+        if(st!=null)m.translate(0,SpearMotion.lift(st.stage,t),0);
         // Vanilla mirrors model X and Y after setupTransforms. Keep the camera and aim steady.
-        m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(turn*st.weight(t)-SpearMotion.turn(st.stage,t)));
+        m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(turn-(st==null?0:SpearMotion.turn(st.stage,t))));
     }
     static boolean poses(AbstractClientPlayerEntity p){
         return SpearCombat.holding(p) && !SkillRig.usesHands(p) && !p.isSwimming() && !p.isFallFlying()
@@ -165,7 +166,7 @@ public final class SpearClient {
         // Lead the turn with the eyes and limit neck twist at the ends of broad cuts.
         float glance=st.stage==1?24:st.stage==4?-24:st.stage==5?17:0;
         float look=glance*pulse(t,0,st.stage==5?4:2,st.stage==5?8:5);
-        pm.head.yaw=pm.head.yaw*(1-w)+w*DEG*MathHelper.clamp(look,v[1]-83,v[1]+83);
+        pm.head.yaw=w*DEG*MathHelper.clamp(look,v[1]-83,v[1]+83);
         pm.hat.copyTransform(pm.head);
         pm.jacket.copyTransform(pm.body);
         float heel=plant*v[13],reach=10*MathHelper.sin(legs.angle());

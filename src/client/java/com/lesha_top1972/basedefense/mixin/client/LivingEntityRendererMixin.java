@@ -20,6 +20,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(LivingEntityRenderer.class)
 public abstract class LivingEntityRendererMixin {
 
+    @Inject(method="render(Lnet/minecraft/entity/LivingEntity;FFLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;I)V",
+            at=@At("HEAD"),cancellable=true)
+    private void basedefense$nearShoulder(LivingEntity entity,float yaw,float tickDelta,MatrixStack matrices,
+            net.minecraft.client.render.VertexConsumerProvider buffers,int light,CallbackInfo ci) {
+        if(com.lesha_top1972.basedefense.client.weapon.SpearView.insideModel(entity))ci.cancel();
+    }
+
     // Vanilla turns the torso toward the strafe velocity. The cleaver needs to face the victim instead.
     @Inject(method="setupTransforms",at=@At("TAIL"))
     private void basedefense$faceStrike(LivingEntity entity,MatrixStack m,float anim,float bodyYaw,float delta,CallbackInfo ci) {

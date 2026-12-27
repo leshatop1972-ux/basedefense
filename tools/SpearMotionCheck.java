@@ -4,8 +4,34 @@ import org.joml.Vector3f;
 import static com.lesha_top1972.basedefense.weapon.SpearSequence.*;
 
 public final class SpearMotionCheck {
+    private static void checkCamera(){
+        var eye=new net.minecraft.util.math.Vec3d(123,64,-52);
+        for(float yaw:new float[]{-359,-180,-91,0,89,179,719})
+        for(float pitch:new float[]{-90,-89,-65,-30,0,30,65,89,90})
+        for(float side:new float[]{-1,0,1})for(float zoom:new float[]{0,1}){
+            var forward=SpearView.direction(pitch,yaw);
+            var offset=SpearView.offset(yaw,pitch,side,zoom,0);
+            check(offset.dotProduct(forward)<-2.5,"rear view");
+            if(pitch==0){
+                check(offset.y>.3,"camera height");
+                var right=SpearView.direction(0,yaw+90);
+                check(Math.abs(offset.dotProduct(right)-side*(1.04-.19*zoom))<.002,"camera shoulder");
+            }
+            for(double scale:new double[]{0,.15,.55,1}){
+                var view=SpearView.compose(eye,forward,offset.multiply(scale),yaw);
+                var dir=SpearView.direction(view.pitch(),view.yaw());
+                var aim=eye.add(forward.multiply(SpearView.FOCUS)).subtract(view.position()).normalize();
+                check(dir.dotProduct(aim)>.9999,"camera convergence");
+            }
+        }
+        check(SpearView.recover(4,.35,.03)==.35,"wall collision");
+        check(Math.abs(SpearView.recover(.35,4,.05)-.7)<1e-6,"wall recovery");
+        check(SpearView.tint(3)!=SpearView.tint(2.999) && SpearView.tint(3)==SpearView.tint(4.5)
+                && SpearView.tint(4.501)==SpearView.tint(Double.POSITIVE_INFINITY),"reticle range");
+    }
     static void check(boolean b,String s){if(!b)throw new AssertionError(s);}
     public static void main(String[] args){
+        checkCamera();
         check(damage(2.999)==5 && damage(3)==6.5 && damage(4.5)==6.5 && damage(4.501)==0,"tip range");
         check(next(0,10)==1 && next(1,11)==2 && next(2,22)==0 && next(1,23)==0,"chain");
         check(!validClip(-1) && !validClip(6),"reject invalid animation");
