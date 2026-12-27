@@ -20,6 +20,7 @@ public abstract class GameRendererMixin {
     private void basedefense$dashFov(net.minecraft.client.render.Camera camera, float delta, boolean changing,
             org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Double> result) {
         if (!changing) return;
+        if(camera.isThirdPerson() && camera.getFocusedEntity()!=null && com.lesha_top1972.basedefense.client.skill.SkillClient.testAge(camera.getFocusedEntity().getId())>=0) return;
         float boost = CounterFx.fov();
         float[] shot=CleaverClient.strengthCamera();
         if (shot!=null) {

@@ -67,10 +67,10 @@ final class StrengthFx {
                 marks.add(new Mark(from,to,stage,full,SkillClient.now()));
                 if (stage>=5 && client.player!=null && client.player.squaredDistanceTo(to)<32*32) {
                     // Short-lived embers continue along the impact even after a kill releases the pose.
-                    int count=stage==9?36:stage==5?24:12;
+                    int count=stage==9?59:stage==5?37:21;
                     for (int j=0;j<count;j++) {
                         double a=j*2.39996, speed=.08+.035*(j%6);
-                        var type=j%3==0?net.minecraft.particle.ParticleTypes.SMOKE:
+                        var type=j%7==0?net.minecraft.particle.ParticleTypes.FLAME:j%3==0?net.minecraft.particle.ParticleTypes.SMOKE:
                                 net.minecraft.particle.ParticleTypes.SMALL_FLAME;
                         world.addParticle(type,to.x,to.y-(stage==9?.65:0),to.z,
                                 Math.sin(a)*speed,(stage==9?.28:.07)+.035*(j%7),Math.cos(a)*speed);

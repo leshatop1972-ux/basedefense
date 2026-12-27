@@ -31,7 +31,6 @@ import static com.lesha_top1972.basedefense.skill.TestSequence.*;
 /** One committed target. Every stride sweeps the entire player volume and checks the floor. */
 public final class StrengthTest {
     public static final Identifier FX = new Identifier(Basedefense.MOD_ID, "strength_test_fx");
-    private static final double[] ANGLE = {-16,44,-43,0,31};
     private static final UUID BRACE = UUID.fromString("663bfc96-6268-4f98-85fc-686f8fa91c48");
     private static Predicate<PlayerEntity> localBrace = player -> false;
 
@@ -46,28 +45,26 @@ public final class StrengthTest {
         return localBrace.test(player);
     }
 
-    // Never persist NoAI or noGravity on a mob. The hold exists only while its owner is casting.
-    private static final Map<LivingEntity, UUID> HELD = new IdentityHashMap<>();
+    // Ownership only gates concurrent casts and scales damage from other players.
+    private static final Map<LivingEntity, UUID> TARGETS = new IdentityHashMap<>();
 
-    public static boolean held(LivingEntity e) {
-        return e.getWorld() instanceof ServerWorld && HELD.containsKey(e) && e.isAlive();
+    public static boolean targeted(LivingEntity e) {
+        return e.getWorld() instanceof ServerWorld && TARGETS.containsKey(e) && e.isAlive();
     }
 
     public static float scaleIncoming(LivingEntity victim, DamageSource source, float amount) {
-        if (source.getAttacker() instanceof PlayerEntity player && held(victim)) {
-            return TestSequence.playerDamage(amount, HELD.get(victim), player.getUuid());
+        if (source.getAttacker() instanceof PlayerEntity player && targeted(victim)) {
+            return TestSequence.playerDamage(amount, TARGETS.get(victim), player.getUuid());
         }
         return amount;
     }
 
     void bind(UUID owner) {
-        HELD.put(target, owner);
-        target.setVelocity(Vec3d.ZERO);
-        target.velocityModified = true;
+        TARGETS.put(target, owner);
     }
 
     void unbind(UUID owner) {
-        if (owner.equals(HELD.get(target))) HELD.remove(target);
+        if (owner.equals(TARGETS.get(target))) TARGETS.remove(target);
     }
 
     public static final Identifier STRIDE = new Identifier(Basedefense.MOD_ID,"strength_stride");
@@ -97,6 +94,9 @@ public final class StrengthTest {
     private final SkillTimeline.Cursor contacts = TIMELINE.start();
     private int recoveryUntil = -1;
     private final LivingEntity target;
+    int targetId() { return target.getId(); }
+    Vec3d aim() { return target.getPos(); }
+    private double remainingPath;
     private final ServerWorld world;
     private final Vec3d axis;
     private final ItemStack weapon;
@@ -119,7 +119,7 @@ public final class StrengthTest {
             speed.addTemporaryModifier(new net.minecraft.entity.attribute.EntityAttributeModifier(BRACE,
                     "basedefense:strength_test", -1, net.minecraft.entity.attribute.EntityAttributeModifier.Operation.MULTIPLY_TOTAL));
         }
-        sound(p, ModSounds.TEST_LOAD, full ? 1.05f : .85f, 1);
+        sound(p, ModSounds.TEST_LOAD, full ? 1.7f : 1.45f, 1);
     }
 
     static void release(ServerPlayerEntity p) {
@@ -152,7 +152,6 @@ public final class StrengthTest {
         if (!CleaverCombat.holding(p)) return fail(p,"weapon");
         if (!CleaverCombat.canStartSkill(p) || !mobile(p) || !p.isOnGround() || p.isTouchingWater())
             return fail(p,"stance");
-        if (Spirit.get(p) + Skill.STRENGTH_TEST.spiritOnUse < Spirit.DAZE_BELOW) return fail(p,"spirit");
         Vec3d eye = p.getEyePos(), aim = p.getRotationVector();
         LivingEntity selected = null;
         double best = Double.MAX_VALUE;
@@ -167,8 +166,8 @@ public final class StrengthTest {
             if (score < best) { best=score; selected=e; }
         }
         if (selected == null) return fail(p,"target");
-        if (held(selected)) {
-            p.sendMessage(Text.literal("Этот противник уже захвачен другим игроком"),true);
+        if (targeted(selected)) {
+            p.sendMessage(Text.literal("Этот противник уже выбран другим игроком"),true);
             return null;
         }
         return new StrengthTest(p,selected);
@@ -182,27 +181,25 @@ public final class StrengthTest {
         LivingEntity e = target;
         if (e.getWorld()!=world || !eligible(p,e)
                 || p.squaredDistanceTo(e)>100 || Math.abs(p.getY()-e.getY())>2) return false;
-        if (t==20 || t==53 || t==75) {
+        if (t==BACK_A || t==BACK_B || t==BACK_C) {
             // Make space for the thrust without ever backing over a ledge.
-            double distance = t==53 ? 4.9 : 3.65;
-            double back = Math.min(t==53 ? 3.1 : 1.9, distance + e.getWidth()*.5 - p.distanceTo(e));
+            double distance = t==BACK_B ? 4.9 : 3.65;
+            double back = Math.min(t==BACK_B ? 3.1 : 1.9, distance + e.getWidth()*.5 - p.distanceTo(e));
             if (back>.15) begin(p,flat(e.getPos().subtract(p.getPos()),p).multiply(-back),-1);
-            if (t!=20) sound(p,ModSounds.CLEAVER_IGNITE,.64f,t==53?.86f:1.15f);
+            if (t!=BACK_A) sound(p,ModSounds.CLEAVER_IGNITE,.64f,t==BACK_B?.86f:1.15f);
         }
         for (int i=0;i<COUNT;i++) {
             if (t==launch(i)) {
-                Vec3d facing = axis.rotateY((float)Math.toRadians(ANGLE[i]));
-                Vec3d desired = e.getPos().subtract(facing.multiply(1.42+e.getWidth()*.5));
-                Vec3d diff = desired.subtract(p.getPos());
-                begin(p,new Vec3d(diff.x,0,diff.z),i);
+                begin(p,Vec3d.ZERO,i);
                 sound(p, i==3 ? ModSounds.TEST_DRIVE : ModSounds.TEST_CUT,
-                        i==1 || i==2 ? .72f : .94f, switch(i){case 1->1.26f;case 2->1.09f;case 4->.82f;default->1f;});
+                        i==1 || i==2 ? 1.4f : 1.75f, swingPitch(i));
             }
         }
         if (elapsed<duration) advance(p,e);
+        else face(p,e);
         int i=contacts.poll(t);
         if (i>=0) {
-            if (!inReach(p,e,3.65)) return false;
+            if (!inReach(p,e,3.65)) return true;
             Vec3d center = e.getBoundingBox().getCenter();
             if (i==0) {
                 for (LivingEntity other : world.getEntitiesByClass(LivingEntity.class,
@@ -214,8 +211,8 @@ public final class StrengthTest {
             boolean landed = strike(p,e,i);
             if (landed) {
                 mark(p,p.getPos().add(0,1,0),center,i+5);
-                sound(p,i==4 ? ModSounds.TEST_BREAK : ModSounds.CLEAVER_HIT,
-                        i==4 ? 1 : .55f, i==3 ? .76f : 1.1f);
+                sound(p,i==4 ? ModSounds.TEST_BREAK : ModSounds.TEST_HIT,
+                        i==4 ? 2.4f : 1.85f, impactPitch(i));
             }
             // Complete the follow-through even when the first cut kills the target.
             if (!e.isAlive() && i!=4) recoveryUntil=t+4;
@@ -243,7 +240,7 @@ public final class StrengthTest {
             if (i==0) SkillEffects.igniteTremor(e);
             if (i==3) SkillEffects.addTremor(e,STACKS);
             if (i==4) {
-                SkillEffects.provokeTremor(e,p,STACKS);
+                SkillEffects.provokeTremor(e,p);
                 if (e.isAlive()) SkillEffects.add(e,SkillEffects.VULNERABLE,2);
             }
         }
@@ -252,7 +249,8 @@ public final class StrengthTest {
 
     private void begin(ServerPlayerEntity p,Vec3d step,int index) {
         start=p.getPos();
-        delta=step.length()>7.6 ? step.normalize().multiply(7.6) : step;
+        delta=step;
+        remainingPath=7.6;
         stage=index;
         elapsed=0;
         duration=index<0 ? 5 : hit(index)-launch(index);
@@ -260,25 +258,32 @@ public final class StrengthTest {
 
     private void advance(ServerPlayerEntity p,LivingEntity e) {
         Vec3d from=p.getPos();
-        Vec3d next=start.add(delta.multiply(progress(elapsed++,duration)));
-        Vec3d step=new Vec3d(next.x-from.x,0,next.z-from.z);
-        if (p.isTouchingWater() || Math.abs(from.y-start.y)>.06 || step.length()>delta.length()*.50+.01) {
-            duration=0;
-            return;
-        }
+        Vec3d step;
+        if(stage<0) step=start.add(delta.multiply(progress(elapsed,duration))).subtract(from);
+        else step=pursue(from,e.getPos(),axis,stage,1.42+e.getWidth()*.5,elapsed,duration,remainingPath);
+        elapsed++;
+        step=new Vec3d(step.x,0,step.z);
+        remainingPath-=step.length();
+        Vec3d next=from.add(step);
+        if (p.isTouchingWater() || Math.abs(from.y-start.y)>.06 || step.lengthSquared()<1e-9) return;
         Vec3d to=CounterStep.sweep(world,p,from,step);
         if (to.squaredDistanceTo(next)>.004) duration=0;
         if (to.squaredDistanceTo(from)>1e-8) p.move(net.minecraft.entity.MovementType.SELF,to.subtract(from));
         Vec3d end=p.getPos();
-        Vec3d d=e.getPos().subtract(end);
+        face(p,e);
+        syncStride(p);
+        if (from.distanceTo(end)>.025) mark(p,from.add(0,.92,0),end.add(0,.92,0),stage);
+    }
+
+    private void face(ServerPlayerEntity p, LivingEntity e) {
+        Vec3d d=e.getPos().subtract(p.getPos());
+        if(d.horizontalLengthSquared()<.001)return;
         float yaw=(float)Math.toDegrees(Math.atan2(-d.x,d.z));
         p.setYaw(p.getYaw()+MathHelper.wrapDegrees(yaw-p.getYaw()));
         double aimY=e.getY()+e.getHeight()*.62;
         float pitch=(float)Math.toDegrees(Math.atan2(p.getEyeY()-.25-aimY,d.horizontalLength()));
         p.setPitch(p.getPitch()+MathHelper.clamp(MathHelper.clamp(pitch,-18,24)-p.getPitch(),-8,8));
         p.setHeadYaw(p.getYaw());
-        syncStride(p);
-        if (from.distanceTo(end)>.025) mark(p,from.add(0,.92,0),end.add(0,.92,0),stage);
     }
 
     static void syncStride(ServerPlayerEntity p) {

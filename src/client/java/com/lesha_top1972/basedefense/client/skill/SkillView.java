@@ -11,7 +11,8 @@ public final class SkillView {
     private static Perspective saved;
     private static Entity owner;
     private static float entryYaw;
-    private static net.minecraft.util.math.Vec3d last,previous;
+    private static net.minecraft.util.math.Vec3d anchor;
+    private static int target;
 
     private static void switchTo(MinecraftClient c,Perspective view) {
         if (c.options.getPerspective()==view) return;
@@ -22,12 +23,17 @@ public final class SkillView {
         }
     }
 
-    static void begin(MinecraftClient c) {
+    static void begin(MinecraftClient c,int foe,net.minecraft.util.math.Vec3d aim) {
         if (c.player==null || !c.player.isAlive() || c.player.isSpectator()) return;
         if (saved==null) saved=c.options.getPerspective();
         owner=c.player;
         entryYaw=owner.getYaw();
-        previous=last=owner.getPos();
+        target=foe;
+        anchor=aim==null?null:owner.getPos().lerp(aim,.5);
+        if(aim!=null) {
+            var d=aim.subtract(owner.getPos());
+            if(d.horizontalLengthSquared()>.001)entryYaw=(float)Math.toDegrees(Math.atan2(-d.x,d.z));
+        }
         switchTo(c,Perspective.THIRD_PERSON_BACK);
     }
 
@@ -36,8 +42,17 @@ public final class SkillView {
         if (owner!=c.player || c.world==null || !owner.isAlive() || owner.isSpectator()
                 || owner.getWorld()!=c.world || !SkillClient.casting(owner.getId())) end(c);
         else {
-            previous=last;
-            last=owner.getPos();
+            if(anchor!=null) {
+                Entity foe=c.world.getEntityById(target);
+                if(foe!=null && foe.isAlive()) {
+                    var d=foe.getPos().subtract(owner.getPos());
+                    float yaw=(float)Math.toDegrees(Math.atan2(-d.x,d.z));
+                    if(d.horizontalLengthSquared()>.001) {
+                        owner.setYaw(owner.getYaw()+net.minecraft.util.math.MathHelper.wrapDegrees(yaw-owner.getYaw()));
+                        c.player.setHeadYaw(owner.getYaw());
+                    }
+                }
+            }
             switchTo(c,Perspective.THIRD_PERSON_BACK);
         }
     }
@@ -46,33 +61,24 @@ public final class SkillView {
         if (saved!=null) switchTo(c,saved);
         saved=null;
         owner=null;
+        anchor=null;
     }
 
-    /** A delayed camera pivot lets the actor travel through the frame. Check the offset before clipping the boom. */
+    /** Fix the midpoint at cast start. Fall back to the player if a wall blocks the pivot. */
     public static net.minecraft.util.math.Vec3d pivot(Entity actor,float delta,float height) {
         var eye=actor.getLerpedPos(delta).add(0,height,0);
-        var lag=previous.lerp(last,delta).add(0,height,0);
-        double distance=eye.distanceTo(lag);
-        float t=SkillClient.testAge(actor.getId());
-        double offset=focus(t);
-        var target=distance<.001||distance>4?eye:eye.lerp(lag,Math.min(.78,.9/distance));
-        double heading=Math.toRadians(actor.getYaw(delta));
-        target=target.add(-Math.sin(heading)*offset,0,Math.cos(heading)*offset);
+        var target=anchor==null?eye:anchor.add(0,height,0);
         var ray=new net.minecraft.world.RaycastContext(eye,target,
                 net.minecraft.world.RaycastContext.ShapeType.VISUAL,
                 net.minecraft.world.RaycastContext.FluidHandling.NONE,actor);
         return actor.getWorld().raycast(ray).getType()==net.minecraft.util.hit.HitResult.Type.MISS?target:eye;
     }
 
-    static float focus(float t) {
-        return ease(t/12)*ease((TestSequence.LENGTH-t)/12)*(.68f+.75f*ease((t-52)/7)*ease((70-t)/6));
-    }
-
     /** Camera-only compression during the contact. No server clock or input slowdown. */
     static float compression(Score score,float t) {
         for(int h:score.hits) {
             float d=t-h;
-            if(d>=0 && d<3) return .034f*(1+score.at(Score.Lane.SHAKE,t))
+            if(d>=0 && d<3) return .034f*Math.max(0,score.at(Score.Lane.SHAKE,t))
                     *(ease(d/.48f)-ease((d-.48f)/2.52f));
         }
         return 0;
@@ -119,18 +125,6 @@ public final class SkillView {
     }
 
     static Shot frame(float t,float start,float facing,float look,float height) {
-        float weight=ease(t/10)*ease((TestSequence.LENGTH-t)/10);
-        float travel=0,impact=0;
-        for(int i=0;i<TestSequence.COUNT;i++) {
-            float d=t-TestSequence.hit(i);
-            travel+=ease((d+6)/5)*ease((3-d)/4);
-            impact+=ease((d+.5f)/1.5f)*ease((6-d)/5);
-        }
-        float orbit=-64-19*ease((t-30)/10)+25*ease((t-42)/11)-9*ease((t-62)/16);
-        float yaw=facing+weight*(float)Math.IEEEremainder(start+orbit-facing,360);
-        float high=ease((t-76)/6)*ease((89-t)/5);
-        float pitch=look+weight*(11+5*travel-4*impact-6*high-look);
-        return new Shot(yaw,pitch,height+weight*(1.17f+.22f*travel+.43f*high-height),
-                4+weight*(1.14f+.84f*travel-.31f*impact));
+        return new Shot(start-90,6,1.35f,8.5f);
     }
 }

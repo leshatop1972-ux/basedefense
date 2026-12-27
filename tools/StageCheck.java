@@ -48,6 +48,11 @@ public class StageCheck {
                 if(skill==Skill.STRENGTH_TEST)check(a.faces.size()>b.faces.size()+16);
             }
         }
+        var moving=new Score(Skill.STRENGTH_TEST);
+        for(int tick=0;tick<=moving.length;tick++){
+            check(new Rehearsal(moving,tick,480,270,0,0,5,true,true,false,true,true).framed);
+        }
+        check(!new Rehearsal(moving,0,480,270,0,0,.4f,false,false,false,false,true).framed);
         System.out.println("Studio checks passed");
         if(args.length==0)return;
         File dir=new File(args[0]);dir.mkdirs();
@@ -61,7 +66,7 @@ public class StageCheck {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
             g.setPaint(new GradientPaint(0,0,new Color(0x101421),0,432,new Color(0x242738)));
             g.fillRect(0,0,768,432);
-            var shot=new Rehearsal(s,t,768,432,-93,12,6.6f,!side,side,false,true);
+            var shot=new Rehearsal(s,t,768,432,-93,12,6.6f,!side,side,false,true,args.length>3 && args[3].equals("moving"));
             for(var f:shot.faces) {
                 int[] x=new int[4],y=new int[4];
                 for(int i=0;i<4;i++) {x[i]=Math.round(f.points()[i].x);y[i]=Math.round(f.points()[i].y);}

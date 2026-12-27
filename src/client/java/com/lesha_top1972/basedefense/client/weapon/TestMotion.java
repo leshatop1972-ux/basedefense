@@ -20,17 +20,17 @@ final class TestMotion {
         {24,-4,5,-9,-29,-75,-73, 20,28,6,1.05f,1},
         {27,-5,7,-11,-38,-66,-64, 24,40,10,1.19f,1},
         {29,-8,9,-6,-96,-27,-45, 33,55,13,1.02f,1},
-        {30.35f,-9,10,-6,-108,23,-35, 35,53,12,1.12f,1},
+        {30.35f,-9,10,-6,-127,30,-35, 37,60,12,1.12f,1},
         {32,-2,6,-12,0,0,-37, 27,-10,-5,1.07f,1},
-        {34,5,0,-9,97,-59,-56, -7,-55,-14,.35f,1},
+        {34,5,0,-9,114,-65,-56, -10,-61,-14,.35f,1},
         {36,6,0,-9,106,-59,-81, -6,-54,-13,.29f,1},
-        {39,5,1,-8,113,-43,-132, 13,-58,-12,.62f,1},
+        {39,5,1,-8,115,-46,-132, 12,-58,-12,.62f,1},
         {41,-1,6,-12,0,1,-146, 29,12,5,1.02f,1},
-        {43,-8,10,-6,-111,25,-123, 33,56,14,1.07f,1},
-        {46,-8,9,-6,-132,4,-48, 12,56,11,.68f,1},
+        {43,-8,10,-6,-128,30,-123, 36,61,14,1.07f,1},
+        {46,-8,9,-6,-148,4,-48, 10,62,11,.68f,1},
         {47.6f,-7,6,-8,-81,-5,-17, 14,38,7,.43f,1},
         {49,-2,6,-12,0,0,-12, 26,-16,-6,1.05f,1},
-        {51,6,7,-7,131,3,-24, 19,-63,-13,.85f,1},
+        {51,6,7,-7,146,3,-24, 20,-67,-13,.85f,1},
         {54,3,8,-8,62,13,-49, 14,-32,-6,.45f,1},
         {58,-6,8,-6,11,3,-88, 20,32,7,.62f,.16f},
         {62,-8,8,-5,-4,0,-90, 29,49,11,1.04f,0},
@@ -43,7 +43,7 @@ final class TestMotion {
         {82,-6,-2,-10,-64,-85,-87, -14,37,10,.25f,1},
         {84,-4,-3,-11,-18,-89,-91, -11,19,6,.41f,1},
         {86,-2,7,-12,0,9,-82, 39,-9,-5,1.13f,1},
-        {88,2,11,-9,43,31,-58, 43,-32,-11,1.23f,1},
+        {88,2,11,-9,61,36,-58, 46,-44,-11,1.23f,1},
         {91,3,10,-8,37,24,-55, 39,-32,-10,1.15f,1},
         {96,-4,6,-8,-30,-44,-43, 8,9,2,.21f,1},
         {99,-8,5,-6,-108,-48,-36, 0,29,4,.11f,.24f},
@@ -64,8 +64,8 @@ final class TestMotion {
         {97,.21f,-.32f,-.51f},{102,.30f,-.235f,-.43f}
     };
 
-    static float weight(float t) { return smooth(t/6)*(1-smooth((t-95)/7)); }
-    static float load(float t) { return pulse(t,4,28,32)+pulse(t,54,66,69)+pulse(t,75,84,86); }
+    static float weight(float t) { t=TestSequence.poseTime(t); return smooth(t/6)*(1-smooth((t-95)/7)); }
+    static float load(float t) { t=TestSequence.poseTime(t); return pulse(t,4,28,32)+pulse(t,54,66,69)+pulse(t,75,84,86); }
     static float fire(float t) {
         float k=0;
         for(int i=0;i<TestSequence.COUNT;i++)
@@ -110,14 +110,14 @@ final class TestMotion {
         {86,-.31f,0,0,0,0,14},{88,-.44f,-.1f,9,-4,7,-7},
         {92,-.38f,-.09f,6,-3,5,-5},{97,-.09f,.02f,1,1,-1,1},{102,0,0,0,0,0,0}
     };
-    static float[] camera(float t) { return sample(CAMERA,t); }
+    static float[] camera(float t) { return sample(CAMERA,TestSequence.poseTime(t)); }
 
     static float[] body(float t) {
         return body(t,Score.live(Skill.STRENGTH_TEST));
     }
     static float[] body(float time,Score score) {
         float t=phase(time,score);
-        float[] v=sample(BODY,t);
+        float[] v=sample(BODY,TestSequence.poseTime(t));
         float strain=load(t)*(float)(Math.sin(2.31*t)+.5*Math.sin(3.79*t));
         v[3]+=.14f*strain;
         v[5]+=.85f*strain;
@@ -126,19 +126,20 @@ final class TestMotion {
         return v;
     }
     static void view(FpAnim.Pose out,float t) {
-        float[] v=body(t),g=sample(GRIP,phase(t));
+        float[] v=body(t),g=sample(GRIP,TestSequence.poseTime(phase(t)));
         float force=load(t);
         out.g.set(g[1],g[2],g[3]+.006f*force*(float)Math.sin(t*2.31));
         // Move the shoulder girdle with the weapon instead of stretching the forearm at full reach.
         float swing=v[8]/56f, reach=cut(t);
-        float thrust=pulse(t,66,69,75);
-        out.ar.set(.3f+.065f*swing,-.42f+.08f*thrust+.13f*pulse(t,77,84,87),.082f+.09f*swing-.107f*reach-.068f*thrust+.026f*pulse(t,38,41.5f,44));
-        out.al.set(-.3f+.065f*swing,-.42f+.07f*pulse(t,77,84,87),.082f-.075f*swing-.085f*reach-.069f*pulse(t,48,51,54)+.07f*pulse(t,77,80,84));
+        float key=TestSequence.poseTime(t);
+        float thrust=pulse(key,66,69,75);
+        out.ar.set(.3f+.065f*swing,-.42f+.08f*thrust+.13f*pulse(key,77,84,87),.082f+.09f*swing-.107f*reach-.068f*thrust+.026f*pulse(key,38,41.5f,44)-.028f*pulse(key,37,39.5f,41));
+        out.al.set(-.3f+.065f*swing,-.42f+.07f*pulse(key,77,84,87),.082f-.075f*swing-.085f*reach-.069f*pulse(key,48,51,54)+.07f*pulse(key,77,80,84));
         // Foreshorten the outer arc for the hand lens. Keep the edge crossing the reticle on contact.
         float lens=weight(t);
         out.q.rotationZ((float)Math.PI).mul(direction(v[4]*(1-.33f*lens),v[5]*(1-.18f*lens),v[6]));
         Vector3f axis=out.q.transform(new Vector3f(0,1,0));
-        float release=pulse(t,56,68,76);
+        float release=pulse(key,56,68,76);
         out.lp.set(-.34f-.08f*release,-.54f+.31f*release,-.26f-.21f*release).lerp(new Vector3f(out.g).fma(-.249f,axis),v[11]);
         out.sq.set(out.q);
         out.la.set(-.65f,-.18f,-.74f).lerp(out.q.transform(new Vector3f(-.9f,.42f,0)),v[11]);

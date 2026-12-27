@@ -1,7 +1,6 @@
 package com.lesha_top1972.basedefense.mixin;
 
 import com.lesha_top1972.basedefense.effect.ModEffects;
-import com.lesha_top1972.basedefense.skill.StrengthTest;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.mob.MobEntity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,7 +15,7 @@ public abstract class MobEntityMixin {
     @Inject(method = "tryAttack", at = @At("HEAD"), cancellable = true)
     private void basedefense$frozenAttack(Entity target, CallbackInfoReturnable<Boolean> cir) {
         MobEntity mob = (MobEntity)(Object)this;
-        if (ModEffects.isFrozen(mob) || StrengthTest.held(mob)) {
+        if (ModEffects.isFrozen(mob)) {
             cir.setReturnValue(false);
         }
     }

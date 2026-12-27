@@ -15,7 +15,7 @@ import org.joml.Vector3f;
 /** Pose-driven foreground of the attack. Independent of hit confirmation and particle settings. */
 final class TigerSweep {
     private static final FpFx FX=new FpFx(new Identifier(Basedefense.MOD_ID,"textures/fx/skill_white.png"),.5f,.5f);
-    private static final float[] TILT={.64f,.83f,-.08f,0,-1.24f};
+    private static final float[] TILT={.93f,1.05f,-.26f,0,-1.33f};
     private TigerSweep() {}
 
     interface Canvas {
@@ -74,10 +74,11 @@ final class TigerSweep {
             float d=t-TestSequence.hit(i);
             float run=t-TestSequence.launch(i);
             if (i==0 || i>=3) {
-                float load=unit((t-(i==0?4:i==3?54:75))/(i==0?21f:i==3?9f:5f))*unit(1-run/4);
+                float load=unit((TestSequence.poseTime(t)-(i==0?4:i==3?54:75))/(i==0?21f:i==3?9f:5f))*unit(1-run/4);
                 if(load>0) charge(out,t,load,i);
             }
             if (d>=0 && d<8 && (i==0||i>=3)) rupture(out,i,d);
+            if(d>=0 && d<9) flare(out,i,d);
             float tail=2+2*score.at(Score.Lane.TRAIL,t);
             if(run>=0 && d<tail) wake(out,unit(run/1.2f)*unit((tail-d)/(tail+1)),i);
             if(d>=-3 && d<(i==4?9:6)) {
@@ -129,7 +130,7 @@ final class TigerSweep {
         float life=unit((d+3)/1.1f)*unit(1-(d-2)/(i==4?7:4));
         float head=Math.min(1.85f,d*(i==4?.47f:.60f));
         float tail=Math.max(-1.88f,head-3.22f*life);
-        float radius=(i==4?3.34f:i==0?2.95f:2.52f)+.055f*d;
+        float radius=(i==4?4.12f:i==0?3.55f:3.05f)+.055f*d;
         float[] black=ink(.9f*life),blood=red(.98f*life),light=gold(life);
         float[] transparent=ink(0);
         Vector3f inner=null,mid=null,edge=null,outer=null;
@@ -177,10 +178,23 @@ final class TigerSweep {
             Vector3f end=new Vector3f(x*r*.64f,start.y+k*(.65f+.28f*(j%5)),z*r*.68f-.28f);
             blade(vc,start,end,.068f*k*(float)Math.sin(Math.PI*u),dark,j%4==0?hot:blood);
         }
+        // Curl tongues of flame around the raised edge, then drive them down the thrust axis.
+        for(int j=0;j<14;j++) {
+            float u=(t*.109f+j*.381966f)%1, a=j*2.4f;
+            float r=.18f+.26f*(1-u), x=(float)Math.cos(a)*r;
+            float y=i==3?.95f:i==4?1.98f:1.25f;
+            float z=i==3?.52f+u*1.48f:.6f+.28f*u;
+            float flicker=k*(float)Math.sin(Math.PI*u);
+            var base=new Vector3f(x,y+(i==3?0:u),z+r*(float)Math.sin(a));
+            var tip=new Vector3f(base).add(.1f*x,(i==3?.48f:1.32f)*flicker,-flicker*(i==3?.93f:.28f));
+            blade(vc,base,tip,.18f*flicker,dark,blood);
+            blade(vc,base,new Vector3f(base).lerp(tip,.74f),.081f*flicker,blood,hot);
+        }
         if(k>.63f) {
             float h=i==4?2.03f:i==3?.85f:1.45f;
             float span=(k-.63f)*5;
             blade(vc,new Vector3f(-span-.4f,h,.42f),new Vector3f(1.6f*span,h,.42f),.045f*k,dark,hot);
+            blade(vc,new Vector3f(0,h,-span),new Vector3f(0,h,1.45f*span),.082f*k,blood,hot);
         }
     }
 
@@ -195,6 +209,31 @@ final class TigerSweep {
     }
 
     // Outward wave and broken ground, expanding from the blade crossing.
+    // Split the hot front into an ink silhouette, glowing fissures and late flying embers.
+    private static void flare(Canvas out,int i,float d) {
+        float life=unit(1-d/(i==4?9f:i==0||i==3?7f:5f));
+        if(life==0)return;
+        float size=(i==4?4.8f:i==3?3.9f:i==0?3.25f:2.45f)*(1-.84f*life*life*life);
+        var center=new Vector3f(0,i==4?.18f:1.07f,1.72f);
+        for(int j=0;j<27;j++){
+            float angle=j*2.39996f+i*.8f;
+            float y=(float)Math.sin(angle),z=(float)Math.cos(angle);
+            if(i==4)y=Math.abs(y)+.1f;
+            if(i==3){y*=.39f;z*=1.38f;}
+            var dir=new Vector3f(.24f*(j%5-2),y,z);
+            float reach=size*(.54f+.14f*(j%6));
+            var a=floor(new Vector3f(center).fma(reach*(1-life)*.92f,dir));
+            var b=floor(new Vector3f(center).fma(reach,dir));
+            float w=life*(j%3==0?.46f:.21f);
+            blade(out,a,b,w*1.45f,ink(0),ink(.95f*life));
+            blade(out,a,new Vector3f(a).lerp(b,.93f),w,red(.18f*life),red(life));
+            if(j%3!=1)blade(out,a,new Vector3f(a).lerp(b,.77f),w*.42f,red(0),gold(life));
+            var spark=new Vector3f(b).fma(.35f*d,dir);
+            spark.y-=.026f*d*d;
+            if(spark.y>.1f)blade(out,spark,new Vector3f(spark).fma(.32f,dir),.057f*life,red(life),gold(life));
+        }
+    }
+
     private static void rupture(Canvas out,int strike,float d) {
         float f=d/8, fade=(1-f)*(1-f);
         float r=(1-(1-f)*(1-f))*(strike==4?3.6f:2.5f)+.22f;

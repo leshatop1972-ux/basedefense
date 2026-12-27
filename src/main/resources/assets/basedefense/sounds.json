@@ -1,4 +1,5 @@
 {
+  "skill.strength_test.hit": {"sounds": ["basedefense:skill/strength_test/hit"], "subtitle": "subtitles.basedefense.strength_test.break"},
   "skill.strength_test.load": {"sounds": ["basedefense:skill/strength_test/load"], "subtitle": "subtitles.basedefense.strength_test.load"},
   "skill.strength_test.cut": {"sounds": ["basedefense:skill/strength_test/cut"], "subtitle": "subtitles.basedefense.strength_test.cut"},
   "skill.strength_test.drive": {"sounds": ["basedefense:skill/strength_test/drive"], "subtitle": "subtitles.basedefense.strength_test.drive"},

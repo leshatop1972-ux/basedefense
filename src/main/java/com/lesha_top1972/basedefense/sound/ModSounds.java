@@ -140,6 +140,7 @@ public final class ModSounds {
     }
 
     // Громовой тигр (tools/thunder_tiger_sounds.py)
+    public static final SoundEvent TEST_HIT = register("skill.strength_test.hit");
     public static final SoundEvent TEST_LOAD = register("skill.strength_test.load");
     public static final SoundEvent TEST_CUT = register("skill.strength_test.cut");
     public static final SoundEvent TEST_DRIVE = register("skill.strength_test.drive");

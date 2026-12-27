@@ -192,7 +192,7 @@ public final class CleaverMotion {
         float[] v=TestMotion.body(t,score);
         float support=TestMotion.weight(t);
         var step=KatanaMotion.step(v[10],support,0,v[11],false);
-        float heel=support*(.46f*TestMotion.load(t)+1.5f*TestMotion.cut(t)+.42f*KatanaMotion.pulse(t,26,29,32));
+        float heel=support*(.46f*TestMotion.load(t)+1.5f*TestMotion.cut(t)+.42f*KatanaMotion.pulse(com.lesha_top1972.basedefense.skill.TestSequence.poseTime(t),26,29,32));
         return new Sample(solve(v,12+step.drop(),0,armor?.75f:0,0,0),step.drop(),10*(float)Math.sin(step.angle()),
             heel,v[7]*DEG*.21f*support,v[6]*.0016f);
     }

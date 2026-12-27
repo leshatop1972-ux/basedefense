@@ -62,6 +62,7 @@ public final class Skills {
         /** «Блок‑Тремор»: тик начала контратаки (−1 — её нет), ударила ли уже, и кого бьёт. */
         public int counterStart = -1;
         StrengthTest test;
+        boolean pendingDaze;
         SkillTimeline.Cursor contacts;
         public UUID counterTarget;
         boolean steppedBack, lunged;
@@ -163,10 +164,11 @@ public final class Skills {
         }
         int duration = skill.cooldownTicks(FAST_CD.contains(p.getUuid()));
         cds.put(skill, now + duration);
+        ACTIVE.put(p.getUuid(), cast);
         if (skill.spiritOnUse != 0) {
+            cast.pendingDaze=skill.spiritOnUse<0 && Spirit.get(p)+skill.spiritOnUse<Spirit.DAZE_BELOW;
             Spirit.add(p, skill.spiritOnUse);
         }
-        ACTIVE.put(p.getUuid(), cast);
         if (cast.test != null) {
             cast.test.bind(p.getUuid());
             // Discard any impulse queued in the same tick before the server accepted the cast.
@@ -220,6 +222,7 @@ public final class Skills {
         ServerPlayerEntity p = server.getPlayerManager().getPlayer(id);
         if (a != null && p != null) {
             if (a.test!=null) StrengthTest.release(p);
+            if (a.pendingDaze && p.isAlive()) Spirit.daze(p);
             sendAnim(p, -1, 0);
         }
     }
@@ -273,6 +276,11 @@ public final class Skills {
         buf.writeVarInt(actor.getId());
         buf.writeVarInt(ordinal);
         buf.writeVarInt(remaining);
+        if(ordinal==Skill.STRENGTH_TEST.ordinal()) {
+            buf.writeVarInt(active(actor).test.targetId());
+            var point=active(actor).test.aim();
+            buf.writeDouble(point.x); buf.writeDouble(point.y); buf.writeDouble(point.z);
+        }
         ServerPlayNetworking.send(viewer,S2C_ANIM,buf);
     }
 

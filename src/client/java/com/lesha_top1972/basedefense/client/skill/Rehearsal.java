@@ -19,6 +19,51 @@ final class Rehearsal {
     private float yaw,pitch,zoom,turn,compression;
     private Vector3f pivot,root;
     private int ghost;
+    private boolean moving;
+    boolean framed=true;
+
+    private static Vector3f foe(float t,boolean moving) {
+        return moving?v(.68f*(float)Math.sin(t*.067),0,1.65f*(float)Math.sin(t*.078)):v(0,0,0);
+    }
+    private boolean visible(Vector3f center) {
+        for(int x:new int[]{-1,1})for(int z:new int[]{-1,1})for(int y:new int[]{0,2}){
+            var p=project(new Vector3f(center).add(.36f*x,y,.36f*z));
+            if(p.z<.1f || p.x<2 || p.x>width-2 || p.y<2 || p.y>height-2)return false;
+        }
+        return true;
+    }
+    private static Vector3f route(Score s,float t,boolean moving) {
+        if(s.skill!=Skill.STRENGTH_TEST) {
+            Vector3f p=v(0,0,-2.3f);
+            if(s.skill==Skill.BLOCK_TREMOR) {
+                p.z-=1.35f*smooth((t-8)/4);
+                p.z+=2.5f*smooth((t-13)/4);
+            }
+            return p.normalize(Math.max(.75f,p.length()+s.at(RUN,t)));
+        }
+        var axis=new net.minecraft.util.math.Vec3d(0,0,1);
+        var pos=axis.multiply(-2.3);
+        for(int i=0;i<TestSequence.COUNT;i++){
+            if(i==0||i>=3) {
+                int back=i==0?TestSequence.BACK_A:i==3?TestSequence.BACK_B:TestSequence.BACK_C;
+                var q=foe(back,moving);
+                var away=pos.subtract(q.x,0,q.z);
+                double step=Math.min(i==3?3.1:1.9,(i==3?5.2:3.95)-away.length());
+                if(step>.15)pos=pos.add(away.normalize().multiply(step*smooth((t-back)/5)));
+            }
+            int start=TestSequence.launch(i),duration=TestSequence.hit(i)-start;
+            double budget=7.6;
+            for(int k=0;k<duration && t>start+k;k++){
+                var q=foe(start+k,moving);
+                var step=TestSequence.pursue(pos,new net.minecraft.util.math.Vec3d(q.x,0,q.z),axis,i,1.72,k,duration,budget);
+                pos=pos.add(step.multiply(Math.min(1,t-start-k)));
+                budget-=step.length();
+            }
+        }
+        Vector3f p=v((float)pos.x,0,(float)pos.z);
+        Vector3f offset=new Vector3f(p).sub(foe(t,moving));
+        return offset.lengthSquared()<1e-6f?p:p.fma(s.at(RUN,t),offset.normalize());
+    }
     private List<Vector3f[]> capture;
 
     static List<Vector3f[]> silhouette(Score s,float t) {
@@ -34,39 +79,27 @@ final class Rehearsal {
     private static Vector3f v(float x,float y,float z){return new Vector3f(x,y,z);}
     private static float smooth(float t){t=Math.min(1,Math.max(0,t));return t*t*(3-2*t);}
     private static Vector3f mix(Vector3f a,Vector3f b,float t){return new Vector3f(a).lerp(b,t);}
-    private static Vector3f foot(float distance,float angle){return v(0,0,-distance).rotateY(angle*RAD);}
 
-    static Vector3f path(Score score,float t) {
-        Vector3f p=foot(2.3f,0);
-        if(score.skill==Skill.STRENGTH_TEST) {
-            float[] angles={-16,44,-43,0,31};
-            for(int i=0;i<5;i++) {
-                if(i==0||i>=3) {
-                    float f=smooth((t-(i==0?20:i==3?53:75))/5);
-                    p.lerp(new Vector3f(p).normalize(i==3?5.2f:3.95f),f);
-                }
-                int launch=TestSequence.launch(i);
-                p.lerp(foot(1.72f,angles[i]),smooth((t-launch)/(TestSequence.hit(i)-launch)));
-            }
-        } else if(score.skill==Skill.BLOCK_TREMOR) {
-            p.z-=1.35f*smooth((t-8)/4);
-            p.z+=2.5f*smooth((t-13)/4);
-        }
-        return p.normalize(Math.max(.75f,p.length()+score.at(RUN,t)));
+    static Vector3f path(Score s,float t) {
+        return route(s,t,false);
     }
 
     Rehearsal(Score s,float t,int width,int height,float orbit,float tilt,float distance,
               boolean auto,boolean armor,boolean ghosts,boolean fx) {
+        this(s,t,width,height,orbit,tilt,distance,auto,armor,ghosts,fx,false);
+    }
+    Rehearsal(Score s,float t,int width,int height,float orbit,float tilt,float distance,
+              boolean auto,boolean armor,boolean ghosts,boolean fx,boolean track) {
+        moving=track && s.skill==Skill.STRENGTH_TEST;
         this.width=width;this.height=height;score=s;armored=armor;
-        root=path(s,t);
+        root=route(s,t,moving);
         pivot=new Vector3f(root).mul(.72f).add(0,1.27f,0);
         if(auto) {
-            if (fx&&s.skill==Skill.STRENGTH_TEST) compression=SkillView.compression(s,t);
+            if(s.skill==Skill.STRENGTH_TEST)compression=SkillView.compression(s,t);
             var shot=SkillView.direct(s,t,0,0,10,1.62f);
             orbit=shot.yaw();tilt=shot.pitch();distance=shot.distance();
             pivot.set(root);
-            if(s.skill==Skill.STRENGTH_TEST) pivot.lerp(path(s,Math.max(0,t-1)),.78f)
-                    .sub(new Vector3f(root).normalize(SkillView.focus(t)));
+            if(s.skill==Skill.STRENGTH_TEST) pivot.set(0,0,-1.15f);
             pivot.y+=shot.height();
         }
         yaw=orbit*RAD;pitch=tilt*RAD;zoom=distance;
@@ -75,7 +108,8 @@ final class Rehearsal {
             quad(v(j,0,-9),v(j+r,0,-9),v(j+r,0,3),v(j,0,3),0x554b6076);
             quad(v(-8,0,j-3),v(8,0,j-3),v(8,0,j-3+r),v(-8,0,j-3+r),0x554b6076);
         }
-        root=v(0,0,0);turn=0;
+        framed=visible(root)&&visible(foe(t,moving));
+        root=foe(t,moving);turn=0;
         boolean hit=false;
         for(int h:s.hits) if(t>=h && t<h+2) hit=true;
         int target=hit?0xfffac773:0xff804345;
@@ -145,8 +179,12 @@ final class Rehearsal {
         if(capture==null&&ghost==0) handles.put(lane,project(model(p)));
     }
     private void actor(float t) {
-        root=path(score,t);turn=(float)Math.atan2(-root.x,-root.z);
-        if(capture!=null){root.zero();turn=0;}
+        if(capture!=null){root=v(0,0,0);turn=0;}
+        else {
+            root=route(score,t,moving);
+            var direction=foe(t,moving).sub(root);
+            turn=(float)Math.atan2(direction.x,direction.z);
+        }
         var st=new SkillRig.St();
         Matrix3f chest;
         Vector3f neck,hip;

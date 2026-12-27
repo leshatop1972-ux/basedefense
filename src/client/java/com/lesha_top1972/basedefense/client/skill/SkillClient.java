@@ -95,6 +95,8 @@ public final class SkillClient {
             int id = buf.readVarInt();
             int skill = buf.readVarInt();
             int duration = buf.readVarInt();
+            int foe=skill==Skill.STRENGTH_TEST.ordinal()?buf.readVarInt():-1;
+            var aim=foe<0?null:new net.minecraft.util.math.Vec3d(buf.readDouble(),buf.readDouble(),buf.readDouble());
             client.execute(() -> {
                 if (skill < 0) {
                     Anim a = ANIMS.get(id);
@@ -106,7 +108,7 @@ public final class SkillClient {
                     if (client.player != null && client.player.getId()==id) MotionStudio.stop();
                     int elapsed=skill==Skill.STRENGTH_TEST.ordinal()?Math.max(0,Skill.STRENGTH_TEST.duration-duration):0;
                     ANIMS.put(id, new Anim(skill, ticks-elapsed, ticks + duration));
-                    if (client.player!=null && id==client.player.getId()) SkillView.begin(client);
+                    if (client.player!=null && id==client.player.getId()) SkillView.begin(client,foe,aim);
                     if (skill == Skill.STRENGTH_TEST.ordinal() && client.player != null && client.player.getId() == id) {
                         client.player.setVelocity(net.minecraft.util.math.Vec3d.ZERO);
                     }

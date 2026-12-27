@@ -43,7 +43,7 @@ public final class CleaverMotionCheck {
             }
         }
         float lastPhase=0;
-        for(int j=1;j<=10200;j++) {
+        for(int j=1;j<=com.lesha_top1972.basedefense.skill.TestSequence.LENGTH*100;j++) {
             float t=j*.01f;
             float phase=TestMotion.phase(t);
             check(phase>lastPhase && phase-lastPhase<.02f,"swing clock");
@@ -61,7 +61,7 @@ public final class CleaverMotionCheck {
         var pose=new com.lesha_top1972.basedefense.client.weapon.fp.FpAnim.Pose();
         for(boolean right:new boolean[]{true,false}) {
             Vector3f elbow=null;
-            for(int j=0;j<=10200;j++) {
+            for(int j=0;j<=com.lesha_top1972.basedefense.skill.TestSequence.LENGTH*100;j++) {
                 TestMotion.view(pose,j*.01f);
                 var arm=ArmRig.solve(right?pose.ar:pose.al,right?pose.g:pose.lp,
                         right?pose.q.transform(new Vector3f(ArmRig.H0)):pose.la,
@@ -74,7 +74,7 @@ public final class CleaverMotionCheck {
         }
         for(float armor:new float[]{0,.75f}) {
             Rig previous=null;
-            for(int j=0;j<=10200;j++){
+            for(int j=0;j<=com.lesha_top1972.basedefense.skill.TestSequence.LENGTH*100;j++){
                 float t=j*.01f;
                 try {
                     Rig rig=checkPose(TestMotion.body(t),armor,0);

@@ -99,7 +99,7 @@ public final class SkillMotionCheck {
         for (int tick=0;tick<=TestSequence.LENGTH*10;tick++) {
             float time=tick*.1f;
             var shot=SkillView.frame(time,175,175,0,1.62f);
-            require(shot.distance()>=4 && shot.distance()<6 && Math.abs(shot.pitch())<18,"camera framing");
+            require(shot.equals(new SkillView.Shot(85,6,1.35f,8.5f)),"camera framing");
             if(time>=15 && time<=90) {
                 var flank=SkillView.frame(time,175,132,0,1.62f);
                 require(Math.abs(shot.yaw()-flank.yaw())<.001,"stable line of action");
@@ -112,6 +112,17 @@ public final class SkillMotionCheck {
                 require(start.distance(finish)>4.8f && TigerSweep.point(stage,0,2.5f,0).z>2.5f,"sweep span");
             }
             int length=TestSequence.hit(stage)-TestSequence.launch(stage);
+            Vec3d from=new Vec3d(0,0,-3), axis=new Vec3d(0,0,1);
+            double budget=7.6;
+            for(int k=0;k<length;k++){
+                var goal=new Vec3d(.13*k,1,.08*k);
+                var step=TestSequence.pursue(from,goal,axis,stage,1.72,k,length,budget);
+                require(step.y==0 && step.length()<=1.420001,"bounded pursuit");
+                from=from.add(step);budget-=step.length();
+                if(k==length-1)require(Math.abs(from.subtract(goal).horizontalLength()-1.72)<.001,"moving target");
+            }
+            require(TestSequence.pursue(from,axis.multiply(80),axis,stage,1.72,length-1,length,.2).length()<=.20001,"escape");
+            require(TestSequence.poseTime(TestSequence.hit(stage))==new int[]{32,41,49,69,86}[stage],"pose alignment");
             require(length==(stage==1 || stage==2?5:6),"stride length");
             double previous=0;
             for(int j=0;j<length;j++) {

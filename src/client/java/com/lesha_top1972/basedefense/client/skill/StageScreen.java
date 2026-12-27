@@ -22,6 +22,7 @@ final class StageScreen extends Screen {
     private Score.Lane lane=X;
     private Rehearsal scene;
     private float t,start,end,speed=1,yaw=58,pitch=14,zoom=5;
+    private boolean moving;
     private boolean play=true,auto=true,armor,ghost,fx=true,audio,handles;
     private long last;
     private int scroll,drag,moveKey;
@@ -73,22 +74,23 @@ final class StageScreen extends Screen {
         if(!audio||client.player==null||client.world==null)return;
         if(s.skill==Skill.STRENGTH_TEST){
             if(a==0 && b>0)cue(ModSounds.TEST_LOAD,0);
-            for(int tick:new int[]{53,75})if(a<tick && b>=tick)cue(ModSounds.CLEAVER_IGNITE,tick);
+            for(int tick:new int[]{TestSequence.BACK_B,TestSequence.BACK_C})if(a<tick && b>=tick)cue(ModSounds.CLEAVER_IGNITE,tick);
         }
         for(int i=0;i<s.hits.length;i++){
             int hit=s.hits[i];
             if(s.skill==Skill.STRENGTH_TEST) {
                 int launch=TestSequence.launch(i);
-                if(a<launch && b>=launch) cue(i==3?ModSounds.TEST_DRIVE:ModSounds.TEST_CUT,launch);
+                if(a<launch && b>=launch) cue(i==3?ModSounds.TEST_DRIVE:ModSounds.TEST_CUT,launch,TestSequence.swingPitch(i));
             }
             if(a<hit && b>=hit)cue(s.skill==Skill.BLOCK_TREMOR?SoundEvents.ENTITY_PLAYER_ATTACK_STRONG:
-                    i==4?ModSounds.TEST_BREAK:ModSounds.CLEAVER_HIT,hit);
+                    i==4?ModSounds.TEST_BREAK:ModSounds.TEST_HIT,hit,s.skill==Skill.STRENGTH_TEST?TestSequence.impactPitch(i):1);
         }
     }
-    private void cue(net.minecraft.sound.SoundEvent ev,float tick){
+    private void cue(net.minecraft.sound.SoundEvent ev,float tick){cue(ev,tick,1);}
+    private void cue(net.minecraft.sound.SoundEvent ev,float tick,float pitch){
         var p=client.player;
         client.world.playSound(p.getX(),p.getY(),p.getZ(),ev,net.minecraft.sound.SoundCategory.PLAYERS,
-                .55f*(1+s.at(VOLUME,tick)),1,false);
+                .77f*(1+s.at(VOLUME,tick)),pitch,false);
     }
     private void advance(){
         long now=System.nanoTime();
@@ -116,7 +118,7 @@ final class StageScreen extends Screen {
         c.getMatrices().pop();
     }
     private void scene(DrawContext c) {
-        scene=new Rehearsal(s,t,boxW(),boxH(),yaw,pitch,zoom,auto,armor,ghost,fx);
+        scene=new Rehearsal(s,t,boxW(),boxH(),yaw,pitch,zoom,auto,armor,ghost,fx,moving);
         c.enableScissor(0,TOP,boxW(),TOP+boxH());
         c.fillGradient(0,TOP,boxW(),TOP+boxH(),0xff101421,0xff262c3d);
         c.draw();
@@ -138,6 +140,7 @@ final class StageScreen extends Screen {
             c.fill(x-2,y-2,x+3,y+3,l==lane?0xffffac57:0xff7df6ea);
         });
         if(handles && boxW()>220) label(c,"ЛКМ — сустав   Shift — глубина",6,TOP+5,0xffb4c6d9);
+        if(s.skill==Skill.STRENGTH_TEST)label(c,scene.framed?"В кадре  ·  Tab к удару":"Выход за кадр",6,TOP+boxH()-13,scene.framed?0xff73e2bd:0xffff735f);
         c.disableScissor();
     }
     @Override public void render(DrawContext c,int mx,int my,float delta) {
@@ -148,7 +151,7 @@ final class StageScreen extends Screen {
         btn(c,a+2,2,a,"Блок-тремор",s.skill==Skill.BLOCK_TREMOR,()->select(Skill.BLOCK_TREMOR));
         btn(c,2*a+2,2,a,"Тесак",s.skill==Skill.STRENGTH_TEST,()->select(Skill.STRENGTH_TEST));
         btn(c,3*a+2,2,a-4,"Применить",false,this::apply);
-        int w=(width-4)/7;
+        int w=(width-4)/(s.skill==Skill.STRENGTH_TEST?8:7);
         btn(c,2,21,w,play?"Пауза":"Пуск",play,this::toggle);
         btn(c,2+w,21,w,"×"+speed,false,()->{rate=(rate+1)%RATES.length;speed=RATES[rate];});
         btn(c,2+2*w,21,w,"Камера",auto,()->auto=!auto);
@@ -156,6 +159,7 @@ final class StageScreen extends Screen {
         btn(c,2+4*w,21,w,"Тени",ghost,()->ghost=!ghost);
         btn(c,2+5*w,21,w,"FX",fx,()->fx=!fx);
         btn(c,2+6*w,21,w,"Звук",audio,()->audio=!audio);
+        if(s.skill==Skill.STRENGTH_TEST)btn(c,2+7*w,21,w,"Бег",moving,()->moving=!moving);
         scene(c);
         int x=boxW()+3;
         btn(c,x,TOP,SIDE-5,"Суставы",handles,()->{handles=!handles;play=false;});
@@ -260,6 +264,15 @@ final class StageScreen extends Screen {
                 catch(IllegalArgumentException ex){status="Неверные ключи";}
                 return true;
             }
+        }
+        if(code==GLFW.GLFW_KEY_TAB && s.hits.length>0){
+            boolean back=hasShiftDown();
+            int next=back?s.hits[s.hits.length-1]:s.hits[0];
+            for(int i=0;i<s.hits.length;i++){
+                int h=s.hits[back?s.hits.length-1-i:i];
+                if(back?h<t:h>t){next=h;break;}
+            }
+            seek(next);return true;
         }
         if(code==GLFW.GLFW_KEY_SPACE){toggle();return true;}
         if(code==GLFW.GLFW_KEY_LEFT||code==GLFW.GLFW_KEY_RIGHT){

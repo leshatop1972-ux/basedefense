@@ -165,10 +165,7 @@ public final class SkillEffects {
      * @return сработала ли провокация
      */
     public static boolean provokeTremor(LivingEntity target, LivingEntity source) {
-        return provokeTremor(target, source, PROVOKE_COST);
-    }
-
-    static boolean provokeTremor(LivingEntity target, LivingEntity source, int cost) {
+        int cost=PROVOKE_COST;
         int t = tremorOf(target);
         if (cost <= 0 || t < cost || !target.isAlive()) {
             return false;

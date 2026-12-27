@@ -44,7 +44,7 @@ public final class Spirit {
     }
 
     public static void init() {
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> sync(handler.player));
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> set(handler.player,get(handler.player)));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> DAZE_UNTIL.remove(handler.player.getUuid()));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             DAZE_UNTIL.remove(newPlayer.getUuid());
@@ -68,11 +68,16 @@ public final class Spirit {
             st.value.put(p.getUuid(), clamped);
             st.markDirty();
         }
-        if (clamped < DAZE_BELOW && !DAZE_UNTIL.containsKey(p.getUuid())) {       // мгновенное оглушение
+        Skills.Active cast=Skills.active(p);
+        if (clamped < DAZE_BELOW && (cast==null || !cast.pendingDaze)) daze(p);
+        sync(p);
+    }
+
+    static void daze(ServerPlayerEntity p) {
+        if (!DAZE_UNTIL.containsKey(p.getUuid())) {
             p.addStatusEffect(new StatusEffectInstance(SkillEffects.DAZE, DAZE_TICKS, 0, false, false, true));
             DAZE_UNTIL.put(p.getUuid(), p.getServer().getTicks() + DAZE_TICKS);
         }
-        sync(p);
     }
 
     public static String[] loadout(ServerPlayerEntity p) {

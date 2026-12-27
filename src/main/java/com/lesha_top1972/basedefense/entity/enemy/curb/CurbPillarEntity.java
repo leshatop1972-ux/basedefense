@@ -100,13 +100,13 @@ public class CurbPillarEntity extends Entity {
                 }
                 // A forced rider can be several blocks away. Do not move them, or build inside a braced player.
                 if (!s.getEntitiesByClass(LivingEntity.class, new Box(p),
-                        e -> StrengthTest.braced(e) || StrengthTest.held(e)).isEmpty()) {
+                        e -> StrengthTest.braced(e)).isEmpty()) {
                     this.phase = 1;
                     this.timer = 0;
                     return;
                 }
                 for (LivingEntity e : lift) {
-                    if (StrengthTest.braced(e) || StrengthTest.held(e)) continue;
+                    if (StrengthTest.braced(e)) continue;
                     e.requestTeleport(this.base.getX() + 0.5, top + 0.01, this.base.getZ() + 0.5);   // на середину столба
                     e.setVelocity(0, 0, 0);
                     e.velocityModified = true;

@@ -48,6 +48,7 @@ public abstract class CameraMixin {
                     setPos(pivot.x,pivot.y,pivot.z);
                     setRotation(shot.yaw(),shot.pitch());
                     moveBy(-clipToSpace(shot.distance()),0,0);
+                    if(com.lesha_top1972.basedefense.client.skill.SkillClient.testAge(focusedEntity.getId())>=0) return;
                 }
             }
             var origin = getPos();
