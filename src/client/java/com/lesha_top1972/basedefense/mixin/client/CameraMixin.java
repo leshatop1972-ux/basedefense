@@ -40,15 +40,13 @@ public abstract class CameraMixin {
         float dp = CameraShake.pitch(tickDelta);
         if (!inverseView && focusedEntity != null && focusedEntity == net.minecraft.client.MinecraftClient.getInstance().player) {
             if (thirdPerson) {
-                var shot=com.lesha_top1972.basedefense.client.skill.SkillView.shot(focusedEntity);
+                var shot=com.lesha_top1972.basedefense.client.skill.SkillView.view(focusedEntity,tickDelta);
                 if (shot!=null) {
-                    var pivot=com.lesha_top1972.basedefense.client.skill.SkillClient.testAge(focusedEntity.getId())>=0
-                            ?com.lesha_top1972.basedefense.client.skill.SkillView.pivot(focusedEntity,tickDelta,shot.height())
-                            :focusedEntity.getLerpedPos(tickDelta).add(0,shot.height(),0);
+                    var pivot=shot.pivot();
                     setPos(pivot.x,pivot.y,pivot.z);
                     setRotation(shot.yaw(),shot.pitch());
                     moveBy(-clipToSpace(shot.distance()),0,0);
-                    if(com.lesha_top1972.basedefense.client.skill.SkillClient.testAge(focusedEntity.getId())>=0) return;
+                    if(shot.cinematic()) return;
                 }
             }
             var origin = getPos();

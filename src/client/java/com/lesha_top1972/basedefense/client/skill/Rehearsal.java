@@ -5,6 +5,7 @@ import com.lesha_top1972.basedefense.skill.Skill;
 import com.lesha_top1972.basedefense.skill.TestSequence;
 import org.joml.Matrix3f;
 import org.joml.Vector3f;
+import net.minecraft.util.math.Vec3d;
 import java.util.*;
 import static com.lesha_top1972.basedefense.client.skill.Score.Lane.*;
 
@@ -99,13 +100,21 @@ final class Rehearsal {
         this.width=width;this.height=height;score=s;armored=armor;
         root=route(s,t,moving);
         pivot=new Vector3f(root).mul(.72f).add(0,1.27f,0);
-        if(auto) {
-            if(s.skill==Skill.STRENGTH_TEST)compression=SkillView.compression(s,t);
-            var shot=SkillView.direct(s,t,0,0,10,1.62f);
+        if(auto && s.skill==Skill.STRENGTH_TEST) {
+            compression=SkillView.compression(s,t)*MotionStudio.cameraStrength();
+            float prior=Math.max(0,t-2);
+            var past=route(s,prior,moving).lerp(foe(prior,moving),.5f);
+            var a=new Vec3d(root.x,root.y,root.z);
+            var f=foe(t,moving);
+            var b=new Vec3d(f.x,f.y,f.z);
+            var lag=TigerCamera.lag(a,b,new Vec3d(past.x,past.y,past.z));
+            var shot=TigerCamera.compose(s,t,0,-1,0,a,b,lag,1.9,.6,.625,width/(double)height,MotionStudio.cameraStrength());
             orbit=shot.yaw();tilt=shot.pitch();distance=shot.distance();
-            pivot.set(root);
-            if(s.skill==Skill.STRENGTH_TEST) pivot.set(0,0,-1.15f);
-            pivot.y+=shot.height();
+            pivot.set((float)shot.pivot().x,(float)shot.pivot().y,(float)shot.pivot().z);
+        } else if(auto) {
+            var shot=SkillView.direct(s,t,0,10,1.62f);
+            orbit=shot.yaw();tilt=shot.pitch();distance=shot.distance();
+            pivot.set(root).add(0,shot.height(),0);
         }
         yaw=orbit*RAD;pitch=tilt*RAD;zoom=distance;
         for(int j=-7;j<=7;j++) {

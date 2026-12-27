@@ -1,6 +1,7 @@
 package com.lesha_top1972.basedefense.mixin.client;
 
 import com.lesha_top1972.basedefense.client.artifact.ArtifactClient;
+import com.lesha_top1972.basedefense.client.skill.SkillClient;
 import com.lesha_top1972.basedefense.client.weapon.BloodSwordClient;
 import com.lesha_top1972.basedefense.client.weapon.CleaverClient;
 import com.lesha_top1972.basedefense.client.weapon.KatanaClient;
@@ -19,6 +20,11 @@ public abstract class AbstractClientPlayerEntityMixin {
     @Inject(method = "getFovMultiplier", at = @At("RETURN"), cancellable = true)
     private void basedefense$frozenFov(CallbackInfoReturnable<Float> cir) {
         AbstractClientPlayerEntity self = (AbstractClientPlayerEntity) (Object) this;
+        // Bracing sets movement speed to zero. Keep the lens matched to the framing calculation.
+        if (self == MinecraftClient.getInstance().player && SkillClient.testAge(self.getId()) >= 0) {
+            cir.setReturnValue(1.0f);
+            return;
+        }
         if (ModEffects.isFrozen(self) || self == MinecraftClient.getInstance().player && BloodSwordClient.localBusy()) {
             cir.setReturnValue(1.0f);
         }

@@ -4,6 +4,9 @@ import com.lesha_top1972.basedefense.skill.TestSequence;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.Perspective;
 import net.minecraft.entity.Entity;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.RaycastContext;
+import com.lesha_top1972.basedefense.skill.Skill;
 
 /** Only a server-confirmed local cast owns the view. Never change another player's perspective. */
 public final class SkillView {
@@ -11,7 +14,11 @@ public final class SkillView {
     private static Perspective saved;
     private static Entity owner;
     private static float entryYaw;
-    private static net.minecraft.util.math.Vec3d anchor;
+    private static Vec3d lastFoe;
+    private static final Vec3d[] history=new Vec3d[4];
+    private static int side;
+    private static float avoidance,previousAvoidance,requested;
+    private static double foeWidth,foeHeight;
     private static int target;
 
     private static void switchTo(MinecraftClient c,Perspective view) {
@@ -29,10 +36,16 @@ public final class SkillView {
         owner=c.player;
         entryYaw=owner.getYaw();
         target=foe;
-        anchor=aim==null?null:owner.getPos().lerp(aim,.5);
+        lastFoe=aim;
         if(aim!=null) {
             var d=aim.subtract(owner.getPos());
             if(d.horizontalLengthSquared()>.001)entryYaw=(float)Math.toDegrees(Math.atan2(-d.x,d.z));
+            Vec3d mid=owner.getPos().lerp(aim,.5);
+            java.util.Arrays.fill(history,mid);
+            Vec3d center=mid.add(0,1.25,0);
+            side=clearance(center,entryYaw+74,6)>clearance(center,entryYaw-74,6)+.85?1:-1;
+            avoidance=previousAvoidance=requested=0;
+            foeWidth=.6;foeHeight=1.9;
         }
         switchTo(c,Perspective.THIRD_PERSON_BACK);
     }
@@ -40,11 +53,14 @@ public final class SkillView {
     static void tick(MinecraftClient c) {
         if (saved==null) return;
         if (owner!=c.player || c.world==null || !owner.isAlive() || owner.isSpectator()
-                || owner.getWorld()!=c.world || !SkillClient.casting(owner.getId())) end(c);
+                || owner.getWorld()!=c.world || !SkillClient.casting(owner.getId())
+                || (lastFoe!=null && SkillClient.testAge(owner.getId())<0)) end(c);
         else {
-            if(anchor!=null) {
+            if(lastFoe!=null) {
                 Entity foe=c.world.getEntityById(target);
                 if(foe!=null && foe.isAlive()) {
+                    lastFoe=foe.getPos();
+                    foeWidth=foe.getWidth(); foeHeight=foe.getHeight();
                     var d=foe.getPos().subtract(owner.getPos());
                     float yaw=(float)Math.toDegrees(Math.atan2(-d.x,d.z));
                     if(d.horizontalLengthSquared()>.001) {
@@ -52,6 +68,15 @@ public final class SkillView {
                         c.player.setHeadYaw(owner.getYaw());
                     }
                 }
+                System.arraycopy(history,0,history,1,3);
+                history[0]=owner.getPos().lerp(lastFoe,.5);
+                previousAvoidance=avoidance;
+                float time=SkillClient.testAge(owner.getId());
+                if(time>=0 && owner.age%3==0) {
+                    var base=compose(c,time,1,0);
+                    steer(base);
+                }
+                avoidance+=Math.max(-4,Math.min(4,(requested-avoidance)*.32f));
             }
             switchTo(c,Perspective.THIRD_PERSON_BACK);
         }
@@ -61,24 +86,65 @@ public final class SkillView {
         if (saved!=null) switchTo(c,saved);
         saved=null;
         owner=null;
-        anchor=null;
+        lastFoe=null;
     }
 
-    /** Fix the midpoint at cast start. Fall back to the player if a wall blocks the pivot. */
-    public static net.minecraft.util.math.Vec3d pivot(Entity actor,float delta,float height) {
-        var eye=actor.getLerpedPos(delta).add(0,height,0);
-        var target=anchor==null?eye:anchor.add(0,height,0);
-        var ray=new net.minecraft.world.RaycastContext(eye,target,
-                net.minecraft.world.RaycastContext.ShapeType.VISUAL,
-                net.minecraft.world.RaycastContext.FluidHandling.NONE,actor);
-        return actor.getWorld().raycast(ray).getType()==net.minecraft.util.hit.HitResult.Type.MISS?target:eye;
+    private static double clearance(Vec3d center,float yaw,float pitch) {
+        Vec3d end=center.subtract(Vec3d.fromPolar(pitch,yaw).multiply(9));
+        return center.distanceTo(owner.getWorld().raycast(new RaycastContext(center,end,
+                RaycastContext.ShapeType.VISUAL,RaycastContext.FluidHandling.NONE,owner)).getPos());
+    }
+
+    // Keep the chosen side. Prefer a small detour to cutting through a wall or flipping the scene.
+    private static void steer(TigerCamera.Frame base) {
+        double main=clearance(base.pivot(),base.yaw(),base.pitch());
+        if(main>=base.distance()-.25) {requested=0;return;}
+        float best=0;
+        double room=main;
+        for(int offset:new int[]{-26,26,-43,43}) {
+            double free=Math.min(base.distance(),clearance(base.pivot(),base.yaw()+offset,base.pitch()));
+            if(free>room+.7) {room=free;best=offset;}
+        }
+        requested=best;
+    }
+
+    private static TigerCamera.Frame compose(MinecraftClient c,float t,float delta,float turn) {
+        Entity e=c.world.getEntityById(target);
+        Vec3d foe=e!=null && e.isAlive()?e.getLerpedPos(delta):lastFoe;
+        Vec3d actor=owner.getLerpedPos(delta);
+        Vec3d lag=TigerCamera.lag(actor,foe,history[3].lerp(history[2],delta));
+        var window=c.getWindow();
+        double aspect=window.getFramebufferWidth()/(double)Math.max(1,window.getFramebufferHeight());
+        return TigerCamera.compose(Score.live(Skill.STRENGTH_TEST),t,entryYaw,side,turn,actor,foe,lag,
+                foeHeight,foeWidth,Math.tan(Math.toRadians(c.options.getFov().getValue()*.5)),Math.max(.4,aspect),MotionStudio.cameraStrength());
+    }
+
+    public record View(Vec3d pivot,float yaw,float pitch,float distance,boolean cinematic) {}
+    public static View view(Entity actor,float delta) {
+        if(owner!=actor)return null;
+        Vec3d eye=actor.getLerpedPos(delta).add(0,actor.getStandingEyeHeight(),0);
+        if(lastFoe==null) {
+            var shot=shot(actor);
+            return shot==null?null:new View(eye,shot.yaw,shot.pitch,shot.distance,false);
+        }
+        float t=SkillClient.testAge(actor.getId());
+        if(t<0)return null;
+        var scene=compose(MinecraftClient.getInstance(),t,delta,previousAvoidance+(avoidance-previousAvoidance)*delta);
+        boolean front=saved==Perspective.THIRD_PERSON_FRONT;
+        var frame=TigerCamera.transition(scene,t,eye,actor.getYaw(delta)+(front?180:0),
+                actor.getPitch(delta)*(front?-1:1),saved.isFirstPerson()?1.15f:4);
+        var ray=new RaycastContext(eye,frame.pivot(),RaycastContext.ShapeType.VISUAL,
+                RaycastContext.FluidHandling.NONE,actor);
+        var hit=actor.getWorld().raycast(ray);
+        Vec3d center=hit.getType()==net.minecraft.util.hit.HitResult.Type.MISS?frame.pivot():hit.getPos().lerp(eye,.1);
+        return new View(center,frame.yaw(),frame.pitch(),frame.distance(),true);
     }
 
     /** Camera-only compression during the contact. No server clock or input slowdown. */
     static float compression(Score score,float t) {
         for(int h:score.hits) {
             float d=t-h;
-            if(d>=0 && d<3) return .034f*Math.max(0,score.at(Score.Lane.SHAKE,t))
+            if(d>=0 && d<3) return .034f*Math.max(0,(h==TestSequence.hit(4)?.78f:.28f)+score.at(Score.Lane.SHAKE,t))
                     *(ease(d/.48f)-ease((d-.48f)/2.52f));
         }
         return 0;
@@ -88,7 +154,7 @@ public final class SkillView {
         float t=SkillClient.testAge(owner.getId());
         if(t<0)return;
         var scale=MinecraftClient.getInstance().options.getFovEffectScale().getValue();
-        float k=compression(Score.live(com.lesha_top1972.basedefense.skill.Skill.STRENGTH_TEST),t)*scale.floatValue();
+        float k=compression(Score.live(com.lesha_top1972.basedefense.skill.Skill.STRENGTH_TEST),t)*scale.floatValue()*MotionStudio.cameraStrength();
         if(k>0) matrices.scale(1+k,1-k*.53f,1);
     }
 
@@ -99,7 +165,7 @@ public final class SkillView {
     }
 
     // Keep a stable line of action while the fighter changes flanks. Don't spin with every turn.
-    public static Shot shot(Entity actor) {
+    private static Shot shot(Entity actor) {
         if (owner!=actor) return null;
         int id=actor.getId();
         var skill=com.lesha_top1972.basedefense.skill.Skill.byOrdinal(SkillClient.skillOf(id));
@@ -113,18 +179,14 @@ public final class SkillView {
         Score score=Score.live(skill);
         if (skill!=com.lesha_top1972.basedefense.skill.Skill.STRENGTH_TEST &&
                 score.at(Score.Lane.ORBIT,t)==0 && score.at(Score.Lane.TILT,t)==0 && score.at(Score.Lane.ZOOM,t)==0) return null;
-        return direct(score,t,entryYaw,actor.getYaw(),actor.getPitch(),actor.getStandingEyeHeight());
+        return direct(score,t,actor.getYaw(),actor.getPitch(),actor.getStandingEyeHeight());
     }
 
-    static Shot direct(Score score,float t,float start,float facing,float look,float height) {
-        Shot shot=score.skill==com.lesha_top1972.basedefense.skill.Skill.STRENGTH_TEST?
-                frame(t,start,facing,look,height):new Shot(facing,look,height,4);
+    static Shot direct(Score score,float t,float facing,float look,float height) {
+        Shot shot=new Shot(facing,look,height,4);
         return new Shot(shot.yaw+score.at(Score.Lane.ORBIT,t),
                 Math.max(-85,Math.min(85,shot.pitch+score.at(Score.Lane.TILT,t))),
                 shot.height,Math.max(1.5f,shot.distance+score.at(Score.Lane.ZOOM,t)));
     }
 
-    static Shot frame(float t,float start,float facing,float look,float height) {
-        return new Shot(start-90,6,1.35f,8.5f);
-    }
 }

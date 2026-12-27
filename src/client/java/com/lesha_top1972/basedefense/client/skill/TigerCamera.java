@@ -1,0 +1,87 @@
+package com.lesha_top1972.basedefense.client.skill;
+
+import com.lesha_top1972.basedefense.skill.TestSequence;
+import net.minecraft.util.math.Vec3d;
+import static com.lesha_top1972.basedefense.client.skill.Score.Lane.*;
+
+/** Shared by the studio and the local player. The axis belongs to the scene, not the rotating arms. */
+final class TigerCamera {
+    private TigerCamera() {}
+    record Frame(Vec3d pivot,float yaw,float pitch,float distance) {}
+    private record Key(int tick,float angle,float pitch,float distance,float lift,float focus) {}
+    private static final Key[] TRACK={
+        new Key(0,70,8,6.5f,1.15f,.46f),
+        new Key(13,71,7,6.3f,1.12f,.45f),
+        new Key(37,59,2,4.8f,1.15f,.35f),
+        new Key(TestSequence.hit(0),82,5,7.6f,1.56f,.51f),
+        new Key(56,86,6,6.5f,1.22f,.5f),
+        new Key(TestSequence.hit(1),94,8,6.9f,1.3f,.51f),
+        new Key(TestSequence.hit(2),82,5,6.65f,1.22f,.5f),
+        new Key(85,76,3,6.8f,1.12f,.47f),
+        new Key(96,67,-3,5.7f,1.02f,.43f),
+        new Key(TestSequence.hit(3),82,0,7.45f,1.12f,.52f),
+        new Key(114,84,4,6.8f,1.25f,.49f),
+        new Key(124,70,5,6.5f,1.18f,.43f),
+        new Key(TestSequence.launch(4)-3,51,2,5.25f,1.15f,.33f),
+        new Key(TestSequence.hit(4)+1,81,4,8.8f,1.84f,.52f),
+        new Key(155,83,5,8.6f,1.8f,.52f),
+        new Key(163,72,7,6.7f,1.35f,.45f),
+        new Key(TestSequence.LENGTH,66,7,6,1.16f,.44f)
+    };
+    static float ease(float x) {
+        x=Math.max(0,Math.min(1,x));
+        return x*x*(3-2*x);
+    }
+    private static float mix(float a,float b,float f) { return a+(b-a)*f; }
+
+    private static Vec3d mix(Vec3d a,Vec3d b,double t) {
+        return a.add(b.subtract(a).multiply(t));
+    }
+
+    // Minimum boom length for both vertical ends of a fighter, including lateral body clearance.
+    private static double fit(Vec3d p,double height,double radius,Vec3d pivot,double yaw,double pitch,
+                              double halfWidth,double halfHeight) {
+        double x=p.x-pivot.x,z=p.z-pivot.z;
+        double side=x*Math.cos(yaw)+z*Math.sin(yaw),along=z*Math.cos(yaw)-x*Math.sin(yaw);
+        double min=0;
+        for(int i=0;i<2;i++){
+            double y=p.y-pivot.y+(i==0?-.15:height+.22);
+            double depth=along*Math.cos(pitch)-y*Math.sin(pitch);
+            double up=y*Math.cos(pitch)+along*Math.sin(pitch);
+            min=Math.max(min,Math.max((Math.abs(side)+radius)/halfWidth,
+                    (Math.abs(up)+radius*Math.abs(Math.sin(pitch)))/halfHeight)-depth+radius);
+        }
+        return min;
+    }
+
+    static Frame compose(Score score,float t,float axis,int side,float avoidance,Vec3d actor,Vec3d foe,
+                         Vec3d lag,double foeHeight,double foeWidth,double tangent,double aspect,float strength) {
+        int j=1;
+        while(j<TRACK.length-1 && t>TRACK[j].tick)j++;
+        Key a=TRACK[j-1],b=TRACK[j];
+        float u=ease((t-a.tick)/(b.tick-a.tick));
+        float yaw=axis+side*mix(78,mix(a.angle,b.angle,u),strength)+avoidance+score.at(ORBIT,t);
+        float pitch=Math.max(-65,Math.min(65,mix(5,mix(a.pitch,b.pitch,u),strength)+score.at(TILT,t)));
+        double lift=mix(1.35f,mix(a.lift,b.lift,u),strength)+Math.max(0,foeHeight-2)*.28;
+        Vec3d pivot=mix(actor,foe,mix(.5f,mix(a.focus,b.focus,u),strength)).add(lag.multiply(strength)).add(0,lift,0);
+        double h=tangent*.79,w=h*aspect;
+        double y=Math.toRadians(yaw),p=Math.toRadians(pitch);
+        double fit=Math.max(fit(actor,1.85,.48,pivot,y,p,w,h),
+                fit(foe,foeHeight,foeWidth*.5+.11,pivot,y,p,w,h));
+        float distance=mix(7.3f,mix(a.distance,b.distance,u),strength)+score.at(ZOOM,t);
+        return new Frame(pivot,yaw,pitch,(float)Math.max(distance,fit));
+    }
+
+    static Vec3d lag(Vec3d actor,Vec3d foe,Vec3d past) {
+        Vec3d offset=past.subtract(mix(actor,foe,.5));
+        return offset.multiply(Math.min(.48,.72/Math.max(.001,offset.length())));
+    }
+
+    static Frame transition(Frame frame,float t,Vec3d eye,float yaw,float pitch,float distance) {
+        float weight=ease(t/13)*ease((TestSequence.LENGTH-t)/16);
+        if(weight>=1)return frame;
+        float angle=(float)Math.IEEEremainder(frame.yaw-yaw,360);
+        return new Frame(mix(eye,frame.pivot,weight),yaw+angle*weight,
+                mix(pitch,frame.pitch,weight),mix(distance,frame.distance,weight));
+    }
+}

@@ -96,15 +96,27 @@ public final class SkillMotionCheck {
         }
         var owner = new java.util.UUID(1,2);
         var helper = new java.util.UUID(3,4);
-        for (int tick=0;tick<=TestSequence.LENGTH*10;tick++) {
-            float time=tick*.1f;
-            var shot=SkillView.frame(time,175,175,0,1.62f);
-            require(shot.equals(new SkillView.Shot(85,6,1.35f,8.5f)),"camera framing");
-            if(time>=15 && time<=90) {
-                var flank=SkillView.frame(time,175,132,0,1.62f);
-                require(Math.abs(shot.yaw()-flank.yaw())<.001,"stable line of action");
+        var cameraScore=new Score(Skill.STRENGTH_TEST);
+        var foe=new Vec3d(0,0,5.7);
+        var eye=new Vec3d(0,1.62,0);
+        for(int side:new int[]{1,-1}){
+            float prev=0;
+            for(int tick=0;tick<=TestSequence.LENGTH*10;tick++){
+                float t=tick*.1f;
+                var shot=TigerCamera.compose(cameraScore,t,175,side,0,Vec3d.ZERO,foe,Vec3d.ZERO,2,.6,.7,1.78,1);
+                require((shot.yaw()-175)*side>=50 && (shot.yaw()-175)*side<=95,"stable side");
+                require(tick==0 || Math.abs(shot.yaw()-prev)<.6,"continuous pan");
+                prev=shot.yaw();
+                var cut=TigerCamera.transition(shot,t,eye,178,3,4);
+                if(tick==0 || tick==TestSequence.LENGTH*10)
+                    require(cut.pivot().equals(eye) && cut.yaw()==178 && cut.distance()==4,"camera return");
+                var narrow=TigerCamera.compose(cameraScore,t,175,side,0,Vec3d.ZERO,foe,Vec3d.ZERO,5,2,.35,1,1);
+                require(narrow.distance()>shot.distance(),"large target framing");
+                var calm=TigerCamera.compose(cameraScore,t,175,side,0,Vec3d.ZERO,foe,eye,2,.6,.7,1.78,0);
+                require(calm.yaw()==175+side*78 && calm.pitch()==5 && calm.distance()==7.3f,"calm view");
             }
         }
+        require(TigerCamera.lag(Vec3d.ZERO,foe,new Vec3d(99,0,0)).length()<.721,"limited camera lag");
         for(int stage=0;stage<TestSequence.COUNT;stage++) {
             if(stage!=3) {
                 var start=TigerSweep.point(stage,-1.4f,2.5f,0);
