@@ -126,12 +126,12 @@ public final class SpearCombat {
     private static void strike(ServerPlayerEntity p,Chain c){
         var world=c.world;
         Vec3d eye=p.getEyePos();
-        int arc=beat(c.stage).halfArc();
+        int arc=beat(clip(c.stage,c.alternate)).halfArc();
         var candidates=world.getEntitiesByClass(LivingEntity.class,p.getBoundingBox().expand(REACH),
                 e->e.isAlive() && !e.isSpectator() && !e.isInvulnerable() && !BloodSwordCombat.excluded(p,e));
         if(candidates.isEmpty())return;
         Map<LivingEntity,Double> hits=new HashMap<>();
-        // Trace the blade fan against real block shapes. The rising cut stops at the nearest body, the final cut pierces in a line.
+        // Trace the blade fan against real block shapes. Both openers stop at the nearest body, the final cut pierces in a line.
         for(int angle=-arc;angle<=arc;angle+=3){
             Vec3d end=eye.add(Vec3d.fromPolar(p.getPitch(),p.getYaw()+angle).normalize().multiply(REACH+1e-6));
             Vec3d stop=world.raycast(new RaycastContext(eye,end,RaycastContext.ShapeType.COLLIDER,

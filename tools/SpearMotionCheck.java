@@ -42,7 +42,8 @@ public final class SpearMotionCheck {
         check(next(0,10)==1 && next(1,11)==2 && next(2,22)==0 && next(1,23)==0,"chain");
         check(!validClip(-1) && !validClip(6),"reject invalid animation");
         for(int i=0;i<6;i++){
-            check(clip(i%3,i>=3)==i && beat(i)==beat(i%3),"shared combat clock");
+            check(clip(i%3,i>=3)==i && beat(i).hit()==beat(i%3).hit(),"shared combat clock");
+            check(beat(i).halfArc()==new int[]{0,90,0,36,90,0}[i],"attack geometry");
             int previous=(i+5)%6;
             var prior=SpearMotion.pose(previous,beat(previous).next(),null,0,0,0,0);
             var incoming=SpearMotion.pose(i,0,prior,0,0,0,0,1);
@@ -107,7 +108,14 @@ public final class SpearMotionCheck {
                     }
                     prev=r;
                 }
-                if(i==2)check(rotation>2,"single overhead arc "+rotation);
+                if(i==0){
+                    var load=SpearMotion.solve(SpearMotion.pose(0,2.2f,entry,0,0,0,0),12,0,armor);
+                    var contact=SpearMotion.solve(SpearMotion.pose(0,4,entry,0,0,0,0),12,0,armor);
+                    var delta=contact.point(43.2f).sub(load.point(43.2f));
+                    check(delta.z< -16 && Math.abs(delta.x)<4 && Math.abs(delta.y)<4,"straight drive "+delta);
+                    check(rotation<3,"no cutting arc "+rotation);
+                }
+                else if(i==2)check(rotation>2,"single overhead arc "+rotation);
                 else check(rotation>new double[]{4,6,0,4,6,6}[i],"swing coverage "+i);
             }
         }

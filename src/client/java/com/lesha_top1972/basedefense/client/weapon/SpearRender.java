@@ -109,7 +109,22 @@ public final class SpearRender {
         var out=AIR.translucent(vcp);
         var tip=st.rig.point(SpearMotion.LENGTH);
         var clear=silver(0);
-        // Reconstruct the cutting edge in the current root's frame, including the one-handed roll.
+        if(st.stage==0){
+            // Short axial streaks leave the point and the crosshair unobscured.
+            float amount=KatanaMotion.pulse(d,-1.55f,-.18f,1.35f);
+            if(amount<=0)return;
+            for(int i=0;i<3;i++){
+                float angle=i*2.094395f+.42f;
+                var side=st.rig.rotation().transform(new Vector3f((float)Math.cos(angle),0,(float)Math.sin(angle)));
+                var mid=new Vector3f(tip).fma(-4-i,st.rig.axis()).fma(1.9f+i*.42f,side);
+                var rear=new Vector3f(mid).fma(-10-i*2,st.rig.axis());
+                var front=new Vector3f(mid).fma(5+i,st.rig.axis());
+                AIR.quadA(out,m,rear,new Vector3f(mid).fma(.65f,side),front,mid,
+                        clear,silver(.9f*amount),clear,blueSteel(.8f*amount));
+            }
+            return;
+        }
+        // Reconstruct the cutting edge in the current root's frame.
         float alpha=Math.max(fade,.68f*spin);
         // Retain the cut after contact even when the next displayed frame is late.
         float span=spin>fade?1.22f:(st.stage%3==1?1.75f:1.95f)+Math.min(1.45f,Math.max(0,d));

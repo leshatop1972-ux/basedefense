@@ -13,13 +13,15 @@ final class SpearMotion {
     // to the shoulders, elevation, hand spacing, butt behind rear hand, edge roll, stance, heel.
     private static final float[] GUARD={0,44,5,2, 0,6,-5.7f, 77,19,10,10,8,.27f,0};
     private static final float[][][] MOVES={
-        {GUARD, // Sink left and rip the edge up past the opposite shoulder.
-         {1.8f,-19,18,-10,-2,6,-6, 100,-16,10,12,-48,.88f,0},
-         {2.7f,-11,22,-8,-1,7,-6, 102,-20,10,10,-54,1.07f,.3f},
-         {4,87,14,2,3.8f,4,-6, 87,0,9,4,-36,1.19f,1},
-         {5.6f,136,-5,10,1,2,-8, 89,36,8,7,-22,.73f,1.5f},
-         {7,114,-3,6,-1,3,-7.8f, 86,30,8,9,0,.59f,.7f},
-         {10,56,6,0,-1,5,-6, 83,9,10,11,14,.33f,0},
+        {GUARD, // Chamber against the rear hip, feed the shaft through the guide hand and recover.
+         {1.4f,72,5,-3,-2,5,-6.6f, 80,5,11,12,2,.52f,0},
+         {2.2f,83,4,-2,-3,4,-6.6f, 83,0,11,14,0,.68f,.15f},
+         {2.7f,84,6,-1,-2.6f,4,-6.4f, 84,0,11,13,0,.77f,.3f},
+         {4,89,17,0,4.7f,3,-5.2f, 89,0,8,2.4f,-7,1.21f,1.1f},
+         {4.85f,89,18,0,4.5f,3,-5.3f, 89,0,8,2.5f,-7,1.2f,1.15f},
+         {5.9f,84,11,1,.4f,4,-6, 84,0,10,8,-2,.91f,.7f},
+         {7,75,6,3,-2,5,-6.3f, 83,11,11,11,6,.62f,.25f},
+         {10,53,4,2,-1,6,-6, 81,17,10,10,8,.39f,0},
          end(13)},
         {GUARD, // Gather the shaft close through the blind side, open out on contact.
          {1.6f,78,9,8,-1,4,-7.7f, 88,21,9,12,-25,.66f,.6f},
@@ -121,7 +123,10 @@ final class SpearMotion {
         v[2]+=move*(4+6*sprint);
         v[5]+=move*(float)Math.cos(cycle*2)*.55f;
         v[7]+=move*(13*sprint+wave*4);
-        v[8]+=move*(wave*4-10*sprint)-aim*(.26f+.74f*w)*(stage<0?1:.34f+.66f*pulse(t,beat(stage).hit()-1.6f,beat(stage).hit(),beat(stage).hit()+1.6f));
+        float track=1;
+        if(stage==0)track=.34f+.66f*smooth(t/2.2f)*(1-smooth((t-5.9f)/2));
+        else if(stage>0)track=.34f+.66f*pulse(t,beat(stage).hit()-1.6f,beat(stage).hit(),beat(stage).hit()+1.6f);
+        v[8]+=move*(wave*4-10*sprint)-aim*(.26f+.74f*w)*track;
         return v;
     }
 
