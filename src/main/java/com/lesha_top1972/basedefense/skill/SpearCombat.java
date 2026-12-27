@@ -27,13 +27,15 @@ public final class SpearCombat {
     public static final Identifier INPUT=new Identifier(Basedefense.MOD_ID,"spear_input");
     public static final Identifier ANIM=new Identifier(Basedefense.MOD_ID,"spear_anim");
     private static final Map<ServerPlayerEntity,Chain> ACTIVE=new HashMap<>();
+    // Advance on the opener, even if the last chain timed out. Never derive a pose from client time.
+    private static final Set<UUID> SECOND=new HashSet<>();
     private static final class Chain {
         final ItemStack stack;
         final int slot;
         final ServerWorld world;
         int stage,start;
         final Map<UUID,Integer> contacts=new HashMap<>();
-        boolean queued,blocked;
+        boolean queued,blocked,alternate;
         Chain(ServerPlayerEntity p){
             stack=p.getMainHandStack();slot=p.getInventory().selectedSlot;world=p.getServerWorld();
         }
@@ -41,9 +43,13 @@ public final class SpearCombat {
             return p.getServerWorld()==world && p.getMainHandStack()==stack && slot==p.getInventory().selectedSlot && ready(p);
         }
         void begin(ServerPlayerEntity p,int index,int now){
-            if(index==0)contacts.clear();
+            if(index==0){
+                contacts.clear();
+                alternate=SECOND.remove(p.getUuid());
+                if(!alternate)SECOND.add(p.getUuid());
+            }
             start=now;stage=index;queued=blocked=false;
-            broadcast(p,index);
+            broadcast(p,clip(index,alternate));
             sound(p,ModSounds.SPEAR_GRIP,.55f,index==2?.8f:1.08f);
         }
     }
@@ -76,9 +82,11 @@ public final class SpearCombat {
                 var beat=beat(c.stage);
                 if(c.queued && age>=beat.next()){c.begin(p,next(c.stage,age),now);continue;}
                 if(age>Math.max(WINDOW,beat.length())){it.remove();continue;}
-                if(c.stage==2 && age==2)sound(p,ModSounds.SPEAR_SWEEP,.73f,1.32f);
+                if(c.stage==2 && age==2)sound(p,ModSounds.SPEAR_SWEEP,.73f,c.alternate?.87f:1.32f);
+                if(c.alternate && c.stage==2 && age==7)sound(p,ModSounds.SPEAR_THRUST,.83f,1.24f);
                 if(age==beat.hit()-(c.stage==2?4:3))
-                    sound(p,switch(c.stage){case 1->ModSounds.SPEAR_SWEEP;case 2->ModSounds.SPEAR_DRIVE;default->ModSounds.SPEAR_THRUST;},.96f,c.stage==0?1.21f:c.stage==1?1.08f:.94f);
+                    sound(p,switch(c.stage){case 1->ModSounds.SPEAR_SWEEP;case 2->ModSounds.SPEAR_DRIVE;default->c.alternate?ModSounds.SPEAR_SWEEP:ModSounds.SPEAR_THRUST;},
+                            .96f,c.alternate?(c.stage==1?1.29f:.92f):(c.stage==0?1.21f:c.stage==1?1.08f:.94f));
                 double stride=beat.step(age);
                 if(stride>0 && !c.blocked && p.isOnGround() && !p.isTouchingWater() && !p.getAbilities().flying){
                     c.blocked=!stride(p,stride,c.stage==1?-68:0);
@@ -91,12 +99,12 @@ public final class SpearCombat {
                 var c=ACTIVE.get(p);
                 if(c!=null && c.valid(p)){
                     int age=p.getServer().getTicks()-c.start;
-                    if(age<beat(c.stage).length())send(viewer,p,c.stage,age);
+                    if(age<beat(c.stage).length())send(viewer,p,clip(c.stage,c.alternate),age);
                 }
             }
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((h,s)->ACTIVE.remove(h.player));
-        ServerLifecycleEvents.SERVER_STOPPED.register(s->ACTIVE.clear());
+        ServerPlayConnectionEvents.DISCONNECT.register((h,s)->{ACTIVE.remove(h.player);SECOND.remove(h.player.getUuid());});
+        ServerLifecycleEvents.SERVER_STOPPED.register(s->{ACTIVE.clear();SECOND.clear();});
     }
     // Future skills can steer each checked substep independently of the thrust direction.
     static boolean stride(ServerPlayerEntity p,double distance,float offset){

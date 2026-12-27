@@ -27,11 +27,15 @@ public final class SpearClient {
         SpearMotion.Rig rig;
         int stage=-1,start;
         float[] entry;
-        float aim,armor,depth;
+        float aim,armor,depth,entryWeight;
         boolean crouched;
         float age(){return ticks+MinecraftClient.getInstance().getTickDelta()-start;}
+        float weight(float time){
+            float w=SpearMotion.weight(stage,time);
+            return w+(1-w)*entryWeight*(time<2?1:0);
+        }
         float[] keys(float time,float speed,float cycle,float sprint,float aim){
-            return SpearMotion.pose(stage,time,entry,speed,cycle,sprint,aim);
+            return SpearMotion.pose(stage,time,entry,speed,cycle,sprint,aim,weight(time));
         }
     }
     static State state(AbstractClientPlayerEntity p){return states.get(p);}
@@ -40,10 +44,11 @@ public final class SpearClient {
             int id=b.readVarInt(),stage=b.readByte(),age=b.readVarInt();
             c.execute(()->{
                 if(c.world==null || c.getNetworkHandler()!=h || !(c.world.getEntityById(id) instanceof AbstractClientPlayerEntity p))return;
-                if(stage<0 || stage>2){states.remove(p);return;}
+                if(!com.lesha_top1972.basedefense.weapon.SpearSequence.validClip(stage)){states.remove(p);return;}
                 State st=states.computeIfAbsent(p,k->new State());
                 st.entry=age==0 && st.stage>=0 && st.age()<beat(st.stage).length()
                         ?st.keys(st.age(),0,0,0,0):null;
+                st.entryWeight=st.entry==null?0:st.weight(st.age());
                 st.stage=stage;st.start=ticks-age;
             });
         });
@@ -52,7 +57,7 @@ public final class SpearClient {
             states.entrySet().removeIf(e->{
                 var p=e.getKey();var st=e.getValue();
                 if(p.getWorld()!=c.world || p.isRemoved() || !p.isAlive() || !SpearCombat.holding(p))return true;
-                if(st.stage>=0 && ticks-st.start>=beat(st.stage).length()){st.stage=-1;st.entry=null;}
+                if(st.stage>=0 && ticks-st.start>=beat(st.stage).length()){st.stage=-1;st.entry=null;st.entryWeight=0;}
                 return false;
             });
             if(c.player!=null && c.player.isAlive() && c.world!=null && SkillClient.casting(c.player.getId()))return;
@@ -97,10 +102,17 @@ public final class SpearClient {
     public record CameraCue(float fov,float roll){}
     public static CameraCue camera(int stage,float time){
         float d=time-beat(stage).hit();
-        float pull=stage==2?5.8f:stage==1?4:3;
-        float widen=stage==2?4*pulse(time,1,5.8f,9):0;
+        float pull=stage%3==2?5.8f:stage%3==1?4:3;
+        float bank=switch(stage){
+            case 1 -> -2.4f;
+            case 3 -> -1.65f;
+            case 4 -> 2.4f;
+            case 5 -> -.95f;
+            default -> 1.35f;
+        };
+        float widen=stage%3==2?4*pulse(time,1,5.8f,9):0;
         return new CameraCue(widen+pull*pulse(d,-3,0,5)-1.1f*pulse(d,-6,-3,0),
-                (stage==1?-2.4f:1.35f)*(pulse(d,-4,-2,0)-pulse(d,0,1.4f,5)));
+                bank*(pulse(d,-4,-2,0)-pulse(d,0,1.4f,5)));
     }
     public static float fov(){
         var st=local();if(st==null)return 0;
@@ -119,7 +131,7 @@ public final class SpearClient {
         float t=st.age();
         m.translate(0,SpearMotion.lift(st.stage,t),0);
         // Vanilla mirrors model X and Y after setupTransforms. Keep the camera and aim steady.
-        m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(turn*SpearMotion.weight(st.stage,t)-SpearMotion.turn(st.stage,t)));
+        m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(turn*st.weight(t)-SpearMotion.turn(st.stage,t)));
     }
     static boolean poses(AbstractClientPlayerEntity p){
         return SpearCombat.holding(p) && !SkillRig.usesHands(p) && !p.isSwimming() && !p.isFallFlying()
@@ -133,7 +145,7 @@ public final class SpearClient {
         float cycle=p.limbAnimator.getPos(delta)*.6662f;
         st.aim=MathHelper.clamp(p.getPitch(delta),-27,31);
         float[] v=st.keys(t,speed,cycle,p.isSprinting()?1:0,st.aim);
-        float w=SpearMotion.weight(st.stage,t);
+        float w=st.weight(t);
         float plant=p.isOnGround()?w:0;
         var legs=step(v[12],plant,speed,p.isOnGround()?1:0,p.isInSneakingPose());
         float hip=(pm.leftLeg.pivotY+pm.rightLeg.pivotY)*.5f+legs.drop();
@@ -144,11 +156,16 @@ public final class SpearClient {
         if(st.crouched)v[2]+=10;
         var r=SpearMotion.perform(v,hip,depth,st.armor,st.stage,t);
         st.rig=r;
-        st.arms.pose(pm,r.chest(),r.right(),r.left(),r.rear(),r.lead(),v[11]*.0017f);
+        float free=SpearMotion.release(st.stage,t);
+        float elbow=MathHelper.clamp(v[8]/80,-.2f,.45f)*w;
+        st.arms.pose(pm,r.chest(),r.right(),r.left(),r.rear(),r.lead(),v[11]*.0017f,elbow,.46f*free-.25f*elbow);
         pm.body.setPivot(r.neck().x,r.neck().y,r.neck().z);
         pm.body.setAngles(v[2]*DEG,v[1]*DEG,v[3]*DEG);
         pm.head.setPivot(r.neck().x,r.neck().y,r.neck().z);
-        pm.head.yaw*=1-w;
+        // Lead the turn with the eyes and limit neck twist at the ends of broad cuts.
+        float glance=st.stage==1?24:st.stage==4?-24:st.stage==5?17:0;
+        float look=glance*pulse(t,0,st.stage==5?4:2,st.stage==5?8:5);
+        pm.head.yaw=pm.head.yaw*(1-w)+w*DEG*MathHelper.clamp(look,v[1]-83,v[1]+83);
         pm.hat.copyTransform(pm.head);
         pm.jacket.copyTransform(pm.body);
         float heel=plant*v[13],reach=10*MathHelper.sin(legs.angle());
@@ -160,8 +177,9 @@ public final class SpearClient {
         float hips=(v[1]-44)*.32f*DEG*plant;
         pm.leftLeg.yaw+=hips;pm.rightLeg.yaw+=hips;
         float tuck=SpearMotion.lift(st.stage,t);
-        pm.leftLeg.pitch-=.97f*tuck;
-        pm.rightLeg.pitch+=.53f*tuck;
+        float scissor=st.stage==5?pulse(t,2.35f,5,8.7f):0;
+        pm.leftLeg.pitch-=.97f*tuck-1.65f*scissor;
+        pm.rightLeg.pitch+=.53f*tuck-1.73f*scissor;
         pm.leftLeg.roll-=.12f*tuck;
         pm.rightLeg.roll+=.16f*tuck;
         st.arms.stance(pm,p,plant*(1-tuck),hip,depth,-reach,reach,heel,legs.roll()*10);

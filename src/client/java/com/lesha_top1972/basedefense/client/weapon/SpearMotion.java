@@ -40,16 +40,58 @@ final class SpearMotion {
          {10.4f,103,24,6,3,6,-6, 80,-17,9,5,-12,1.34f,.4f},
          {12,107,21,5,2,6,-6, 80,-14,9,6,-18,1.24f,.1f},
          {16,65,11,2,-2,5,-6, 87,4,11,11,17,.67f,0},
+         end(21)},
+        {GUARD, // Reverse diagonal: raise the point behind the shoulder, cut across to the low side.
+         {1.65f,105,-6,8,-1,3,-7.8f, 86,30,8,11,25,.42f,.5f},
+         {2.55f,148,-9,9,0,2,-8, 90,44,7,10,38,.57f,1.25f},
+         {3.28f,140,4,6,1,2,-7.8f, 87,30,8,7,56,.73f,1},
+         {4,87,17,-2,4,4,-5.9f, 87,0,8,3.5f,62,1.14f,.55f},
+         {5.35f,2,23,-12,2,6,-6, 98,-18,10,7,77,1.16f,.25f},
+         {7,-9,17,-9,0,6,-6, 99,-11,11,11,72,.82f,0},
+         {9.7f,24,4,3,-2,5,-6, 92,13,10,12,30,.46f,0},
+         end(13)},
+        {GUARD, // Backspin on the opposite foot, skim the floor and lift through the target.
+         {1.6f,9,18,-8,-1,6,-6, 96,-13,10,12,60,.91f,.2f},
+         {2.95f,107,11,-7,-2,5,-6, 78,-5,9,14,78,.3f,1.3f},
+         {4,93,21,-6,1,6,-6, 81,-17,10,9,74,.96f,1.1f},
+         {5,46,15,0,3.4f,4,-6, 86,0,9,4,53,1.19f,.82f},
+         {6.42f,-17,-3,7,1,3,-8, 91,33,8,7,38,.7f,1.55f},
+         {8,1,-6,5,-1,3,-8, 92,36,8,10,30,.54f,1.1f},
+         {11,57,9,-2,0,6,-6, 86,6,11,11,14,.59f,0},
+         end(14)},
+        {GUARD, // Coil in the air, then slide down to the butt and extend through the landing.
+         {1.6f,17,12,8,-2,4,-7, 95,16,9,13,17,.98f,0},
+         {2.55f,42,20,12,-2,6,-6, 95,-10,11,15,-20,1.19f,.24f},
+         {4.4f,94,3,8,-2,4,-7, 83,14,10,15,-45,.31f,1.4f},
+         {5.9f,119,-9,-9,-1,3,-8, 90,27,8,16,-73,.3f,1.65f},
+         {7.36f,53,11,-11,-3,5,-6, 92,8,10,14,-56,.58f,1.35f},
+         {8,61,17,-7,-1,5,-6, 83,4,10,10,-37,.91f,1.2f},
+         {9,86,23,0,5,4,-5, 86,0,8,1.7f,-9,1.38f,1.6f},
+         {10,89,24,2,5,4,-5, 89,0,8,1.7f,14,1.38f,1.45f},
+         {11.8f,84,18,4,3,5,-6, 92,3,9,5,25,1.1f,1},
+         {13.9f,33,9,8,-2,6,-6, 98,-12,11,13,60,.76f,.25f},
+         {16,13,2,-4,-1,4,-7, 89,23,9,11,14,.43f,0},
          end(21)}
     };
     // Unwrapped model-space yaw. Finish the turn before buffered input can take over.
     static float turn(int stage,float t){
-        return stage==1?360*smooth((t-.35f)/5.9f):0;
+        return switch(stage){
+            case 1 -> 360*smooth((t-.35f)/5.9f);
+            case 4 -> -360*smooth((t-.35f)/5.9f);
+            case 5 -> 360*smooth((t-2.45f)/5.7f);
+            default -> 0;
+        };
     }
     static float lift(int stage,float t){
-        return stage==2?.86f*pulse(t,1.65f,5.85f,9):0;
+        return switch(stage){
+            case 2 -> .86f*pulse(t,1.65f,5.85f,9);
+            case 4 -> .23f*pulse(t,1.35f,2.95f,4.65f);
+            case 5 -> .97f*pulse(t,2.35f,5.6f,9);
+            default -> 0;
+        };
     }
     static float release(int stage,float t){
+        if(stage==5)return smooth((t-7.55f)/1.4f)*(1-smooth((t-10)/2.4f));
         return stage==2?smooth((t-1.65f)/.95f)*(1-smooth((t-5.8f)/1.1f)):0;
     }
     private static float[] end(int tick){var v=GUARD.clone();v[0]=tick;return v;}
@@ -57,7 +99,9 @@ final class SpearMotion {
         return stage<0?0:smooth(t/2)*smooth((beat(stage).length()-t)/5);
     }
     static float[] pose(int stage,float t,float[] entry,float speed,float cycle,float sprint,float aim){
-        float w=weight(stage,t);
+        return pose(stage,t,entry,speed,cycle,sprint,aim,weight(stage,t));
+    }
+    static float[] pose(int stage,float t,float[] entry,float speed,float cycle,float sprint,float aim,float w){
         float[] v=stage<0?GUARD.clone():sample(MOVES[stage],t);
         if(entry!=null && stage>=0)blend(v,entry,1-smooth(t/1.65f));
         float move=(1-w)*Math.min(1,speed);
@@ -67,7 +111,7 @@ final class SpearMotion {
         v[5]+=move*(float)Math.cos(cycle*2)*.55f;
         v[7]+=move*(13*sprint+wave*4);
         v[8]+=move*(wave*4-10*sprint)-aim*(.26f+.74f*w)*(stage<0?1:.34f+.66f*pulse(t,beat(stage).hit()-1.6f,beat(stage).hit(),beat(stage).hit()+1.6f));
-        v[8]*=1-release(stage,t);
+        if(stage==2)v[8]*=1-release(stage,t);
         return v;
     }
 
@@ -131,8 +175,17 @@ final class SpearMotion {
         Rig r=solve(v,hip,depth,armor);
         float free=release(stage,time);
         if(free<=0)return r;
-        float spin=time>2.6f && time<5.8f?-360*smooth((time-2.6f)/3.2f):0;
-        return flourish(r,free,spin,v[10]);
+        float spin=stage==2 && time>2.6f && time<5.8f?-360*smooth((time-2.6f)/3.2f):0;
+        Rig pose=flourish(r,free,spin,v[10]);
+        if(stage==5){
+            // Throw the open arm back for balance on the single-handed drive.
+            Vector3f counter=r.chest.transform(new Vector3f(2,4,6.8f)).add(r.left);
+            float u=smooth(free);
+            Vector3f side=r.chest.transform(new Vector3f(1,0,0));
+            pose.lead.set(r.lead).lerp(counter,u).fma(16*u*(1-u),side);
+            limit(pose.lead,r.left);
+        }
+        return pose;
     }
     private static void limit(Vector3f p,Vector3f center){
         float d=p.distance(center);

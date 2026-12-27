@@ -8,19 +8,27 @@ public final class SpearMotionCheck {
     public static void main(String[] args){
         check(damage(2.999)==5 && damage(3)==6.5 && damage(4.5)==6.5 && damage(4.501)==0,"tip range");
         check(next(0,10)==1 && next(1,11)==2 && next(2,22)==0 && next(1,23)==0,"chain");
-        for(int i=0;i<3;i++){
+        check(!validClip(-1) && !validClip(6),"reject invalid animation");
+        for(int i=0;i<6;i++){
+            check(clip(i%3,i>=3)==i && beat(i)==beat(i%3),"shared combat clock");
+            int previous=(i+5)%6;
+            var prior=SpearMotion.pose(previous,beat(previous).next(),null,0,0,0,0);
+            var incoming=SpearMotion.pose(i,0,prior,0,0,0,0,1);
+            for(int k=1;k<prior.length;k++)check(Math.abs(prior[k]-incoming[k])<.0001,"handoff "+i);
+            check(SpearMotion.release(i,beat(i).next())==0,"grip reset");
             var b=beat(i);
-            check(b.hit()==new int[]{4,5,9}[i] && b.next()==new int[]{7,8,16}[i],"contact tempo");
+            check(b.hit()==new int[]{4,5,9}[i%3] && b.next()==new int[]{7,8,16}[i%3],"contact tempo");
             check(SpearMotion.lift(i,b.next())==0 && SpearMotion.turn(i,b.next())%360==0,"clean handoff");
             check(SpearMotion.lift(i,b.hit())==0,"landing");
             double step=0;
             for(int t=0;t<b.length();t++)step+=b.step(t);
-            check(Math.abs(step-new double[]{.6,.48,1.2}[i])<1e-6 && b.next()>b.hit(),"stride");
+            check(Math.abs(step-new double[]{.6,.48,1.2}[i%3])<1e-6 && b.next()>b.hit(),"stride");
             for(float armor:new float[]{0,.55f})for(int mode=0;mode<5;mode++){
-                float[] entry=i>0 && mode==0?SpearMotion.pose(i-1,beat(i-1).next(),null,0,0,0,0):null;
+                float[] entry=mode==0?prior:null;
                 SpearMotion.Rig prev=null;
                 Vector3f previousEdge=null;
                 double rotation=0;
+                Vector3f lastPalm=null;
                 for(int j=0;j<=b.length()*50;j++){
                     float t=j*.02f;
                     float[] v=SpearMotion.pose(i,t,entry,mode==0?0:1,t*.6f,mode==2?1:0,mode==3?-27:mode==4?31:0);
@@ -38,6 +46,8 @@ public final class SpearMotionCheck {
                         check(angle<.085f,"edge discontinuity "+key);
                         rotation+=angle;
                     }
+                    if(lastPalm!=null)check(lastPalm.distance(action.lead())<1.1f,"palm jump "+key);
+                    lastPalm=action.lead();
                     previousEdge=edge;
                     if(mode==0 && j==50*b.hit())check(edge.z<-.98f,"contact aim "+key);
                     if(prev!=null)check(prev.axis().dot(r.axis())>.998 && prev.rear().distance(r.rear())<.6,"snap "+key);
@@ -49,7 +59,7 @@ public final class SpearMotionCheck {
                     }
                     prev=r;
                 }
-                check(rotation>new double[]{4,6,7}[i],"swing coverage "+i);
+                check(rotation>new double[]{4,6,7,4,6,6}[i],"swing coverage "+i);
             }
         }
         var spin=SpearMotion.solve(SpearMotion.pose(-1,0,null,0,0,0,0),12,0,.55f);
@@ -62,7 +72,7 @@ public final class SpearMotionCheck {
         var clock=new com.lesha_top1972.basedefense.skill.SkillTimeline(48,contacts).start();
         for(int i=0;i<15;i++){
             check(clock.poll(contacts[i])==i && clock.poll(contacts[i])==-1,"single contact");
-            check(SpearClient.camera(i%3,beat(i%3).hit()).fov()>0,"camera cue");
+            check(SpearClient.camera(i%6,beat(i%6).hit()).fov()>0,"camera cue");
         }
         System.out.println("Spear checks passed");
     }

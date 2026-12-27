@@ -18,7 +18,12 @@ public final class SpearSequence {
         new Beat(5,8,14,2,.48,90),
         new Beat(9,16,21,3,1.2,0)
     };
-    public static Beat beat(int i){return SERIES[i];}
+    public static int clip(int stage,boolean alternate){return stage+(alternate?SERIES.length:0);}
+    public static boolean validClip(int id){return id>=0 && id<2*SERIES.length;}
+    public static Beat beat(int id){
+        if(!validClip(id))throw new IllegalArgumentException("Spear clip "+id);
+        return SERIES[id%SERIES.length];
+    }
     public static int next(int i,int age){return age>WINDOW?0:(i+1)%SERIES.length;}
     public static float damage(double distance){
         return distance<0 || distance>REACH?0:distance>=3?6.5f:5;
