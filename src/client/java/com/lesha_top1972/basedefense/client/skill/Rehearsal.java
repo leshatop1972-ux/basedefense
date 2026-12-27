@@ -32,6 +32,13 @@ final class Rehearsal {
         }
         return true;
     }
+    private static net.minecraft.util.math.Vec3d retreat(net.minecraft.util.math.Vec3d pos,int back,float t,boolean moving) {
+        if(t<=back)return pos;
+        var q=foe(back,moving);
+        var away=pos.subtract(q.x,0,q.z);
+        double step=TestSequence.retreat(back,away.length(),.3);
+        return step<=.15?pos:pos.add(away.normalize().multiply(step*smooth((t-back)/TestSequence.retreatTicks(back))));
+    }
     private static Vector3f route(Score s,float t,boolean moving) {
         if(s.skill!=Skill.STRENGTH_TEST) {
             Vector3f p=v(0,0,-2.3f);
@@ -46,10 +53,8 @@ final class Rehearsal {
         for(int i=0;i<TestSequence.COUNT;i++){
             if(i==0||i>=3) {
                 int back=i==0?TestSequence.BACK_A:i==3?TestSequence.BACK_B:TestSequence.BACK_C;
-                var q=foe(back,moving);
-                var away=pos.subtract(q.x,0,q.z);
-                double step=Math.min(i==3?3.1:1.9,(i==3?5.2:3.95)-away.length());
-                if(step>.15)pos=pos.add(away.normalize().multiply(step*smooth((t-back)/5)));
+                pos=retreat(pos,back,t,moving);
+                if(i==4)pos=retreat(pos,TestSequence.REBRACE,t,moving);
             }
             int start=TestSequence.launch(i),duration=TestSequence.hit(i)-start;
             double budget=7.6;

@@ -91,7 +91,7 @@ final class StrengthFx {
         Vec3d camera=ctx.camera().getPos();
         MatrixStack m=ctx.matrixStack();
         for (Mark k:marks) {
-            float u=(now-k.born)/(k.stage<5?5:k.stage==9?10:7);
+            float u=(now-k.born)/(k.stage<5?5:k.stage==9?14:7);
             if (u<0 || u>=1 || camera.squaredDistanceTo(k.b)>2304) continue;
             Vec3d d=k.b.subtract(k.a);
             if (d.horizontalLengthSquared()<.001) continue;
@@ -118,14 +118,14 @@ final class StrengthFx {
             } else {
                 int n=k.stage-5;
                 if (n==4) {
-                    // The break runs upward from the floor after the descending blade has stopped.
+                    // Carry the rising edge past the target during follow-through.
                     float rise=Math.min(1,u*4);
                     for(int j=-5;j<=5;j++) {
                         float x=j*.19f;
                         Vector3f root=new Vector3f(side).mul(x);
                         root.y=-.86f;
                         Vector3f tip=new Vector3f(root).fma(x*(.65f+u)+.42f,side).fma(.13f*(j%3),dir);
-                        tip.y+=rise*(3.9f-.53f*Math.abs(j)+.32f*(float)Math.sin(7*j));
+                        tip.y+=rise*(4.6f-.56f*Math.abs(j)+.32f*(float)Math.sin(7*j));
                         streak(vc,m,root,tip,side,.12f*(1-u),fade,true);
                     }
                 }

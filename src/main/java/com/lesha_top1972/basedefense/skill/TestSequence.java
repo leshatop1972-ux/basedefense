@@ -4,20 +4,32 @@ import net.minecraft.util.math.Vec3d;
 
 /** One clock for server contacts, animation accents and blade ignition. Times in ticks. */
 public final class TestSequence {
-    public static final int LENGTH = 153, COUNT = 5, STACKS = 7;
-    public static final SkillTimeline TIMELINE = new SkillTimeline(LENGTH,48,62,74,104,129);
+    public static final int LENGTH = 177, COUNT = 5, STACKS = 7;
+    public static final SkillTimeline TIMELINE = new SkillTimeline(LENGTH,48,62,74,104,147);
     public static final int BACK_A=30, BACK_B=80, BACK_C=113;
+    public static final int REBRACE=launch(4)-7;
     private static final double[] ANGLE={-16,44,-43,0,31};
-    private static final int[] KEY={0,32,41,49,69,86,102};
+    private static final int[] TIMES={0,hit(0),hit(1),hit(2),hit(3),BACK_C,launch(4)-6,launch(4),hit(4),hit(4)+6,hit(4)+16,LENGTH};
+    // Keep the thrust recovery and cutting speed independent of the longer wind-up and finish.
+    private static final int[] KEY={0,32,41,49,69,75,81,83,86,90,92,102};
+
+    public static double retreat(int tick,double distance,double halfWidth) {
+        // A closing mob can eat the entire run-up during the hold. Leave a planted tick before launch.
+        if(tick==REBRACE) return distance>=4.6+halfWidth?0:Math.min(2.8,5.4+halfWidth-distance);
+        double gap=tick==BACK_C?5.4:tick==BACK_B?4.9:3.65;
+        double limit=tick==BACK_C?4.2:tick==BACK_B?3.1:1.9;
+        return Math.max(0,Math.min(limit,gap+halfWidth-distance));
+    }
+    public static int retreatTicks(int tick) { return tick==BACK_C?7:tick==REBRACE?6:5; }
 
     public static float poseTime(float tick) {
         int a=0;
-        for(int i=0;i<=COUNT;i++) {
-            int b=i==COUNT?LENGTH:hit(i);
+        for(int i=0;i<TIMES.length-1;i++) {
+            int b=TIMES[i+1];
             if(tick<=b) return KEY[i]+(KEY[i+1]-KEY[i])*(tick-a)/(b-a);
             a=b;
         }
-        return KEY[COUNT+1];
+        return KEY[KEY.length-1];
     }
 
     // Consume the remaining eased fraction toward the live flank, never snap to a fleeing target.
@@ -42,7 +54,7 @@ public final class TestSequence {
     public static float swingPitch(int i) {
         return switch(i){case 1->1.26f;case 2->1.09f;case 4->.82f;default->1f;};
     }
-    public static float impactPitch(int i) { return i==3?.76f:i==4?.93f:1.1f; }
+    public static float impactPitch(int i) { return i==3?.76f:i==4?.82f:1.1f; }
 
     public static int hit(int i) { return TIMELINE.hit(i); }
     public static int launch(int i) { return hit(i) - (i == 1 || i == 2 ? 5 : 6); }

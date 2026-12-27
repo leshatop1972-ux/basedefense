@@ -74,7 +74,8 @@ final class StageScreen extends Screen {
         if(!audio||client.player==null||client.world==null)return;
         if(s.skill==Skill.STRENGTH_TEST){
             if(a==0 && b>0)cue(ModSounds.TEST_LOAD,0);
-            for(int tick:new int[]{TestSequence.BACK_B,TestSequence.BACK_C})if(a<tick && b>=tick)cue(ModSounds.CLEAVER_IGNITE,tick);
+            if(a<TestSequence.BACK_B && b>=TestSequence.BACK_B)cue(ModSounds.CLEAVER_IGNITE,TestSequence.BACK_B,.86f);
+            if(a<TestSequence.BACK_C && b>=TestSequence.BACK_C)cue(ModSounds.TEST_LOAD,TestSequence.BACK_C,1.56f);
         }
         for(int i=0;i<s.hits.length;i++){
             int hit=s.hits[i];

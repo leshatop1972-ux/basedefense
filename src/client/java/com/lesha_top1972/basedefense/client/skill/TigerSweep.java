@@ -15,7 +15,7 @@ import org.joml.Vector3f;
 /** Pose-driven foreground of the attack. Independent of hit confirmation and particle settings. */
 final class TigerSweep {
     private static final FpFx FX=new FpFx(new Identifier(Basedefense.MOD_ID,"textures/fx/skill_white.png"),.5f,.5f);
-    private static final float[] TILT={.93f,1.05f,-.26f,0,-1.33f};
+    private static final float[] TILT={.93f,1.05f,-.26f,0,1.18f};
     private TigerSweep() {}
 
     interface Canvas {
@@ -78,10 +78,11 @@ final class TigerSweep {
                 if(load>0) charge(out,t,load,i);
             }
             if (d>=0 && d<8 && (i==0||i>=3)) rupture(out,i,d);
+            if(i==4 && d>=1 && d<15) eruption(out,d-1);
             if(d>=0 && d<9) flare(out,i,d);
             float tail=2+2*score.at(Score.Lane.TRAIL,t);
             if(run>=0 && d<tail) wake(out,unit(run/1.2f)*unit((tail-d)/(tail+1)),i);
-            if(d>=-3 && d<(i==4?9:6)) {
+            if(d>=-3 && d<(i==4?11:6)) {
                 if(i==3) lance(out,d);
                 else arc(out,i,d);
             }
@@ -127,16 +128,16 @@ final class TigerSweep {
     private static void arc(Canvas sink,int i,float d) {
         Canvas vc=(a,b,c,e,f,g,h,k)->sink.quad(floor(new Vector3f(a)),floor(new Vector3f(b)),
                 floor(new Vector3f(c)),floor(new Vector3f(e)),f,g,h,k);
-        float life=unit((d+3)/1.1f)*unit(1-(d-2)/(i==4?7:4));
-        float head=Math.min(1.85f,d*(i==4?.47f:.60f));
+        float life=unit((d+3)/1.1f)*unit(1-(d-2)/(i==4?9:4));
+        float head=Math.min(1.85f,d*(i==4?.56f:.60f));
         float tail=Math.max(-1.88f,head-3.22f*life);
-        float radius=(i==4?4.12f:i==0?3.55f:3.05f)+.055f*d;
+        float radius=(i==4?4.65f:i==0?3.55f:3.05f)+.055f*d;
         float[] black=ink(.9f*life),blood=red(.98f*life),light=gold(life);
         float[] transparent=ink(0);
         Vector3f inner=null,mid=null,edge=null,outer=null;
         for(int j=0;j<=36;j++) {
             float u=j/36f,angle=tail+(head-tail)*u;
-            float w=(float)Math.sin(Math.PI*u)*life*(i==4?1.26f:i==0?1.04f:.84f);
+            float w=(float)Math.sin(Math.PI*u)*life*(i==4?1.52f:i==0?1.04f:.84f);
             float tooth=(j%5==2?.46f:.08f)*(float)Math.sin(j*1.7+i);
             Vector3f a=bank(i,angle,radius,w*(1.22f+tooth));
             Vector3f b=bank(i,angle,radius,w*.75f);
@@ -182,7 +183,7 @@ final class TigerSweep {
         for(int j=0;j<14;j++) {
             float u=(t*.109f+j*.381966f)%1, a=j*2.4f;
             float r=.18f+.26f*(1-u), x=(float)Math.cos(a)*r;
-            float y=i==3?.95f:i==4?1.98f:1.25f;
+            float y=i==3?.95f:i==4?1.22f:1.25f;
             float z=i==3?.52f+u*1.48f:.6f+.28f*u;
             float flicker=k*(float)Math.sin(Math.PI*u);
             var base=new Vector3f(x,y+(i==3?0:u),z+r*(float)Math.sin(a));
@@ -191,7 +192,7 @@ final class TigerSweep {
             blade(vc,base,new Vector3f(base).lerp(tip,.74f),.081f*flicker,blood,hot);
         }
         if(k>.63f) {
-            float h=i==4?2.03f:i==3?.85f:1.45f;
+            float h=i==4?1.32f:i==3?.85f:1.45f;
             float span=(k-.63f)*5;
             blade(vc,new Vector3f(-span-.4f,h,.42f),new Vector3f(1.6f*span,h,.42f),.045f*k,dark,hot);
             blade(vc,new Vector3f(0,h,-span),new Vector3f(0,h,1.45f*span),.082f*k,blood,hot);
@@ -234,9 +235,27 @@ final class TigerSweep {
         }
     }
 
+    // A second, slower pressure front travels along the floor and peels upward behind the cut.
+    private static void eruption(Canvas out,float age) {
+        for(int j=-6;j<=6;j++) {
+            float t=age-.55f*Math.abs(j);
+            if(t<=0 || t>=10)continue;
+            float rise=1-(float)Math.pow(1-unit(t/4),3);
+            float fade=unit((10-t)/7);
+            float z=1.72f+j*.49f, x=.32f*(float)Math.sin(j*4.7);
+            var root=new Vector3f(x,.06f,z);
+            var tip=new Vector3f(x*2,rise*(4.65f-.52f*Math.abs(j)+x),z+.95f*rise+j*.24f);
+            var base=new Vector3f(root).lerp(tip,1-fade);
+            float w=(.32f+.13f*(j%2==0?1:0))*fade;
+            blade(out,base,tip,w*1.6f,ink(0),ink(.94f*fade));
+            blade(out,base,new Vector3f(base).lerp(tip,.92f),w,red(.22f*fade),red(fade));
+            blade(out,base,new Vector3f(base).lerp(tip,.76f),w*.43f,gold(.46f*fade),gold(fade));
+        }
+    }
+
     private static void rupture(Canvas out,int strike,float d) {
         float f=d/8, fade=(1-f)*(1-f);
-        float r=(1-(1-f)*(1-f))*(strike==4?3.6f:2.5f)+.22f;
+        float r=(1-(1-f)*(1-f))*(strike==4?4.4f:2.5f)+.22f;
         float[] ash=ink(0),flame=red(fade),light=gold(fade);
         // Broken, directional impact rays. The hot centre lasts less than the sweeping edge.
         if(d<4) for(int j=0;j<17;j++) {

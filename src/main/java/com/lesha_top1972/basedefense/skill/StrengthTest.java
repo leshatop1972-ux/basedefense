@@ -181,16 +181,16 @@ public final class StrengthTest {
         LivingEntity e = target;
         if (e.getWorld()!=world || !eligible(p,e)
                 || p.squaredDistanceTo(e)>100 || Math.abs(p.getY()-e.getY())>2) return false;
-        if (t==BACK_A || t==BACK_B || t==BACK_C) {
+        if (t==BACK_A || t==BACK_B || t==BACK_C || t==REBRACE) {
             // Make space for the thrust without ever backing over a ledge.
-            double distance = t==BACK_B ? 4.9 : 3.65;
-            double back = Math.min(t==BACK_B ? 3.1 : 1.9, distance + e.getWidth()*.5 - p.distanceTo(e));
-            if (back>.15) begin(p,flat(e.getPos().subtract(p.getPos()),p).multiply(-back),-1);
-            if (t!=BACK_A) sound(p,ModSounds.CLEAVER_IGNITE,.64f,t==BACK_B?.86f:1.15f);
+            double back=retreat(t,p.distanceTo(e),e.getWidth()*.5);
+            if (back>.15) begin(p,flat(e.getPos().subtract(p.getPos()),p).multiply(-back),-1,retreatTicks(t));
+            if (t==BACK_B) sound(p,ModSounds.CLEAVER_IGNITE,.64f,.86f);
+            if (t==BACK_C) sound(p,ModSounds.TEST_LOAD,1.65f,1.56f);
         }
         for (int i=0;i<COUNT;i++) {
             if (t==launch(i)) {
-                begin(p,Vec3d.ZERO,i);
+                begin(p,Vec3d.ZERO,i,hit(i)-launch(i));
                 sound(p, i==3 ? ModSounds.TEST_DRIVE : ModSounds.TEST_CUT,
                         i==1 || i==2 ? 1.4f : 1.75f, swingPitch(i));
             }
@@ -247,13 +247,13 @@ public final class StrengthTest {
         return true;
     }
 
-    private void begin(ServerPlayerEntity p,Vec3d step,int index) {
+    private void begin(ServerPlayerEntity p,Vec3d step,int index,int ticks) {
         start=p.getPos();
         delta=step;
         remainingPath=7.6;
         stage=index;
         elapsed=0;
-        duration=index<0 ? 5 : hit(index)-launch(index);
+        duration=ticks;
     }
 
     private void advance(ServerPlayerEntity p,LivingEntity e) {

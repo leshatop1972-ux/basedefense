@@ -1,5 +1,6 @@
 package com.lesha_top1972.basedefense.client.skill;
 
+import com.lesha_top1972.basedefense.skill.TestSequence;
 import com.lesha_top1972.basedefense.skill.Skill;
 import java.awt.*;
 import java.awt.image.BufferedImage;
@@ -49,6 +50,14 @@ public class StageCheck {
             }
         }
         var moving=new Score(Skill.STRENGTH_TEST);
+        int start=TestSequence.launch(4);
+        check(start-TestSequence.BACK_C>=26);
+        check(TestSequence.retreat(TestSequence.REBRACE,5.7,.3)==0);
+        check(TestSequence.retreat(TestSequence.REBRACE,1,.3)==2.8);
+        check(TestSequence.REBRACE+TestSequence.retreatTicks(TestSequence.REBRACE)<start);
+        check(Rehearsal.path(moving,start).length()>5.5f);
+        check(Rehearsal.path(moving,start).distance(Rehearsal.path(moving,TestSequence.hit(4)))>4);
+        check(Rehearsal.path(moving,TestSequence.hit(4)).length()<1.73f);
         for(int tick=0;tick<=moving.length;tick++){
             check(new Rehearsal(moving,tick,480,270,0,0,5,true,true,false,true,true).framed);
         }
