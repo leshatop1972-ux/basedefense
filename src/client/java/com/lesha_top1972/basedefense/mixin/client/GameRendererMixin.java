@@ -33,6 +33,7 @@ public abstract class GameRendererMixin {
     @Inject(method = "tiltViewWhenHurt", at = @At("HEAD"))
     private void basedefense$katanaCamera(MatrixStack matrices, float tickDelta, CallbackInfo ci) {
         CounterFx.bank(matrices);
+        com.lesha_top1972.basedefense.client.skill.SkillView.impact(matrices);
         KatanaClient.applyCamera(matrices, tickDelta);
         CleaverClient.applyCamera(matrices, tickDelta);
     }

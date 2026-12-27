@@ -2,6 +2,8 @@ package com.lesha_top1972.basedefense.client.weapon;
 
 import com.lesha_top1972.basedefense.client.skill.SkillRig;
 import com.lesha_top1972.basedefense.client.skill.SkillClient;
+import com.lesha_top1972.basedefense.client.skill.Score;
+import com.lesha_top1972.basedefense.skill.Skill;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.entity.EquipmentSlot;
 import static com.lesha_top1972.basedefense.client.weapon.KatanaMotion.*;
@@ -888,7 +890,8 @@ public final class CleaverClient {
         float armor=pl.getEquippedStack(EquipmentSlot.CHEST).isEmpty()?0:.75f;
         float load=st.clip==8?CleaverMotion.load(age):0;
         var r=CleaverMotion.solve(v,y,z,armor,sway,load);
-        st.arms.pose(pm,r.chest(),r.right(),r.left(),r.grip(),r.support(),MathHelper.clamp(v[6]*.0016f,-.23f,.23f));
+        Score score=Score.live(Skill.STRENGTH_TEST);
+        st.arms.pose(pm,r.chest(),r.right(),r.left(),r.grip(),r.support(),MathHelper.clamp(v[6]*.0016f,-.23f,.23f),score.at(Score.Lane.ELBOW,test),score.at(Score.Lane.LEFT,test));
         st.loader.set(r.support()).div(16);
         st.weapon.set(r.grip(),r.orientation());
         st.weapon.p.div(16);
@@ -912,6 +915,8 @@ public final class CleaverClient {
         float heel = test<0 ? 0 : support*(.46f*TestMotion.load(test)+.92f*TestMotion.cut(test));
         if (test>=0) {
             float push=TestMotion.cut(test);
+            heel+=score.at(Score.Lane.HEEL,test);
+            model.head.pitch+=score.at(Score.Lane.HEAD,test)*DEG;
             heel+=support*(.58f*push+.42f*pulse(test,26,29,32));
             model.rightLeg.pivotY-=heel;
             // Keep the gaze on the opponent while the shoulder passes underneath it.
@@ -925,7 +930,7 @@ public final class CleaverClient {
             model.rightLeg.pivotY -= heel;
         }
         float front=reach;
-        if (test>=0) front*=1-.34f*support;
+        if (test>=0) front=front*(1-.34f*support)+score.at(Score.Lane.STEP,test);
         st.arms.stance(pm,pl,support,y,z,-front,reach,heel,10*step.roll());
         pm.jacket.copyTransform(model.body);
         pm.leftPants.copyTransform(model.leftLeg);

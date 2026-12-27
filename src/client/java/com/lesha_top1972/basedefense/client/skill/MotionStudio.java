@@ -10,22 +10,29 @@ import net.minecraft.text.Text;
 
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.*;
 
-/** Local rehearsal. Never inserts dummy casts into the authoritative animation map. */
+/** The stage owns its own time and actors. Legacy curve preview never inserts server casts. */
 public final class MotionStudio {
     private static int preview = -1;
     private static float start, frame, speed, intensity = 1;
     private MotionStudio() {}
 
     static void init() {
+        StudioFiles.load();
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> dispatcher.register(
             literal("bdmotion")
                 .executes(c -> {
-                    c.getSource().sendFeedback(Text.literal("edit | block | guard | play [0.1–2] | frame 0–36 | stop | camera 0–100"));
+                    c.getSource().sendFeedback(Text.literal("edit — студия 3D | curves — кривые контратаки | block | guard | play [0.1–2] | frame 0–36 | stop | camera 0–100"));
                     return 1;
                 })
                 .then(literal("edit").executes(c -> {
                     var client = MinecraftClient.getInstance();
-                    client.send(() -> client.setScreen(new MotionScreen()));
+                    stop();
+                    client.send(() -> client.setScreen(new StageScreen()));
+                    return 1;
+                }))
+                .then(literal("curves").executes(c -> {
+                    var client=MinecraftClient.getInstance();
+                    client.send(()->client.setScreen(new MotionScreen()));
                     return 1;
                 }))
                 .then(literal("stop").executes(c -> stop()))

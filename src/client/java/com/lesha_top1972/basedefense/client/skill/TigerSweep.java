@@ -18,26 +18,80 @@ final class TigerSweep {
     private static final float[] TILT={.64f,.83f,-.08f,0,-1.24f};
     private TigerSweep() {}
 
+    interface Canvas {
+        void quad(Vector3f a,Vector3f b,Vector3f c,Vector3f d,float[] ca,float[] cb,float[] cc,float[] cd);
+    }
+
+    private record Echo(float time,net.minecraft.util.math.Vec3d at,float yaw,java.util.List<Vector3f[]> mesh) {}
+    private static final java.util.Map<LivingEntity,java.util.ArrayDeque<Echo>> ECHOES=new java.util.WeakHashMap<>();
+    static boolean running(float t) {
+        for(int i=0;i<TestSequence.COUNT;i++) if(t>=TestSequence.launch(i) && t<TestSequence.hit(i))return true;
+        return false;
+    }
+    private static void echoes(LivingEntity actor,float t,float delta,MatrixStack m,VertexConsumer out) {
+        var trail=ECHOES.computeIfAbsent(actor,e->new java.util.ArrayDeque<>());
+        if(!trail.isEmpty()&&t<trail.getLast().time)trail.clear();
+        var position=actor.getLerpedPos(delta);
+        var score=Score.live(com.lesha_top1972.basedefense.skill.Skill.STRENGTH_TEST);
+        float life=3.6f+score.at(Score.Lane.TRAIL,t)*2;
+        while(!trail.isEmpty() && t-trail.getFirst().time>=life)trail.removeFirst();
+        for(Echo echo:trail) {
+            var offset=echo.at.subtract(position);
+            if(offset.lengthSquared()<.16 || offset.lengthSquared()>36)continue;
+            m.push();
+            m.translate(offset.x,offset.y,offset.z);
+            m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-echo.yaw));
+            float alpha=.23f*(1-(t-echo.time)/life);
+            float[] hot=red(alpha),dark=ink(alpha*.62f);
+            for(var q:echo.mesh)FX.quadA(out,m,q[0],q[1],q[2],q[3],hot,dark,dark,hot);
+            m.pop();
+        }
+        if(running(t) && (trail.isEmpty() || t-trail.getLast().time>=1.35f)) {
+            trail.addLast(new Echo(t,position,MathHelper.lerpAngleDegrees(delta,actor.prevHeadYaw,actor.headYaw),
+                    Rehearsal.silhouette(score,t)));
+        }
+    }
+
     static void render(LivingEntity actor,float delta,MatrixStack m,VertexConsumerProvider buffers) {
         float t=SkillClient.testAge(actor.getId());
         if (t<0 || actor.isInvisible()) return;
+        echoes(actor,t,delta,m,FX.translucent(buffers));
         m.push();
         m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-MathHelper.lerpAngleDegrees(delta,actor.prevHeadYaw,actor.headYaw)));
         VertexConsumer out=FX.translucent(buffers);
+        draw(t,Score.live(com.lesha_top1972.basedefense.skill.Skill.STRENGTH_TEST),
+                (a,b,c,d,e,f,g,h)->FX.quadA(out,m,a,b,c,d,e,f,g,h));
+        m.pop();
+    }
+
+    static void draw(float t,Score score,Canvas sink) {
+        float scale=1+score.at(Score.Lane.SCALE,t),alpha=1+score.at(Score.Lane.FLARE,t);
+        float hue=score.at(Score.Lane.HUE,t)/360;
+        Canvas out=(a,b,c,d,e,f,g,h)->sink.quad(new Vector3f(a).mul(scale),new Vector3f(b).mul(scale),
+                new Vector3f(c).mul(scale),new Vector3f(d).mul(scale),
+                tint(e,alpha,hue),tint(f,alpha,hue),tint(g,alpha,hue),tint(h,alpha,hue));
         for(int i=0;i<TestSequence.COUNT;i++) {
             float d=t-TestSequence.hit(i);
             float run=t-TestSequence.launch(i);
             if (i==0 || i>=3) {
                 float load=unit((t-(i==0?4:i==3?54:75))/(i==0?21f:i==3?9f:5f))*unit(1-run/4);
-                if(load>0) charge(m,out,t,load,i);
+                if(load>0) charge(out,t,load,i);
             }
-            if(run>=0 && d<2) wake(m,out,unit(run/1.2f)*unit((2-d)/3),i);
+            if (d>=0 && d<8 && (i==0||i>=3)) rupture(out,i,d);
+            float tail=2+2*score.at(Score.Lane.TRAIL,t);
+            if(run>=0 && d<tail) wake(out,unit(run/1.2f)*unit((tail-d)/(tail+1)),i);
             if(d>=-3 && d<(i==4?9:6)) {
-                if(i==3) lance(m,out,d);
-                else arc(m,out,i,d);
+                if(i==3) lance(out,d);
+                else arc(out,i,d);
             }
         }
-        m.pop();
+    }
+
+    private static float[] tint(float[] c,float alpha,float hue) {
+        if (alpha==1 && hue==0) return c;
+        float[] hsv=java.awt.Color.RGBtoHSB((int)(255*c[0]),(int)(255*c[1]),(int)(255*c[2]),null);
+        int rgb=java.awt.Color.HSBtoRGB(hsv[0]+hue,hsv[1],hsv[2]);
+        return new float[]{(rgb>>16&255)/255f,(rgb>>8&255)/255f,(rgb&255)/255f,unit(alpha*c[3])};
     }
 
     private static float unit(float f) { return Math.max(0,Math.min(1,f)); }
@@ -59,7 +113,19 @@ final class TigerSweep {
                 .add((float)Math.sin(TILT[i])*depth,-(float)Math.cos(TILT[i])*depth,0);
     }
 
-    private static void arc(MatrixStack m,VertexConsumer vc,int i,float d) {
+    // Compress the lower part into a skid along the floor. Keep a small separation between layers.
+    private static Vector3f floor(Vector3f p) {
+        if(p.y<.48f) {
+            float depth=.48f-p.y;
+            p.y=.035f+.445f/(1+depth*2.25f);
+            p.z+=depth*.39f;
+        }
+        return p;
+    }
+
+    private static void arc(Canvas sink,int i,float d) {
+        Canvas vc=(a,b,c,e,f,g,h,k)->sink.quad(floor(new Vector3f(a)),floor(new Vector3f(b)),
+                floor(new Vector3f(c)),floor(new Vector3f(e)),f,g,h,k);
         float life=unit((d+3)/1.1f)*unit(1-(d-2)/(i==4?7:4));
         float head=Math.min(1.85f,d*(i==4?.47f:.60f));
         float tail=Math.max(-1.88f,head-3.22f*life);
@@ -76,31 +142,31 @@ final class TigerSweep {
             Vector3f c=bank(i,angle,radius,w*.19f);
             Vector3f e=point(i,angle,radius,0);
             if(j>0) {
-                FX.quadA(vc,m,inner,mid,b,a,transparent,black,black,transparent);
-                FX.quadA(vc,m,mid,edge,c,b,black,blood,blood,black);
-                FX.quadA(vc,m,edge,outer,e,c,blood,light,light,blood);
+                vc.quad(inner,mid,b,a,transparent,black,black,transparent);
+                vc.quad(mid,edge,c,b,black,blood,blood,black);
+                vc.quad(edge,outer,e,c,blood,light,light,blood);
                 if(j%4==2) {
                     Vector3f rake=bank(i,angle-.46f,radius,w*(1.58f+tooth));
-                    blade(m,vc,b,rake,.102f*w,black,blood);
+                    blade(vc,b,rake,.102f*w,black,blood);
                 }
                 if(j%3==0) {
                     Vector3f tip=point(i,angle-.33f,radius+w*(.26f+tooth),.09f);
-                    blade(m,vc,e,tip,.043f*life,blood,light);
+                    blade(vc,e,tip,.043f*life,blood,light);
                 }
             }
             inner=a; mid=b; edge=c; outer=e;
         }
     }
 
-    private static void blade(MatrixStack m,VertexConsumer vc,Vector3f a,Vector3f b,float width,float[] dark,float[] hot) {
+    private static void blade(Canvas vc,Vector3f a,Vector3f b,float width,float[] dark,float[] hot) {
         Vector3f p=new Vector3f(a).lerp(b,.36f);
         Vector3f w=new Vector3f(width,width*.36f,0);
-        FX.quadA(vc,m,a,new Vector3f(p).add(w),b,new Vector3f(p).sub(w),dark,hot,dark,hot);
+        vc.quad(a,new Vector3f(p).add(w),b,new Vector3f(p).sub(w),dark,hot,dark,hot);
         w.set(0,width,-width*.45f);
-        FX.quadA(vc,m,a,new Vector3f(p).add(w),b,new Vector3f(p).sub(w),dark,hot,dark,hot);
+        vc.quad(a,new Vector3f(p).add(w),b,new Vector3f(p).sub(w),dark,hot,dark,hot);
     }
 
-    private static void charge(MatrixStack m,VertexConsumer vc,float t,float k,int i) {
+    private static void charge(Canvas vc,float t,float k,int i) {
         float[] dark=ink(0),hot=gold(k),blood=red(k);
         for(int j=0;j<21;j++) {
             float u=(t*.063f+j*.381966f)%1;
@@ -109,26 +175,62 @@ final class TigerSweep {
             float r=(1-u)*1.26f+.47f;
             Vector3f start=new Vector3f(x*r,.05f+u*.46f,z*r);
             Vector3f end=new Vector3f(x*r*.64f,start.y+k*(.65f+.28f*(j%5)),z*r*.68f-.28f);
-            blade(m,vc,start,end,.068f*k*(float)Math.sin(Math.PI*u),dark,j%4==0?hot:blood);
+            blade(vc,start,end,.068f*k*(float)Math.sin(Math.PI*u),dark,j%4==0?hot:blood);
         }
         if(k>.63f) {
             float h=i==4?2.03f:i==3?.85f:1.45f;
             float span=(k-.63f)*5;
-            blade(m,vc,new Vector3f(-span-.4f,h,.42f),new Vector3f(1.6f*span,h,.42f),.045f*k,dark,hot);
+            blade(vc,new Vector3f(-span-.4f,h,.42f),new Vector3f(1.6f*span,h,.42f),.045f*k,dark,hot);
         }
     }
 
-    private static void wake(MatrixStack m,VertexConsumer vc,float k,int i) {
+    private static void wake(Canvas vc,float k,int i) {
         float[] trail=ink(0),fire=red(k),core=gold(k);
         for(int j=0;j<14;j++) {
             float x=(j%2==0?-1:1)*(.42f+.11f*(j%4));
             float y=.13f+j*.113f;
-            blade(m,vc,new Vector3f(x,y,.36f),new Vector3f(x*1.55f,y*.79f,-k*(1.75f+.5f*((j+i)%5))),
+            blade(vc,new Vector3f(x,y,.36f),new Vector3f(x*1.55f,y*.79f,-k*(1.75f+.5f*((j+i)%5))),
                     k*(j%3==0?.085f:.036f),trail,j%4==1?core:fire);
         }
     }
 
-    private static void lance(MatrixStack m,VertexConsumer vc,float d) {
+    // Outward wave and broken ground, expanding from the blade crossing.
+    private static void rupture(Canvas out,int strike,float d) {
+        float f=d/8, fade=(1-f)*(1-f);
+        float r=(1-(1-f)*(1-f))*(strike==4?3.6f:2.5f)+.22f;
+        float[] ash=ink(0),flame=red(fade),light=gold(fade);
+        // Broken, directional impact rays. The hot centre lasts less than the sweeping edge.
+        if(d<4) for(int j=0;j<17;j++) {
+            float a=j*2.39996f+strike,reach=(.55f+.32f*(j%5))*(.42f+d*.27f);
+            var axis=new Vector3f((float)Math.cos(a),(float)Math.sin(a),.38f*(j%3-1));
+            var o=new Vector3f(0,1,1.72f);
+            blade(out,new Vector3f(o).fma(reach*.18f,axis),floor(new Vector3f(o).fma(reach,axis)),
+                    (.14f-.032f*d)*(j%3==0?1:.45f),ash,j%2==0?light:flame);
+        }
+        for(int j=0;j<32;j++) {
+            float a=j*.19634954f,b=a+.188f;
+            float x=(float)Math.cos(a),z=(float)Math.sin(a),u=(float)Math.cos(b),v=(float)Math.sin(b);
+            float width=.15f*fade+.015f,y=strike==3?1:.06f;
+            Vector3f center=new Vector3f(0,y,1.72f);
+            Vector3f p=new Vector3f(x,0,z),q=new Vector3f(u,0,v);
+            if(strike==3) {p.set(x,z,0);q.set(u,v,0);}
+            if(j%6!=1)out.quad(new Vector3f(center).fma(r-width,p),new Vector3f(center).fma(r,p),
+                    new Vector3f(center).fma(r,q),new Vector3f(center).fma(r-width,q),ash,light,flame,ash);
+            if(strike!=3 && j%2==0) {
+                Vector3f foot=new Vector3f(center).fma(.23f*r,p);
+                Vector3f kink=new Vector3f(foot).fma(r*.5f,q);
+                blade(out,foot,kink,.072f*fade,flame,light);
+                blade(out,kink,new Vector3f(center).fma(r,p),.045f*fade,flame,light);
+                if(strike==4) {
+                    Vector3f top=new Vector3f(foot).fma(.35f*r,p);
+                    top.y+=(.6f+.34f*(j%7))*unit(d*1.4f);
+                    blade(out,foot,top,.15f*fade,ash,flame);
+                }
+            }
+        }
+    }
+
+    private static void lance(Canvas vc,float d) {
         float k=unit((d+3)/2)*unit((6-d)/4);
         float[] black=ink(k),fire=red(k),core=gold(k);
         for(int j=0;j<12;j++) {
@@ -137,8 +239,8 @@ final class TigerSweep {
             float r=.65f+.18f*(j%3);
             Vector3f base=new Vector3f(x*r,1+y*r,-.68f);
             Vector3f tip=new Vector3f(x*.12f,1+y*.12f,1+3.8f*unit((d+3)/3));
-            blade(m,vc,base,tip,.15f*k,black,fire);
-            blade(m,vc,new Vector3f(base).mul(.95f),tip,.045f*k,fire,core);
+            blade(vc,base,tip,.15f*k,black,fire);
+            blade(vc,new Vector3f(base).mul(.95f),tip,.045f*k,fire,core);
         }
     }
 }

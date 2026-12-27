@@ -33,6 +33,18 @@ final class SkillOverlay {
         int w = ctx.getScaledWindowWidth();
         int h = ctx.getScaledWindowHeight();
         float time = c.player.age + tickDelta;
+        float age=SkillClient.testAge(c.player.getId());
+        if (age>=0 && c.currentScreen==null) {
+            for (int i:new int[]{0,3,4}) {
+                float d=age-com.lesha_top1972.basedefense.skill.TestSequence.hit(i);
+                if (d<0 || d>=2.6f) continue;
+                float k=(1-d/2.6f)*(i==4?1:.62f);
+                int edge=((int)(153*k)<<24)|0x340207;
+                ctx.fillGradient(0,0,w,h/4,edge,0x00110000);
+                ctx.fillGradient(0,h*3/4,w,h,0x00110000,edge);
+                ctx.fill(0,0,w,h,((int)(45*k)<<24)|0x240614);
+            }
+        }
         StatusEffectInstance daze = c.player.getStatusEffect(SkillEffects.DAZE);
         if (daze != null) {
             float fade = MathHelper.clamp((daze.getDuration() - tickDelta) / 10f, 0f, 1f);

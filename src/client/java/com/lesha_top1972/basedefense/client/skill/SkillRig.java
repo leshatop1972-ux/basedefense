@@ -41,16 +41,21 @@ public final class SkillRig {
 
         public void pose(PlayerEntityModel<?> model, Matrix3f torso, Vector3f r, Vector3f l,
                          Vector3f targetR, Vector3f targetL, float roll) {
-            solve(model.rightArm,right,torso,r,targetR,-1,roll);
-            solve(model.leftArm,left,torso,l,targetL,1,-roll*.6f);
+            pose(model,torso,r,l,targetR,targetL,roll,0,0);
+        }
+
+        public void pose(PlayerEntityModel<?> model, Matrix3f torso, Vector3f r, Vector3f l,
+                         Vector3f targetR, Vector3f targetL, float roll,float elbow,float leftElbow) {
+            solve(model.rightArm,right,torso,r,targetR,-1,roll,elbow);
+            solve(model.leftArm,left,torso,l,targetL,1,-roll*.6f,leftElbow);
             model.rightSleeve.visible=model.leftSleeve.visible=false;
         }
 
-        private static void solve(ModelPart part, BlockyArm.Sol arm, Matrix3f torso,
-                                  Vector3f shoulder, Vector3f grip, int sign, float roll) {
+        static void solve(ModelPart part, BlockyArm.Sol arm, Matrix3f torso,
+                                  Vector3f shoulder, Vector3f grip, int sign, float roll,float elbow) {
             Vector3f forward=torso.transform(new Vector3f(0,0,-1));
             Vector3f outer=torso.transform(new Vector3f(sign,0,0));
-            Vector3f pole=torso.transform(new Vector3f(.62f*sign,1,.24f));
+            Vector3f pole=torso.transform(new Vector3f((.62f+elbow)*sign,1,.24f));
             // Solver ends at the knuckles. The handle passes through the palm.
             Vector3f end=new Vector3f(grip);
             arm.wrist=roll;
@@ -58,6 +63,7 @@ public final class SkillRig {
                 BlockyArm.solve(shoulder,end,pole,forward,outer,1,1,arm);
                 end.set(arm.t).sub(arm.e).normalize(1.45f).add(grip);
             }
+            if (part==null) return;
             Matrix3f upper=new Matrix3f();
             basis(new Vector3f(arm.e).sub(arm.s),new Vector3f(arm.side).mul(sign),upper);
             Vector3f angles=new Vector3f();
@@ -146,7 +152,7 @@ public final class SkillRig {
     }
 
     /** Поза из таблицы: покой → стойка по весу w (у «Блок‑Тремора» — ещё контратака); push — толчок рук при приёме удара. */
-    private static float[] pose(float[][] table, int skill, float w, float ct, float push, int n) {
+    static float[] pose(float[][] table, int skill, float w, float ct, float push, int n) {
         if (skill == Skill.BLOCK_TREMOR.ordinal()) {
             return Motion.sample(table, w, ct, n);
         }
@@ -223,6 +229,8 @@ public final class SkillRig {
         }
         St st = STATES.computeIfAbsent(id, k -> new St());
         float ct = SkillClient.counterTime(id);
+        Score score=Score.live(Skill.byOrdinal(skill));
+        float time=skill==Skill.BLOCK_TREMOR.ordinal()?ct:SkillClient.age(id);
         st.skill = skill;
         st.weight = w;
         if (ct < st.counter || ct < 0) st.trail.clear();
@@ -237,6 +245,7 @@ public final class SkillRig {
         boolean braced = walk > .98f && pl.isOnGround() && !pl.isSneaking();
         boolean armoredLegs = braced && (!pl.getEquippedStack(net.minecraft.entity.EquipmentSlot.LEGS).isEmpty()
                 || !pl.getEquippedStack(net.minecraft.entity.EquipmentSlot.FEET).isEmpty());
+        drop+=score.at(Score.Lane.STANCE,time)*4*w;
         if (armoredLegs) drop *= .62f;
         float hipY = (model.rightLeg.pivotY + model.leftLeg.pivotY) * 0.5f + drop;
         float hipZ = (model.rightLeg.pivotZ + model.leftLeg.pivotZ) * 0.5f;
@@ -254,6 +263,12 @@ public final class SkillRig {
         float lean = v[18] + model.body.pitch - .042f*impact;
         float twist = v[19];
         float bank = Motion.BANK.at(ct)*w;
+        lean+=(float)Math.toRadians(score.at(Score.Lane.LEAN,time));
+        twist+=(float)Math.toRadians(score.at(Score.Lane.TURN,time));
+        bank+=(float)Math.toRadians(score.at(Score.Lane.BANK,time));
+        st.leftFoot-=score.at(Score.Lane.STEP,time);
+        st.rightLift+=score.at(Score.Lane.HEEL,time);
+        model.head.pitch+=(float)Math.toRadians(score.at(Score.Lane.HEAD,time));
         Matrix3f r = new Matrix3f().rotateZ(bank).rotateY(twist).rotateX(lean);
         Vector3f neck = new Vector3f(0, hipY, hipZ).add(r.transform(new Vector3f(0, -12, 0)));
         st.torso = st.planted && pl.getEquippedStack(net.minecraft.entity.EquipmentSlot.CHEST).isEmpty();
@@ -263,30 +278,8 @@ public final class SkillRig {
             model.body.visible = false;
             pm.jacket.visible = false;
         }
-        Vector3f jR = r.transform(vec(SkillRigKeys.SH_R)).add(neck);
-        Vector3f jL = r.transform(vec(SkillRigKeys.SH_L)).add(neck);
-        float reach = Motion.SHOULDER.at(ct)*w;
-        jR.z += reach + .46f*impact;
-        jL.z -= reach*.36f;
-        st.r.wrist = Motion.WRIST.at(ct)*w;
-        float tip = SkillRigKeys.TIP;
-        Vector3f tR = r.transform(vec(v, 0).add(vec(v, 3).normalize().mul(tip))).add(neck);
-        Vector3f tL = r.transform(vec(v, 9).add(vec(v, 12).normalize().mul(tip))).add(neck);
-        // Avoid sending a local-space jab sideways when the chest turns.
-        float extension = MathHelper.clamp(Motion.FIST.at(ct)-1f,0f,1f)*w;
-        tR.x += (neck.x-1.2f-tR.x)*extension;
-        // Compensate for the deeper lean so the cross stays at shoulder height.
-        tR.y += (jR.y-.65f-tR.y)*extension;
-        tR.z += (jR.z-9.15f-tR.z)*extension;
-        float follow = Motion.FOLLOW.at(ct)*w;
-        tR.add(3.2f*follow, 1.25f*follow, 1.7f*follow);
-        tL.add(1.25f*extension, 1.5f*extension, 2.1f*extension);
-        Vector3f forward = r.transform(new Vector3f(0,0,-1));
-        r.transform(st.outR.set(-1, 0, 0));
-        r.transform(st.outL.set(1, 0, 0));
-        BlockyArm.solve(jR,tR,r.transform(vec(SkillRigKeys.POLE_R)),forward,st.outR,1,1,st.r);
-        BlockyArm.solve(jL,tL,r.transform(vec(SkillRigKeys.POLE_L)),forward,st.outL,1,1,st.l);
-
+        guardArms(st,r,neck,v,w,ct,impact,score,time);
+        Vector3f jR=st.r.s,jL=st.l.s;
         model.body.pivotX = neck.x;
         model.body.pivotY = neck.y;
         model.body.pivotZ = neck.z;
@@ -333,6 +326,35 @@ public final class SkillRig {
         pm.leftPants.copyTransform(model.leftLeg);
         pm.rightPants.copyTransform(model.rightLeg);
         st.posed = true;
+    }
+
+    static void guardArms(St st,Matrix3f r,Vector3f neck,float[] v,float w,float ct,float impact,Score score,float time) {
+        Vector3f jR = r.transform(vec(SkillRigKeys.SH_R)).add(neck);
+        Vector3f jL = r.transform(vec(SkillRigKeys.SH_L)).add(neck);
+        float reach = Motion.SHOULDER.at(ct)*w;
+        jR.z += reach + .46f*impact;
+        jL.z -= reach*.36f;
+        st.r.wrist = Motion.WRIST.at(ct)*w;
+        float tip = SkillRigKeys.TIP;
+        Vector3f tR = r.transform(vec(v, 0).add(vec(v, 3).normalize().mul(tip))).add(neck);
+        Vector3f tL = r.transform(vec(v, 9).add(vec(v, 12).normalize().mul(tip))).add(neck);
+        // Avoid sending a local-space jab sideways when the chest turns.
+        float extension = Math.max(0,Math.min(1,Motion.FIST.at(ct)-1f))*w;
+        tR.x += (neck.x-1.2f-tR.x)*extension;
+        // Compensate for the deeper lean so the cross stays at shoulder height.
+        tR.y += (jR.y-.65f-tR.y)*extension;
+        tR.z += (jR.z-9.15f-tR.z)*extension;
+        float follow = Motion.FOLLOW.at(ct)*w;
+        tR.add(3.2f*follow, 1.25f*follow, 1.7f*follow);
+        tL.add(1.25f*extension, 1.5f*extension, 2.1f*extension);
+        tL.add(score.at(Score.Lane.OFFX,time),score.at(Score.Lane.OFFY,time),score.at(Score.Lane.OFFZ,time));
+        tR.add(score.at(Score.Lane.X,time),score.at(Score.Lane.Y,time),score.at(Score.Lane.Z,time));
+        Vector3f forward = r.transform(new Vector3f(0,0,-1));
+        r.transform(st.outR.set(-1, 0, 0));
+        r.transform(st.outL.set(1, 0, 0));
+        BlockyArm.solve(jR,tR,r.transform(vec(SkillRigKeys.POLE_R).add(-score.at(Score.Lane.ELBOW,time),0,0)),forward,st.outR,1,1,st.r);
+        BlockyArm.solve(jL,tL,r.transform(vec(SkillRigKeys.POLE_L).add(score.at(Score.Lane.LEFT,time),0,0)),forward,st.outL,1,1,st.l);
+
     }
 
     private static void fitGreave(ModelPart leg, float hipZ, float footZ, float lift, float roll) {

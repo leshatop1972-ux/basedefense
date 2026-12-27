@@ -3,6 +3,8 @@ package com.lesha_top1972.basedefense.client.weapon;
 import com.lesha_top1972.basedefense.client.weapon.fp.FpAnim;
 import com.lesha_top1972.basedefense.skill.TestSequence;
 import org.joml.Vector3f;
+import com.lesha_top1972.basedefense.client.skill.Score;
+import com.lesha_top1972.basedefense.skill.Skill;
 import static com.lesha_top1972.basedefense.client.weapon.KatanaMotion.*;
 
 /** Authored cleaver track. Y points down in the player model, up in view space. */
@@ -79,12 +81,13 @@ final class TestMotion {
         return k;
     }
     // Brief compression at contact, then release the remaining swing into the next stance.
-    static float phase(float t) {
+    static float phase(float t) { return phase(t,Score.live(Skill.STRENGTH_TEST)); }
+    static float phase(float t, Score score) {
         for (int i=0;i<TestSequence.COUNT;i++) {
             float d=t-TestSequence.hit(i);
             if (d>0 && d<2.6f) {
                 float hold=i==4?1.24f:i==1||i==2?.64f:.96f;
-                return t-.88f*(d<hold?d:hold*(2.6f-d)/(2.6f-hold));
+                return t-(.88f+score.at(Score.Lane.LAG,TestSequence.hit(i)))*(d<hold?d:hold*(2.6f-d)/(2.6f-hold));
             }
         }
         return t;
@@ -110,12 +113,16 @@ final class TestMotion {
     static float[] camera(float t) { return sample(CAMERA,t); }
 
     static float[] body(float t) {
-        t=phase(t);
+        return body(t,Score.live(Skill.STRENGTH_TEST));
+    }
+    static float[] body(float time,Score score) {
+        float t=phase(time,score);
         float[] v=sample(BODY,t);
         float strain=load(t)*(float)(Math.sin(2.31*t)+.5*Math.sin(3.79*t));
         v[3]+=.14f*strain;
         v[5]+=.85f*strain;
         v[7]+=.55f*strain;
+        score.body(v,time);
         return v;
     }
     static void view(FpAnim.Pose out,float t) {

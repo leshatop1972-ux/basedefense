@@ -229,6 +229,11 @@ public final class SkillClient {
     }
 
     /** Навык игрока идёт (стойка держится, ещё не отпущена). */
+    static float age(int id) {
+        Anim a=ANIMS.get(id);
+        return a==null?MotionStudio.time():Math.max(0,now()-a.start);
+    }
+
     public static float testAge(int entityId) {
         Anim a=ANIMS.get(entityId);
         if (a==null || a.skill!=Skill.STRENGTH_TEST.ordinal() || a.released>=0 || now()>=a.end) return -1;

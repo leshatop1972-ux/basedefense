@@ -8,7 +8,7 @@ import static com.lesha_top1972.basedefense.client.weapon.KatanaMotion.*;
 
 /** Heavy two-handed tracks. Grip is authored in player space, so turning the
  * chest does not rotate the cutting plane away from the actual target. */
-final class CleaverMotion {
+public final class CleaverMotion {
     private CleaverMotion() {}
     static final float SIZE=1.105f;
     // time, palm xyz, blade yaw/elevation/edge, sternum pitch/yaw/roll, lunge, second hand
@@ -187,7 +187,17 @@ final class CleaverMotion {
         };
     }
 
-    record Rig(Matrix3f chest,Vector3f neck,Vector3f right,Vector3f left,Vector3f grip,
+    public record Sample(Rig rig,float drop,float reach,float heel,float pitch,float roll) {}
+    public static Sample sampleTest(com.lesha_top1972.basedefense.client.skill.Score score,float t,boolean armor) {
+        float[] v=TestMotion.body(t,score);
+        float support=TestMotion.weight(t);
+        var step=KatanaMotion.step(v[10],support,0,v[11],false);
+        float heel=support*(.46f*TestMotion.load(t)+1.5f*TestMotion.cut(t)+.42f*KatanaMotion.pulse(t,26,29,32));
+        return new Sample(solve(v,12+step.drop(),0,armor?.75f:0,0,0),step.drop(),10*(float)Math.sin(step.angle()),
+            heel,v[7]*DEG*.21f*support,v[6]*.0016f);
+    }
+
+    public record Rig(Matrix3f chest,Vector3f neck,Vector3f right,Vector3f left,Vector3f grip,
                Vector3f support,Quaternionf orientation) {}
 
     static Rig solve(float[] v,float hipY,float hipZ,float armor,float sway,float load) {
