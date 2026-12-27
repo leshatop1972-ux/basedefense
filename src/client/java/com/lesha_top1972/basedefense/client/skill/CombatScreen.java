@@ -225,31 +225,31 @@ public final class CombatScreen extends Screen {
         label(d,"КД "+skill.cooldown/20+" с     СД "+skill.spiritOnUse,x+67,y+44,MUTED);
         label(d,"ОСОБЕННОСТИ",x+10,y+71,color);
         d.fill(x+95,y+75,x+222,y+76,RULE);
-        String[] lines=switch(skill) {
-            case BLOCK -> new String[]{"Стойка до 4 с, до первого удара.","Снижает входящий урон на 60%.","Не защищает от обхода брони."};
-            case BLOCK_TREMOR -> new String[]{"Стойка до 4 с. Урон не снижается.","Удар врага в пределах 4,5 блока","запускает ответный выпад."};
-            case STRENGTH_TEST -> new String[]{"Тесак Громового тигра • до 8 бл.","Полный барабан: +25%, разрядка.","Внутренняя сила: +2% за ед. (до 25)"};
-        };
-        for (int i=0;i<lines.length;i++) label(d,lines[i],x+10,y+85+i*11,PAPER);
-        label(d,skill==Skill.BLOCK?"ПРИ БЛОКЕ":"АТАКИ  /  БАЗОВЫЙ УРОН",x+10,y+123,color);
-        if (skill==Skill.STRENGTH_TEST) {
-            String[] effects={"Зажигание тремора","Удар тесаком","Удар тесаком","+7 Тремора","Провокация, +2 Уязвимости"};
-            for (int i=0;i<TestSequence.COUNT;i++) {
-                row(d,x,y+136+16*i,i+1,""+(int)TestSequence.damage(i,1),effects[i],i==4?color:PAPER,
-                        switch(i) {
-                            case 0 -> "Весь Тремор цели превращается в Тремор-ожог.";
-                            case 3 -> "Тремор накапливается на цели и расходуется при провокации.";
-                            case 4 -> PROVOKE+" Две единицы Уязвимости увеличивают получаемый урон на 20%.";
-                            default -> "Урон до применения бонусов и защиты цели.";
-                        });
+        switch (skill) {
+            case BLOCK -> {
+                label(d,"−60% получаемого урона",x+10,y+85,PAPER);
+                label(d,"ПРИ БЛОКЕ",x+10,y+108,color);
+                row(d,x,y+121,0,0,PAPER,SPIRIT_GAIN,RETURN_TREMOR);
             }
-        } else if (skill==Skill.BLOCK) {
-            row(d,x,y+136,1,"+5","Сила духа",PAPER,"Восстанавливается при успешном блоке.");
-            row(d,x,y+152,2,"+3","Тремор атакующему",color,"Накладывается на живого атакующего.");
-        } else {
-            row(d,x,y+136,1,"10","Контрудар кулаком",PAPER,"Для попадания цель должна быть видна в пределах 5,5 блока.");
-            row(d,x,y+152,2,"+6","Тремор и отбрасывание",PAPER,"Тремор добавляется до проверки порога провокации.");
-            row(d,x,y+168,3,"10+","Провокация тремора",color,PROVOKE);
+            case BLOCK_TREMOR -> {
+                label(d,"АТАКИ  /  БАЗОВЫЙ УРОН",x+10,y+108,color);
+                row(d,x,y+121,1,10,PAPER,COUNTER_TREMOR,PROVOCATION);
+            }
+            case STRENGTH_TEST -> {
+                label(d,"+2% урона за ед. Внутренней силы",x+10,y+84,PAPER);
+                label(d,"+25% урона при полном барабане",x+10,y+95,PAPER);
+                label(d,"АТАКИ  /  БАЗОВЫЙ УРОН",x+10,y+108,color);
+                for (int i=0;i<TestSequence.COUNT;i++) {
+                    int damage=(int)TestSequence.damage(i,1);
+                    int top=y+121+16*i;
+                    switch (i) {
+                        case 0 -> row(d,x,top,1,damage,PAPER,IGNITION);
+                        case 3 -> row(d,x,top,4,damage,PAPER,TEST_TREMOR);
+                        case 4 -> row(d,x,top,5,damage,color,PROVOCATION,VULNERABILITY);
+                        default -> row(d,x,top,i+1,damage,PAPER);
+                    }
+                }
+            }
         }
         String action;
         if (confirmed!=0) action=oldLevel==4?"Максимальный уровень":oldLevel==0?"Навык изучен":"Уровень повышен до "+RANK[level];
@@ -262,21 +262,37 @@ public final class CombatScreen extends Screen {
         center(d,action,x+116,y+229,hot?INK:button);
     }
 
-    private void row(DrawContext d,int x,int y,int n,String value,String effect,int color,String tip) {
-        boolean hover=over(x+8,y,216,15);
-        d.fill(x+8,y,x+224,y+15,hover?RULE:INK);
-        label(d,"0"+n,x+12,y+4,MUTED);
-        right(d,value,x+52,y+4,GOLD);
-        d.fill(x+57,y+3,x+58,y+12,RULE);
-        int mark = effect.startsWith("Зажигание") ? 2 : effect.contains("Уязвимости") ? 9
-                : effect.contains("Тремор") || effect.contains("Провокация") ? 0 : -1;
-        int left=x+63;
-        if (mark>=0) {
-            d.drawTexture(MARKS,left,y+1,(mark%6)*13,(mark/6)*13,13,13,78,65);
-            left+=15;
+    private record Effect(int mark,String label,String tip) {}
+    private static final String TREMOR_TIP="Тремор накапливается на цели и расходуется при провокации.";
+    private static final Effect SPIRIT_GAIN=new Effect(-1,"+5 СД",null);
+    private static final Effect RETURN_TREMOR=new Effect(0,"+3 Тремора атакующему",TREMOR_TIP);
+    private static final Effect COUNTER_TREMOR=new Effect(0,"+6 Тремора",TREMOR_TIP);
+    private static final Effect TEST_TREMOR=new Effect(0,"+"+TestSequence.STACKS+" Тремора",TREMOR_TIP);
+    private static final Effect PROVOCATION=new Effect(0,"Провокация тремора",PROVOKE);
+    private static final Effect IGNITION=new Effect(2,"Зажигание тремора",
+            "Весь Тремор цели превращается в Тремор-ожог.");
+    private static final Effect VULNERABILITY=new Effect(9,"+2 Уязвимости",
+            "Две единицы Уязвимости увеличивают получаемый урон на 20%.");
+
+    // One number and damage value per hit, even when it applies multiple effects.
+    private void row(DrawContext d,int x,int y,int hit,int damage,int color,Effect... effects) {
+        int height=15*Math.max(1,effects.length);
+        d.fill(x+8,y,x+224,y+height,over(x+8,y,216,height)?RULE:INK);
+        if (hit>0) {
+            int baseline=y+(height-8)/2;
+            label(d,"0"+hit,x+12,baseline,MUTED);
+            right(d,Integer.toString(damage),x+52,baseline,GOLD);
+            d.fill(x+57,y+3,x+58,y+height-3,RULE);
         }
-        label(d,effect,left,y+4,color);
-        if (hover) hint=tip;
+        int left=x+(hit>0?63:12);
+        for (int i=0;i<effects.length;i++) {
+            Effect effect=effects[i];
+            int top=y+15*i;
+            if (effect.mark>=0)
+                d.drawTexture(MARKS,left,top+1,(effect.mark%6)*13,(effect.mark/6)*13,13,13,78,65);
+            label(d,effect.label,left+15,top+4,color);
+            if (over(left,top,x+224-left,15)) hint=effect.tip;
+        }
     }
 
     private void equip(int pos,String id) {
