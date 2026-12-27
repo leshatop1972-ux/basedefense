@@ -34,7 +34,7 @@ public final class Spirit {
     public static final int DAZE_BELOW = -95;
     public static final int DAZE_TICKS = 100;
 
-    /** S2C: int СД + 4 строки (id навыков в ячейках, "" — пусто). */
+    /** S2C: int СД + 5 строк и уровни (id навыков в ячейках, "" — пусто). */
     public static final Identifier SYNC = new Identifier(Basedefense.MOD_ID, "spirit_sync");
 
     /** Игрок → тик, когда оглушение от СД закончится и СД сбросится в 0. */
@@ -44,6 +44,7 @@ public final class Spirit {
     }
 
     public static void init() {
+        SkillBook.init();
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> set(handler.player,get(handler.player)));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> DAZE_UNTIL.remove(handler.player.getUuid()));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
@@ -84,7 +85,7 @@ public final class Spirit {
         return SpiritState.get(p.getServer()).slots(p.getUuid());
     }
 
-    public static void setSlot(ServerPlayerEntity p, int slot, String skillId) {
+    static void setSlot(ServerPlayerEntity p, int slot, String skillId) {
         SpiritState st = SpiritState.get(p.getServer());
         st.slots(p.getUuid())[slot] = skillId;
         st.markDirty();
@@ -97,6 +98,9 @@ public final class Spirit {
         for (String s : loadout(p)) {
             buf.writeString(s);
         }
+        var state = SpiritState.get(p.getServer());
+        for (Skill skill : Skill.values()) buf.writeByte(state.level(p.getUuid(), skill));
+        buf.writeVarInt(SkillBook.remaining(p));
         ServerPlayNetworking.send(p, SYNC, buf);
     }
 

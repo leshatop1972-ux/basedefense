@@ -144,12 +144,12 @@ public final class Skills {
     // ------------------------------------------------------------------ запуск
 
     static void use(MinecraftServer server, ServerPlayerEntity p, int slot) {
-        if (slot < 0 || slot >= SpiritState.SLOTS || !p.isAlive() || p.isSpectator() || ACTIVE.containsKey(p.getUuid())
+        if (slot < 0 || slot >= SpiritState.ACTIVE || !p.isAlive() || p.isSpectator() || ACTIVE.containsKey(p.getUuid())
                 || SkillEffects.isDazed(p) || ModEffects.isFrozen(p) || ModEffects.isStunned(p)) {
             return;
         }
         Skill skill = Skill.byId(Spirit.loadout(p)[slot]);
-        if (skill == null) {
+        if (skill == null || skill.passive() || SpiritState.get(server).level(p.getUuid(), skill) == 0) {
             return;
         }
         int now = server.getTicks();

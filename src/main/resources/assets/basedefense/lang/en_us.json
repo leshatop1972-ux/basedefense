@@ -1,4 +1,7 @@
 {
+  "item.basedefense.bronze_skill_book": "Bronze Skill Book",
+  "item.basedefense.gold_skill_book": "Golden Skill Book",
+  "item.basedefense.ruby_skill_book": "Ruby Skill Book",
   "item.basedefense.tiger_cleaver.tip7": "Strength Test skill · −40 spirit · a full drum grants +25% damage",
   "skill.basedefense.strength_test": "Strength Test",
   "skill.basedefense.strength_test.weapon": "Hold the Thunder Tiger’s Cleaver in your main hand",
@@ -439,7 +442,6 @@
   "key.basedefense.skill_1": "Skill 1",
   "key.basedefense.skill_2": "Skill 2",
   "key.basedefense.skill_3": "Skill 3",
-  "key.basedefense.skill_4": "Skill 4",
   "effect.basedefense.tremor_burn": "Tremor Burn",
   "item.basedefense.raw_sulfur": "Native sulfur",
   "screen.basedefense.chemistry.source.sulfur": "Native sulfur",

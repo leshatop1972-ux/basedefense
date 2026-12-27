@@ -32,10 +32,13 @@ public final class SkillClient {
 
     /** Текущая СД и id навыков в ячейках (приходят с сервера). */
     public static int spirit;
-    public static final String[] SLOTS = {"block", "block_tremor", "strength_test", ""};
+    public static final String[] SLOTS = {"", "", "", "", ""};
+    static final int[] levels = new int[Skill.values().length];
+    static long lockedUntil;
+    static int lockSeconds() { return (int)Math.max(0, (lockedUntil - ticks + 19) / 20); }
 
-    private static final KeyBinding[] KEYS = new KeyBinding[4];
-    private static final int[] DEFAULT_KEYS = {GLFW.GLFW_KEY_Z, GLFW.GLFW_KEY_X, GLFW.GLFW_KEY_C, GLFW.GLFW_KEY_B};
+    private static final KeyBinding[] KEYS = new KeyBinding[3];
+    private static final int[] DEFAULT_KEYS = {GLFW.GLFW_KEY_Z, GLFW.GLFW_KEY_X, GLFW.GLFW_KEY_C};
 
     private static long ticks;
 
@@ -70,6 +73,7 @@ public final class SkillClient {
             Anim a = ANIMS.get(player.getId());
             return a != null && a.skill == Skill.STRENGTH_TEST.ordinal() && a.released < 0 && ticks < a.end;
         });
+        CombatScreen.initNetwork();
         SkillRig.init();
         MotionStudio.init();
         ProvokeFx.init();
@@ -86,7 +90,12 @@ public final class SkillClient {
             for (int i = 0; i < s.length; i++) {
                 s[i] = buf.readString();
             }
+            int[] ranks = new int[levels.length];
+            for (int i = 0; i < ranks.length; i++) ranks[i] = buf.readUnsignedByte();
+            int remaining = buf.readVarInt();
             client.execute(() -> {
+                System.arraycopy(ranks, 0, levels, 0, ranks.length);
+                lockedUntil = ticks + remaining;
                 spirit = v;
                 System.arraycopy(s, 0, SLOTS, 0, s.length);
             });
@@ -154,6 +163,9 @@ public final class SkillClient {
             MotionStudio.stop();
             SkillRig.clear();
             COOLDOWNS.clear();
+            java.util.Arrays.fill(SLOTS, "");
+            java.util.Arrays.fill(levels, 0);
+            lockedUntil = 0;
             spirit = 0;
         });
         ClientTickEvents.START_CLIENT_TICK.register(SkillClient::lockInput);

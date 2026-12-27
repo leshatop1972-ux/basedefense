@@ -149,10 +149,17 @@ public final class ModItems {
         return Registry.register(Registries.ITEM, new Identifier(Basedefense.MOD_ID, name), item);
     }
 
+    public static final Item BRONZE_BOOK = register("bronze_skill_book", new com.lesha_top1972.basedefense.skill.SkillBook(50, 40, 10));
+    public static final Item GOLD_BOOK = register("gold_skill_book", new com.lesha_top1972.basedefense.skill.SkillBook(35, 35, 30));
+    public static final Item RUBY_BOOK = register("ruby_skill_book", new com.lesha_top1972.basedefense.skill.SkillBook(15, 25, 60));
+
     public static void init() {
         ItemGroupEvents.modifyEntriesEvent(ItemGroups.TOOLS).register(entries -> {
         });
         ItemGroupEvents.modifyEntriesEvent(ItemGroups.COMBAT).register(entries -> {
+            entries.add(BRONZE_BOOK);
+            entries.add(GOLD_BOOK);
+            entries.add(RUBY_BOOK);
             entries.add(BLOODTHIRSTER_SWORD);
             entries.add(KATANA);
             entries.add(REFINED_KATANA);

@@ -127,6 +127,7 @@ public abstract class LivingEntityCombatMixin implements ShieldBlocker {
         LivingEntity self = (LivingEntity) (Object) this;
         if (!self.getWorld().isClient && cir.getReturnValueZ()) {
             float dealt = this.basedefense$hpBefore - (self.getHealth() + self.getAbsorptionAmount());
+            if (dealt > 0) com.lesha_top1972.basedefense.skill.SkillBook.combat(self, source);
             NabatHooks.onDamaged(self, source, dealt);
             com.lesha_top1972.basedefense.artifact.ArtifactPowers.onAnyDamage(self, dealt);   // святой плащ
             com.lesha_top1972.basedefense.artifact.Artifacts.onDamaged(self, source, dealt);

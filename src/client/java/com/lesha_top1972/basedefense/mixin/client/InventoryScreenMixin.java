@@ -29,6 +29,32 @@ public abstract class InventoryScreenMixin extends AbstractInventoryScreen<Playe
         super(handler, inventory, title);
     }
 
+    @org.spongepowered.asm.mixin.Unique
+    private net.minecraft.client.gui.widget.ButtonWidget basedefense$skills;
+
+    @Inject(method = "init", at = @At("TAIL"))
+    private void basedefense$addSkills(CallbackInfo ci) {
+        basedefense$skills = addDrawableChild(
+                net.minecraft.client.gui.widget.ButtonWidget.builder(Text.empty(), button -> {
+                    if (handler.getCursorStack().isEmpty())
+                        client.setScreen(new com.lesha_top1972.basedefense.client.skill.CombatScreen(this));
+                }).dimensions(x + 128, y + 61, 20, 18)
+                  .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.literal("Боевое меню"))).build());
+    }
+
+    @Inject(method = "render", at = @At("HEAD"))
+    private void basedefense$moveSkills(DrawContext ctx, int mx, int my, float delta, CallbackInfo ci) {
+        basedefense$skills.setX(x + 128);
+        basedefense$skills.visible = !recipeBook.isOpen() || width >= 379;
+    }
+
+    @Inject(method = "render", at = @At("TAIL"))
+    private void basedefense$skillIcon(DrawContext ctx, int mx, int my, float delta, CallbackInfo ci) {
+        if (basedefense$skills.visible)
+            ctx.drawTexture(new net.minecraft.util.Identifier("basedefense","textures/gui/skill/menu.png"),
+                    x + 131, y + 63, 0, 0, 14, 14, 14, 14);
+    }
+
     @Override
     public int basedefense$left() {
         return this.x;

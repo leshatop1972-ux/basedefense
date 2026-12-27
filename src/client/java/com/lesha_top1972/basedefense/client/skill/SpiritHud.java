@@ -12,7 +12,7 @@ import net.minecraft.util.Identifier;
 import java.util.Locale;
 
 /**
- * Справа от хотбара: «Сила духа» — просто цветное число (справа от полоски еды) и четыре ячейки навыков
+ * Справа от хотбара: «Сила духа» — просто цветное число (справа от полоски еды) и три ячейки навыков
  * с буквой клавиши и шторкой перезарядки.
  */
 final class SpiritHud {
@@ -57,7 +57,7 @@ final class SpiritHud {
         int v = SkillClient.spirit;
         ctx.drawText(c.textRenderer, Integer.toString(v), x0 + 1, h - 38, color(v), true);
         // ячейки навыков
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < com.lesha_top1972.basedefense.skill.SpiritState.ACTIVE; i++) {
             int x = x0 + i * 20;
             int y = h - 21;
             ctx.fill(x, y, x + 18, y + 18, 0xC0100C18);

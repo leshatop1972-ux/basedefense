@@ -1,4 +1,7 @@
 {
+  "item.basedefense.bronze_skill_book": "Бронзовая книга навыков",
+  "item.basedefense.gold_skill_book": "Золотая книга навыков",
+  "item.basedefense.ruby_skill_book": "Рубиновая книга навыков",
   "item.basedefense.tiger_cleaver.tip7": "Навык «Проверка на прочность» · −40 СД · полный барабан даёт +25% урона",
   "skill.basedefense.strength_test": "Проверка на прочность",
   "skill.basedefense.strength_test.weapon": "Возьми Тесак Громового тигра в основную руку",
@@ -439,7 +442,6 @@
   "key.basedefense.skill_1": "Навык 1",
   "key.basedefense.skill_2": "Навык 2",
   "key.basedefense.skill_3": "Навык 3",
-  "key.basedefense.skill_4": "Навык 4",
   "effect.basedefense.tremor_burn": "Тремор-ожог",
   "item.basedefense.raw_sulfur": "Самородная сера",
   "screen.basedefense.chemistry.source.sulfur": "Самородная сера",

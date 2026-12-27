@@ -9,7 +9,7 @@ import net.minecraft.text.Text;
 
 /**
  * Команды для проверки (нужен уровень 2 — в своём мире включи читы):
- * /spirit, /spirit set N, /spirit add N; /skill set ЯЧЕЙКА(1-4) ID, /skill clear ЯЧЕЙКА;
+ * /spirit, /spirit set N, /spirit add N; /skill set ЯЧЕЙКА(1-3) ID, /skill clear ЯЧЕЙКА;
  * /skill fastcd [on|off] — личный режим тестирования с перезарядкой 20 тиков до выхода с сервера.
  * /skill effect ID N (эффект на себя), /skill provoke, /skill ignite (провокация и зажигание тремора на себе).
  */
@@ -67,7 +67,7 @@ final class SkillCommands {
                                                     return 0;
                                                 }
                                                 int slot = IntegerArgumentType.getInteger(ctx, "slot") - 1;
-                                                Spirit.setSlot(p, slot, id);
+                                                if (!SkillBook.equip(p, slot, id, true)) return 0;
                                                 say(p, "Ячейка " + (slot + 1) + ": " + id);
                                                 return 1;
                                             }))))
@@ -109,7 +109,7 @@ final class SkillCommands {
                                     .executes(ctx -> {
                                         ServerPlayerEntity p = ctx.getSource().getPlayerOrThrow();
                                         int slot = IntegerArgumentType.getInteger(ctx, "slot") - 1;
-                                        Spirit.setSlot(p, slot, "");
+                                        if (!SkillBook.equip(p, slot, "", true)) return 0;
                                         say(p, "Ячейка " + (slot + 1) + " пуста");
                                         return 1;
                                     }))));

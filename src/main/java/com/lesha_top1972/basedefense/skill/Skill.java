@@ -29,6 +29,8 @@ public enum Skill {
         this.color = color;
     }
 
+    public boolean passive() { return false; }
+
     public int cooldownTicks(boolean fast) {
         return fast ? 20 : cooldown;
     }
