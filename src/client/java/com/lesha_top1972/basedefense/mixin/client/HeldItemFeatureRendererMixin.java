@@ -28,6 +28,10 @@ public abstract class HeldItemFeatureRendererMixin {
             ci.cancel();
             return;
         }
+        if (com.lesha_top1972.basedefense.client.weapon.SpearRender.draw(entity, arm, matrices, vertexConsumers, light)) {
+            ci.cancel();
+            return;
+        }
         if (KatanaRender.renderThirdPerson(entity, stack, arm, matrices, vertexConsumers, light)
                 || CleaverRender.renderThirdPerson(entity, stack, arm, matrices, vertexConsumers, light)) {
             ci.cancel();

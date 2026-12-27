@@ -1,4 +1,34 @@
 {
+  "item.spear.grip": {
+    "sounds": [
+      "basedefense:item/spear/grip"
+    ],
+    "subtitle": "subtitles.basedefense.spear.grip"
+  },
+  "item.spear.thrust": {
+    "sounds": [
+      "basedefense:item/spear/thrust"
+    ],
+    "subtitle": "subtitles.basedefense.spear.thrust"
+  },
+  "item.spear.sweep": {
+    "sounds": [
+      "basedefense:item/spear/sweep"
+    ],
+    "subtitle": "subtitles.basedefense.spear.sweep"
+  },
+  "item.spear.drive": {
+    "sounds": [
+      "basedefense:item/spear/drive"
+    ],
+    "subtitle": "subtitles.basedefense.spear.drive"
+  },
+  "item.spear.hit": {
+    "sounds": [
+      "basedefense:item/spear/hit"
+    ],
+    "subtitle": "subtitles.basedefense.spear.hit"
+  },
   "skill.strength_test.hit": {"sounds": ["basedefense:skill/strength_test/hit"], "subtitle": "subtitles.basedefense.strength_test.break"},
   "skill.strength_test.load": {"sounds": ["basedefense:skill/strength_test/load"], "subtitle": "subtitles.basedefense.strength_test.load"},
   "skill.strength_test.cut": {"sounds": ["basedefense:skill/strength_test/cut"], "subtitle": "subtitles.basedefense.strength_test.cut"},

@@ -1,4 +1,12 @@
 {
+  "item.basedefense.spear": "Копьё",
+  "item.basedefense.spear.combo": "ЛКМ · Выпад → взмах → пробивающий выпад",
+  "item.basedefense.spear.tip": "Дальность 4,5 блока · +30% урона с 3 до 4,5 блока",
+  "subtitles.basedefense.spear.grip": "Скрип обмотки",
+  "subtitles.basedefense.spear.thrust": "Выпад копьём",
+  "subtitles.basedefense.spear.sweep": "Свист древка",
+  "subtitles.basedefense.spear.drive": "Пробивающий выпад",
+  "subtitles.basedefense.spear.hit": "Наконечник поражает цель",
   "item.basedefense.bronze_skill_book": "Бронзовая книга навыков",
   "item.basedefense.gold_skill_book": "Золотая книга навыков",
   "item.basedefense.ruby_skill_book": "Рубиновая книга навыков",

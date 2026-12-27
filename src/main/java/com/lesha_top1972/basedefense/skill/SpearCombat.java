@@ -1,0 +1,162 @@
+package com.lesha_top1972.basedefense.skill;
+
+import com.lesha_top1972.basedefense.Basedefense;
+import com.lesha_top1972.basedefense.effect.ModEffects;
+import com.lesha_top1972.basedefense.sound.ModSounds;
+import com.lesha_top1972.basedefense.weapon.*;
+import net.fabricmc.fabric.api.event.lifecycle.v1.*;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.networking.v1.*;
+import net.minecraft.entity.*;
+import net.minecraft.enchantment.EnchantmentHelper;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.particle.ParticleTypes;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.*;
+import net.minecraft.util.*;
+import net.minecraft.util.math.*;
+import net.minecraft.world.RaycastContext;
+import java.util.*;
+import static com.lesha_top1972.basedefense.weapon.SpearSequence.*;
+
+/** Clients request one swing. Stage, movement, reach, and damage are determined here. */
+public final class SpearCombat {
+    private SpearCombat(){}
+    public static final Identifier INPUT=new Identifier(Basedefense.MOD_ID,"spear_input");
+    public static final Identifier ANIM=new Identifier(Basedefense.MOD_ID,"spear_anim");
+    private static final Map<ServerPlayerEntity,Chain> ACTIVE=new HashMap<>();
+    private static final class Chain {
+        final ItemStack stack;
+        final int slot;
+        final ServerWorld world;
+        int stage,start;
+        boolean queued,blocked;
+        Chain(ServerPlayerEntity p){
+            stack=p.getMainHandStack();slot=p.getInventory().selectedSlot;world=p.getServerWorld();
+        }
+        boolean valid(ServerPlayerEntity p){
+            return p.getServerWorld()==world && p.getMainHandStack()==stack && slot==p.getInventory().selectedSlot && ready(p);
+        }
+        void begin(ServerPlayerEntity p,int index,int now){
+            start=now;stage=index;queued=blocked=false;
+            broadcast(p,index);
+            sound(p,ModSounds.SPEAR_GRIP,.55f,index==2?.8f:1.08f);
+        }
+    }
+    public static boolean holding(PlayerEntity p){return p.getMainHandStack().getItem() instanceof SpearItem;}
+    private static boolean ready(ServerPlayerEntity p){
+        return holding(p) && p.isAlive() && !p.isSpectator() && !p.isUsingItem() && !p.isSleeping()
+                && !p.isSwimming() && !p.isFallFlying() && !p.hasVehicle() && !Skills.busy(p)
+                && !ModEffects.isFrozen(p) && !ModEffects.isStunned(p) && !KatanaCombat.busy(p) && !CleaverCombat.busy(p);
+    }
+    public static void init(){
+        AttackEntityCallback.EVENT.register((p,w,hand,e,h)->holding(p)?ActionResult.FAIL:ActionResult.PASS);
+        ServerPlayNetworking.registerGlobalReceiver(INPUT,(server,p,handler,buf,sender)->server.execute(()->{
+            if(!ready(p) || server.getPlayerManager().getPlayer(p.getUuid())!=p)return;
+            int now=server.getTicks();
+            Chain c=ACTIVE.get(p);
+            if(c==null){c=new Chain(p);ACTIVE.put(p,c);c.begin(p,0,now);return;}
+            if(!c.valid(p))return;
+            int age=now-c.start,wait=beat(c.stage).next()-age;
+            if(wait<=0)c.begin(p,next(c.stage,age),now);
+            else if(wait<=BUFFER)c.queued=true;
+        }));
+        ServerTickEvents.END_SERVER_TICK.register(server->{
+            int now=server.getTicks();
+            for(var it=ACTIVE.entrySet().iterator();it.hasNext();){
+                var entry=it.next();var p=entry.getKey();var c=entry.getValue();
+                int age=now-c.start;
+                if(!c.valid(p)){
+                    broadcast(p,-1);it.remove();continue;
+                }
+                var beat=beat(c.stage);
+                if(c.queued && age>=beat.next()){c.begin(p,next(c.stage,age),now);continue;}
+                if(age>Math.max(WINDOW,beat.length())){it.remove();continue;}
+                if(age==beat.hit()-(c.stage==2?4:3))
+                    sound(p,switch(c.stage){case 1->ModSounds.SPEAR_SWEEP;case 2->ModSounds.SPEAR_DRIVE;default->ModSounds.SPEAR_THRUST;},.96f,1);
+                double stride=beat.step(age);
+                if(stride>0 && !c.blocked && p.isOnGround() && !p.isTouchingWater() && !p.getAbilities().flying){
+                    c.blocked=!stride(p,stride,0);
+                }
+                if(age==beat.hit())strike(p,c);
+            }
+        });
+        EntityTrackingEvents.START_TRACKING.register((e,viewer)->{
+            if(e instanceof ServerPlayerEntity p){
+                var c=ACTIVE.get(p);
+                if(c!=null && c.valid(p)){
+                    int age=p.getServer().getTicks()-c.start;
+                    if(age<beat(c.stage).length())send(viewer,p,c.stage,age);
+                }
+            }
+        });
+        ServerPlayConnectionEvents.DISCONNECT.register((h,s)->ACTIVE.remove(h.player));
+        ServerLifecycleEvents.SERVER_STOPPED.register(s->ACTIVE.clear());
+    }
+    // Future skills can steer each checked substep independently of the thrust direction.
+    static boolean stride(ServerPlayerEntity p,double distance,float offset){
+        if(!(distance>0 && distance<=1.5) || !Float.isFinite(offset))return false;
+        var from=p.getPos();
+        var step=Vec3d.fromPolar(0,p.getYaw()+offset).multiply(distance);
+        var to=CounterStep.sweep(p.getServerWorld(),p,from,step);
+        if(from.squaredDistanceTo(to)>1e-8){
+            p.move(MovementType.SELF,to.subtract(from));
+            StrengthTest.syncStride(p);
+        }
+        return from.distanceTo(p.getPos())>=distance-.001;
+    }
+    private static void broadcast(ServerPlayerEntity p,int stage){
+        send(p,p,stage,0);
+        for(var viewer:PlayerLookup.tracking(p))if(viewer!=p)send(viewer,p,stage,0);
+    }
+    private static void send(ServerPlayerEntity viewer,ServerPlayerEntity p,int stage,int age){
+        var b=PacketByteBufs.create();
+        b.writeVarInt(p.getId());b.writeByte(stage);b.writeVarInt(age);
+        ServerPlayNetworking.send(viewer,ANIM,b);
+    }
+    private static void sound(ServerPlayerEntity p,SoundEvent event,float volume,float pitch){
+        p.getServerWorld().playSound(null,p.getX(),p.getY(),p.getZ(),event,SoundCategory.PLAYERS,volume,pitch);
+    }
+
+    private static void strike(ServerPlayerEntity p,Chain c){
+        var world=c.world;
+        Vec3d eye=p.getEyePos();
+        int arc=beat(c.stage).halfArc();
+        var candidates=world.getEntitiesByClass(LivingEntity.class,p.getBoundingBox().expand(REACH),
+                e->e.isAlive() && !e.isSpectator() && !e.isInvulnerable() && !BloodSwordCombat.excluded(p,e));
+        if(candidates.isEmpty())return;
+        Map<LivingEntity,Double> hits=new HashMap<>();
+        // Trace the blade fan against real block shapes. Only the finishing thrust pierces.
+        for(int angle=-arc;angle<=arc;angle+=3){
+            Vec3d end=eye.add(Vec3d.fromPolar(p.getPitch(),p.getYaw()+angle).normalize().multiply(REACH+1e-6));
+            Vec3d stop=world.raycast(new RaycastContext(eye,end,RaycastContext.ShapeType.COLLIDER,
+                    RaycastContext.FluidHandling.NONE,p)).getPos();
+            for(var e:candidates){
+                var box=e.getBoundingBox();
+                var contact=box.contains(eye)?eye:box.raycast(eye,stop).orElse(null);
+                if(contact!=null)hits.merge(e,Math.min(REACH,eye.distanceTo(contact)),Math::min);
+            }
+        }
+        boolean landed=false,tip=false;
+        for(var hit:hits.entrySet().stream().sorted(Map.Entry.comparingByValue()).toList()){
+            var e=hit.getKey();
+            if(!e.isAlive() || !c.valid(p))continue;
+            double d=hit.getValue();
+            float amount=damage(d)+EnchantmentHelper.getAttackDamage(c.stack,e.getGroup());
+            if(e.damage(world.getDamageSources().playerAttack(p),amount)){
+                int fire=EnchantmentHelper.getFireAspect(p);
+                if(fire>0)e.setOnFireFor(4*fire);
+                EnchantmentHelper.onTargetDamaged(p,e);
+                landed=true;tip|=d>=3;
+                world.spawnParticles(ParticleTypes.CRIT,e.getX(),e.getBodyY(.58),e.getZ(),d>=3?8:3,.13,.16,.13,.07);
+            }
+            if(c.stage==0)break;
+        }
+        if(landed){
+            sound(p,ModSounds.SPEAR_HIT,tip?1:.8f,c.stage==2?.81f:tip?1.13f:1);
+            if(!p.getAbilities().creativeMode)c.stack.damage(1,p,user->user.sendToolBreakStatus(Hand.MAIN_HAND));
+        }
+    }
+}

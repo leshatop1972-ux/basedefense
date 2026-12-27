@@ -48,11 +48,13 @@ final class StrengthFx {
             if (steps.size()>3) s=steps.removeFirst();
             var p=client.player;
             if (s==null || p==null || s.world!=client.world || p.getId()!=s.actor || !p.isAlive()) return;
-            if (p.squaredDistanceTo(s.end)>64 || !SkillClient.casting(p.getId())) {
+            boolean spear=com.lesha_top1972.basedefense.client.weapon.SpearClient.active(p);
+            if (p.squaredDistanceTo(s.end)>64 || (!spear && !SkillClient.casting(p.getId()))) {
                 steps.clear();
                 return;
             }
             p.setPosition(s.end);
+            if(spear)return;
             p.setYaw(p.getYaw()+net.minecraft.util.math.MathHelper.wrapDegrees(s.yaw-p.getYaw()));
             p.setPitch(s.pitch);
         });

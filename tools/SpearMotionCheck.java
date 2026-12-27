@@ -1,0 +1,55 @@
+package com.lesha_top1972.basedefense.client.weapon;
+
+import org.joml.Vector3f;
+import static com.lesha_top1972.basedefense.weapon.SpearSequence.*;
+
+public final class SpearMotionCheck {
+    static void check(boolean b,String s){if(!b)throw new AssertionError(s);}
+    public static void main(String[] args){
+        check(damage(2.999)==5 && damage(3)==6.5 && damage(4.5)==6.5 && damage(4.501)==0,"tip range");
+        check(next(0,10)==1 && next(1,11)==2 && next(2,22)==0 && next(1,23)==0,"chain");
+        for(int i=0;i<3;i++){
+            var b=beat(i);
+            double step=0;
+            for(int t=0;t<b.length();t++)step+=b.step(t);
+            check(Math.abs(step-new double[]{.6,0,1.2}[i])<1e-6 && b.next()>b.hit(),"stride");
+            for(float armor:new float[]{0,.55f})for(int mode=0;mode<5;mode++){
+                float[] entry=i>0 && mode==0?SpearMotion.pose(i-1,beat(i-1).next(),null,0,0,0,0):null;
+                SpearMotion.Rig prev=null;
+                for(int j=0;j<=b.length()*50;j++){
+                    float t=j*.02f;
+                    float[] v=SpearMotion.pose(i,t,entry,mode==0?0:1,t*.6f,mode==2?1:0,mode==3?-27:mode==4?31:0);
+                    if(mode==4)v[2]+=10;
+                    var r=SpearMotion.solve(v,12,0,armor);
+                    String key=i+" t="+t+" mode="+mode;
+                    check(r.butt().isFinite() && Math.abs(r.butt().distance(r.point(43.2f))-43.2)<.001,"length "+key);
+                    check(r.rear().distance(r.right())<=9.11 && r.lead().distance(r.left())<=9.11,"reach "+key);
+                    check(r.point(v[10]).distance(r.rear())<.001 && r.point(v[10]+v[9]).distance(r.lead())<.001,"grip "+key);
+                    var action=SpearMotion.perform(v,12,0,armor,i,t);
+                    check(action.lead().distance(action.left())<=9.11 && action.point(v[10]).distance(action.rear())<.001,"release "+key);
+                    if(prev!=null)check(prev.axis().dot(r.axis())>.998 && prev.rear().distance(r.rear())<.6,"snap "+key);
+                    for(float u=0;u<43.2;u+=.4f){
+                        Vector3f q=r.point(u).sub(r.neck());
+                        check(q.y>=0 || q.y< -9 || Math.abs(q.x)>5 || Math.abs(q.z)>5,"helmet "+key);
+                        r.chest().transformTranspose(q);
+                        check(q.y<=0 || q.y>=12 || Math.abs(q.x)>5 || Math.abs(q.z)>3.35,"armor "+key);
+                    }
+                    prev=r;
+                }
+            }
+        }
+        var spin=SpearMotion.solve(SpearMotion.pose(-1,0,null,0,0,0,0),12,0,.55f);
+        for(int angle=0;angle<=360;angle++){
+            var turn=SpearMotion.flourish(spin,1,angle,21.6f);
+            check(turn.point(21.6f).distance(spin.rear())<.001,"spin pivot");
+            check(turn.lead().distance(turn.left())<9.11,"free hand");
+        }
+        int[] contacts=java.util.stream.IntStream.range(0,15).map(x->x*3+1).toArray();
+        var clock=new com.lesha_top1972.basedefense.skill.SkillTimeline(48,contacts).start();
+        for(int i=0;i<15;i++){
+            check(clock.poll(contacts[i])==i && clock.poll(contacts[i])==-1,"single contact");
+            check(SpearClient.camera(i%3,beat(i%3).hit()).fov()>0,"camera cue");
+        }
+        System.out.println("Spear checks passed");
+    }
+}

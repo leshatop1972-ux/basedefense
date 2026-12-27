@@ -1,4 +1,5 @@
 package com.lesha_top1972.basedefense.mixin.client;
+import com.lesha_top1972.basedefense.client.weapon.SpearClient;
 
 import com.lesha_top1972.basedefense.client.weapon.CleaverClient;
 import com.lesha_top1972.basedefense.client.skill.CounterFx;
@@ -21,7 +22,7 @@ public abstract class GameRendererMixin {
             org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Double> result) {
         if (!changing) return;
         if(camera.isThirdPerson() && camera.getFocusedEntity()!=null && com.lesha_top1972.basedefense.client.skill.SkillClient.testAge(camera.getFocusedEntity().getId())>=0) return;
-        float boost = CounterFx.fov();
+        float boost = CounterFx.fov() + SpearClient.fov();
         float[] shot=CleaverClient.strengthCamera();
         if (shot!=null) {
             float amount=net.minecraft.client.MinecraftClient.getInstance().options.getFovEffectScale().getValue().floatValue();
@@ -34,6 +35,7 @@ public abstract class GameRendererMixin {
     @Inject(method = "tiltViewWhenHurt", at = @At("HEAD"))
     private void basedefense$katanaCamera(MatrixStack matrices, float tickDelta, CallbackInfo ci) {
         CounterFx.bank(matrices);
+        SpearClient.bank(matrices);
         com.lesha_top1972.basedefense.client.skill.SkillView.impact(matrices);
         KatanaClient.applyCamera(matrices, tickDelta);
         CleaverClient.applyCamera(matrices, tickDelta);

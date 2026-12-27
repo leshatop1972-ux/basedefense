@@ -1,4 +1,5 @@
 package com.lesha_top1972.basedefense.mixin.client;
+import com.lesha_top1972.basedefense.client.weapon.SpearClient;
 
 import com.lesha_top1972.basedefense.entity.enemy.curb.CurbEntity;
 import net.minecraft.client.render.OverlayTexture;
@@ -23,6 +24,7 @@ public abstract class LivingEntityRendererMixin {
     @Inject(method="setupTransforms",at=@At("TAIL"))
     private void basedefense$faceStrike(LivingEntity entity,MatrixStack m,float anim,float bodyYaw,float delta,CallbackInfo ci) {
         if (!(entity instanceof net.minecraft.client.network.AbstractClientPlayerEntity p)) return;
+        SpearClient.face(p,m,bodyYaw,delta);
         float t=com.lesha_top1972.basedefense.client.skill.SkillClient.testAge(p.getId());
         if (t<0 || !p.isAlive()) return;
         float yaw=net.minecraft.util.math.MathHelper.lerpAngleDegrees(delta,p.prevHeadYaw,p.headYaw);
