@@ -141,6 +141,12 @@ public final class ModSounds {
 
     // Громовой тигр (tools/thunder_tiger_sounds.py)
     public static final SoundEvent TEST_HIT = register("skill.strength_test.hit");
+    public static final SoundEvent BLADES_RISE = register("item.blood_blades.rise");
+    public static final SoundEvent BLADES_FALL = register("item.blood_blades.fall");
+    public static final SoundEvent BLADES_TURN = register("item.blood_blades.turn");
+    public static final SoundEvent BLADES_DRAW = register("item.blood_blades.draw");
+    public static final SoundEvent BLADES_CROSS = register("item.blood_blades.cross");
+    public static final SoundEvent BLADES_HIT = register("item.blood_blades.hit");
     public static final SoundEvent SPEAR_GRIP = register("item.spear.grip");
     public static final SoundEvent SPEAR_THRUST = register("item.spear.thrust");
     public static final SoundEvent SPEAR_SWEEP = register("item.spear.sweep");

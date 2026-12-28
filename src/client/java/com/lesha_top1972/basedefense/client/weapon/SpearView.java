@@ -57,7 +57,7 @@ public final class SpearView {
     }
     private static boolean enabled(MinecraftClient c){
         var p=c.player;
-        return p!=null && c.world!=null && p==c.getCameraEntity() && SpearClient.holdingLocal()
+        return p!=null && c.world!=null && p==c.getCameraEntity() && (SpearClient.holdingLocal() || BloodBladesClient.holdingLocal())
                 && p.isAlive() && !p.isSleeping() && !p.hasVehicle() && !p.isSwimming() && !p.isFallFlying()
                 && !p.isUsingItem() && !SkillClient.casting(p.getId())
                 && c.options.getPerspective()==Perspective.THIRD_PERSON_BACK;
@@ -154,7 +154,9 @@ public final class SpearView {
         if(!enabled(c) || owner!=c.player || c.options.hudHidden || c.currentScreen!=null)return;
         var p=c.player;
         Vec3d eye=p.getCameraPosVec(ctx.tickDelta()),forward=p.getRotationVec(ctx.tickDelta());
-        Vec3d end=eye.add(forward.multiply(SpearSequence.REACH+1e-6));
+        boolean blades=BloodBladesClient.holdingLocal();
+        double reach=blades?com.lesha_top1972.basedefense.weapon.BloodBladesSequence.REACH:SpearSequence.REACH;
+        Vec3d end=eye.add(forward.multiply(reach+1e-6));
         var block=ctx.world().raycast(new RaycastContext(eye,end,RaycastContext.ShapeType.COLLIDER,
                 RaycastContext.FluidHandling.NONE,p));
         Vec3d stop=block.getPos();
@@ -163,9 +165,9 @@ public final class SpearView {
                 e->e.isAlive() && !e.isSpectator() && !e.isInvulnerable() && !BloodSwordCombat.excluded(p,e))){
             var box=mob.getBoundingBox();
             Vec3d point=box.contains(eye)?eye:box.raycast(eye,stop).orElse(null);
-            if(point!=null)nearest=Math.min(nearest,Math.min(SpearSequence.REACH,eye.distanceTo(point)));
+            if(point!=null)nearest=Math.min(nearest,Math.min(reach,eye.distanceTo(point)));
         }
-        color=tint(nearest);
+        color=blades && Double.isFinite(nearest)?0xffff4b51:tint(nearest);
         double distance=Double.isFinite(nearest)?nearest:Math.min(FOCUS,eye.distanceTo(stop));
         var relative=eye.add(forward.multiply(distance)).subtract(ctx.camera().getPos());
         var clip=new Vector4f((float)relative.x,(float)relative.y,(float)relative.z,1)

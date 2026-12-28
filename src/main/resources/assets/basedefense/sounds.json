@@ -1,4 +1,40 @@
 {
+  "item.blood_blades.rise": {
+    "sounds": [
+      "basedefense:item/blood_blades/rise"
+    ],
+    "subtitle": "subtitles.basedefense.blood_blades.rise"
+  },
+  "item.blood_blades.fall": {
+    "sounds": [
+      "basedefense:item/blood_blades/fall"
+    ],
+    "subtitle": "subtitles.basedefense.blood_blades.fall"
+  },
+  "item.blood_blades.turn": {
+    "sounds": [
+      "basedefense:item/blood_blades/turn"
+    ],
+    "subtitle": "subtitles.basedefense.blood_blades.turn"
+  },
+  "item.blood_blades.draw": {
+    "sounds": [
+      "basedefense:item/blood_blades/draw"
+    ],
+    "subtitle": "subtitles.basedefense.blood_blades.draw"
+  },
+  "item.blood_blades.cross": {
+    "sounds": [
+      "basedefense:item/blood_blades/cross"
+    ],
+    "subtitle": "subtitles.basedefense.blood_blades.cross"
+  },
+  "item.blood_blades.hit": {
+    "sounds": [
+      "basedefense:item/blood_blades/hit"
+    ],
+    "subtitle": "subtitles.basedefense.blood_blades.hit"
+  },
   "item.spear.grip": {
     "sounds": [
       "basedefense:item/spear/grip"
