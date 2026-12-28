@@ -32,6 +32,7 @@ public abstract class LivingEntityRendererMixin {
     private void basedefense$faceStrike(LivingEntity entity,MatrixStack m,float anim,float bodyYaw,float delta,CallbackInfo ci) {
         if (!(entity instanceof net.minecraft.client.network.AbstractClientPlayerEntity p)) return;
         SpearClient.face(p,m,bodyYaw,delta);
+        com.lesha_top1972.basedefense.client.weapon.HammerClient.face(p,m,bodyYaw,delta);
         com.lesha_top1972.basedefense.client.weapon.BloodBladesClient.face(p,m,bodyYaw,delta);
         float t=com.lesha_top1972.basedefense.client.skill.SkillClient.testAge(p.getId());
         if (t<0 || !p.isAlive()) return;

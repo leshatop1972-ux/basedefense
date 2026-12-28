@@ -63,7 +63,7 @@ public final class SpearClient {
                 return false;
             });
             if(c.player!=null && c.player.isAlive() && c.world!=null && SkillClient.casting(c.player.getId()))return;
-            if((holdingLocal() || BloodBladesClient.holdingLocal()) && c.player.isAlive() && !c.player.isSleeping() && c.getCameraEntity()==c.player){
+            if((holdingLocal() || BloodBladesClient.holdingLocal() || HammerClient.holdingLocal()) && c.player.isAlive() && !c.player.isSleeping() && c.getCameraEntity()==c.player){
                 if(saved==null)saved=c.options.getPerspective();
                 perspective(c,Perspective.THIRD_PERSON_BACK);
             }else restore(c);

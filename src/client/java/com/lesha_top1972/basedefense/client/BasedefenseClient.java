@@ -131,6 +131,7 @@ public class BasedefenseClient implements ClientModInitializer {
         com.lesha_top1972.basedefense.client.weapon.CleaverClient.init();
         com.lesha_top1972.basedefense.client.weapon.SpearClient.init();
         com.lesha_top1972.basedefense.client.weapon.BloodBladesClient.init();
+        com.lesha_top1972.basedefense.client.weapon.HammerClient.init();
         // артефакты: вкладка с 5 слотами в инвентаре, рывок на R
         com.lesha_top1972.basedefense.client.artifact.ArtifactClient.init();
         com.lesha_top1972.basedefense.client.fx.FxClient.init();   // кольца, лучи, линии — одним пакетом

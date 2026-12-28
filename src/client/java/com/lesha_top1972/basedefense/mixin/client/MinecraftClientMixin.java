@@ -1,5 +1,6 @@
 package com.lesha_top1972.basedefense.mixin.client;
 import com.lesha_top1972.basedefense.client.weapon.SpearClient;
+import com.lesha_top1972.basedefense.client.weapon.HammerClient;
 import com.lesha_top1972.basedefense.client.weapon.BloodBladesClient;
 
 import com.lesha_top1972.basedefense.client.weapon.BloodSwordClient;
@@ -25,14 +26,14 @@ public abstract class MinecraftClientMixin {
 
     @Inject(method = "doAttack", at = @At("HEAD"), cancellable = true)
     private void basedefense$katanaAttack(CallbackInfoReturnable<Boolean> cir) {
-        if (SpearClient.onAttack() || BloodBladesClient.onAttack() || KatanaClient.onAttack() || CleaverClient.onAttack()) {
+        if (SpearClient.onAttack() || HammerClient.onAttack() || BloodBladesClient.onAttack() || KatanaClient.onAttack() || CleaverClient.onAttack()) {
             cir.setReturnValue(false);
         }
     }
 
     @Inject(method = "handleBlockBreaking", at = @At("HEAD"), cancellable = true)
     private void basedefense$bloodSwordNoMining(boolean breaking, CallbackInfo ci) {
-        if (breaking && (SpearClient.holdingLocal() || BloodBladesClient.holdingLocal() || BloodSwordClient.localBusy() || KatanaClient.holdingLocal() || CleaverClient.holdingLocal())) {
+        if (breaking && (SpearClient.holdingLocal() || HammerClient.holdingLocal() || BloodBladesClient.holdingLocal() || BloodSwordClient.localBusy() || KatanaClient.holdingLocal() || CleaverClient.holdingLocal())) {
             if (this.interactionManager != null) {
                 this.interactionManager.cancelBlockBreaking();
             }

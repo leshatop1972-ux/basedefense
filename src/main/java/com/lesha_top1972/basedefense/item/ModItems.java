@@ -33,6 +33,7 @@ public final class ModItems {
             new com.lesha_top1972.basedefense.weapon.CleaverItem(new Item.Settings().rarity(Rarity.EPIC).fireproof()));
     public static final Item SPEAR = register("spear", new com.lesha_top1972.basedefense.weapon.SpearItem());
     public static final Item BLOOD_BLADES = register("blood_blades", new com.lesha_top1972.basedefense.weapon.BloodBladesItem());
+    public static final Item HAMMER = register("hammer", new com.lesha_top1972.basedefense.weapon.HammerItem());
     public static final Item TIGER_CARTRIDGE = register("tiger_cartridge", new Item(new Item.Settings()));
 
     /** Артефакт «Амулет рывка»: R — рывок на 4 блока, перезарядка 2 с. */
@@ -169,6 +170,7 @@ public final class ModItems {
             entries.add(TIGER_CLEAVER);
             entries.add(SPEAR);
             entries.add(BLOOD_BLADES);
+            entries.add(HAMMER);
             entries.add(TIGER_CARTRIDGE);
             entries.add(DASH_AMULET);
             entries.add(LEAP_AMULET);

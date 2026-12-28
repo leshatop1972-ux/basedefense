@@ -157,6 +157,46 @@ final class BlockyArm {
         mesh(rings, rows, segs, w, bx, by, right, u1, u2, matrices, vc, light, overlay);
     }
 
+    /** Two rigid five-pixel segments, a rolling knee bevel and a separate two-pixel
+     * shoe. Transport each side vector around the hinge to avoid a UV flip at full reach. */
+    static void articulatedLeg(AbstractClientPlayerEntity player,boolean right,SkillRig.LegPose pose,
+                               MatrixStack matrices,VertexConsumerProvider vcp,int light,int overlay){
+        var hip=pose.hip();
+        var ankle=pose.ankle();
+        var axis=new Vector3f(ankle).sub(hip);
+        float bend=(float)Math.sqrt(Math.max(0,25-axis.lengthSquared()*.25f));
+        axis.normalize();
+        float sign=right?-1:1;
+        var pole=perp(new Vector3f(.21f*sign,0,-1),axis,new Vector3f(sign,0,0));
+        var knee=new Vector3f(hip).lerp(ankle,.5f).fma(bend,pole);
+        var thigh=new Vector3f(knee).sub(hip).normalize();
+        var shin=new Vector3f(ankle).sub(knee).normalize();
+        var side=new Vector3f(pose.side()).mul(sign);
+        var middle=perp(new Vector3f(side).lerp(new Vector3f(sign,0,0),.32f*pose.weight()),axis,side);
+        var above=new Quaternionf().rotationTo(axis,thigh).transform(new Vector3f(middle));
+        var below=new Quaternionf().rotationTo(axis,shin).transform(new Vector3f(middle));
+        boolean pants=player.isPartVisible(right?PlayerModelPart.RIGHT_PANTS_LEG:PlayerModelPart.LEFT_PANTS_LEG);
+        for(int layer=0;layer<=(pants?1:0);layer++){
+            float w=2+layer*.25f;
+            Vector3f[][] rings={
+                flat(hip,thigh,above,w,w),
+                flat(knee,thigh,above,w,w),
+                flat(knee,axis,middle,w,w),
+                flat(knee,shin,below,w,w),
+                flat(ankle,shin,below,w,w),
+                flat(ankle,pose.down(),side,w,w),
+                flat(new Vector3f(ankle).fma(2,pose.down()),pose.down(),side,w,w)
+            };
+            int bx=right?0:layer==0?16:0;
+            int by=right?16+16*layer:48;
+            var material=layer==0?RenderLayer.getEntityCutoutNoCull(player.getSkinTexture()):
+                    RenderLayer.getEntityTranslucent(player.getSkinTexture());
+            mesh(rings,new float[]{0,4.72f,5,5.28f,9.85f,10,12},
+                    new int[][]{{0,1},{1,2},{2,3},{3,4},{4,5},{5,6}},4,bx,by,right,thigh,pose.down(),
+                    matrices,vcp.getBuffer(material),light,overlay);
+        }
+    }
+
     /** Continuous skin strip from hip to ankle. Bend toward the toes, pin the sole. */
     static void leg(AbstractClientPlayerEntity player, boolean right, float hipY, float hipZ,
                     float footZ, float lift, float spread, MatrixStack matrices, VertexConsumerProvider vcp,

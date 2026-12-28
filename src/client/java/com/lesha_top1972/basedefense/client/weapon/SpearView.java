@@ -26,6 +26,7 @@ public final class SpearView {
     static final double FOCUS=3.6;
     private static int side=1;
     private static float shoulder=1,oldShoulder=1,zoom,oldZoom;
+    private static float headroom,oldHeadroom;
     private static Entity owner;
     private static double clearance;
     private static Vec3d anchor;
@@ -46,7 +47,9 @@ public final class SpearView {
             shoulder+=MathHelper.clamp(side-shoulder,-.4f,.4f);
             oldZoom=zoom;
             zoom+=MathHelper.clamp(enabled(c) && c.player.isInSneakingPose()?1-zoom:-zoom,-.25f,.25f);
-            if(!enabled(c)){owner=null;visible=false;}
+            oldHeadroom=headroom;
+            headroom+=MathHelper.clamp((HammerClient.holdingLocal()?1:0)-headroom,-.14f,.14f);
+            if(!enabled(c)){owner=null;visible=false;oldHeadroom=headroom=0;}
         });
         WorldRenderEvents.BEFORE_ENTITIES.register(ctx->renderingEntities=true);
         WorldRenderEvents.AFTER_ENTITIES.register(ctx->{
@@ -57,7 +60,7 @@ public final class SpearView {
     }
     private static boolean enabled(MinecraftClient c){
         var p=c.player;
-        return p!=null && c.world!=null && p==c.getCameraEntity() && (SpearClient.holdingLocal() || BloodBladesClient.holdingLocal())
+        return p!=null && c.world!=null && p==c.getCameraEntity() && (SpearClient.holdingLocal() || BloodBladesClient.holdingLocal() || HammerClient.holdingLocal())
                 && p.isAlive() && !p.isSleeping() && !p.hasVehicle() && !p.isSwimming() && !p.isFallFlying()
                 && !p.isUsingItem() && !SkillClient.casting(p.getId())
                 && c.options.getPerspective()==Perspective.THIRD_PERSON_BACK;
@@ -71,13 +74,19 @@ public final class SpearView {
         return new Vec3d(-Math.sin(y)*Math.cos(p),-Math.sin(p),Math.cos(y)*Math.cos(p));
     }
     static Vec3d offset(float yaw,float pitch,float lateral,float focus){
+        return offset(yaw,pitch,lateral,focus,0);
+    }
+    // Reserve space above the shoulder for the overhead arc on equip. The camera
+    // does not chase the hammer or zoom when the combo changes stage.
+    static Vec3d offset(float yaw,float pitch,float lateral,float focus,float room){
         var forward=direction(pitch,yaw);
         var right=direction(0,yaw+90);
         var up=right.crossProduct(forward);
         double vertical=Math.max(0,Math.min(1,(90-Math.abs(pitch))/24.0));
-        return forward.multiply(-3.45+.88*focus)
+        double lift=room*(1-.75*focus);
+        return forward.multiply(-3.45+.88*focus-.48*lift)
                 .add(right.multiply(lateral*(1.48-.32*focus)*vertical))
-                .add(up.multiply((.78-.28*focus)*vertical));
+                .add(up.multiply((.78-.28*focus+.24*lift)*vertical));
     }
     static Frame compose(Vec3d eye,Vec3d forward,Vec3d displacement,float baseYaw){
         Vec3d target=forward.multiply(FOCUS).subtract(displacement);
@@ -117,6 +126,7 @@ public final class SpearView {
         Vec3d eye=player.getCameraPosVec(delta);
         float shoulderNow=MathHelper.lerp(delta,oldShoulder,shoulder);
         float zoomNow=MathHelper.lerp(delta,oldZoom,zoom);
+        float room=KatanaMotion.smooth(MathHelper.lerp(delta,oldHeadroom,headroom));
         long now=System.nanoTime();
         double dt=(now-lastFrame)*1e-9;
         anchor=owner==player && SpearClient.active(c.player)?follow(anchor,eye,dt):eye;
@@ -125,11 +135,11 @@ public final class SpearView {
         if(owner!=player)wallScale=1;
         // Probe the requested full shoulder first, even while centered. Otherwise a
         // stationary wall makes the camera oscillate between the two positions.
-        var shift=offset(yaw,pitch,shoulderNow,zoomNow).add(damping);
+        var shift=offset(yaw,pitch,shoulderNow,zoomNow,room).add(damping);
         double limit=available(world,player,eye,shift);
         // Keep the rear view usable alongside a parallel wall.
         if(limit<shift.length()-.15 && Math.abs(shoulderNow)>.01){
-            var centered=offset(yaw,pitch,0,zoomNow).add(damping);
+            var centered=offset(yaw,pitch,0,zoomNow,room).add(damping);
             double back=available(world,player,eye,centered);
             if(back>limit+.25)desired=0;
         }
@@ -137,7 +147,7 @@ public final class SpearView {
         // every frame so easing can never take the camera through a wall.
         wallScale=slide(wallScale,desired,dt);
         if(wallScale<1){
-            shift=offset(yaw,pitch,shoulderNow*wallScale,zoomNow).add(damping);
+            shift=offset(yaw,pitch,shoulderNow*wallScale,zoomNow,room).add(damping);
             limit=available(world,player,eye,shift);
         }
         clearance=owner!=player?limit:recover(clearance,limit,dt);
@@ -155,7 +165,9 @@ public final class SpearView {
         var p=c.player;
         Vec3d eye=p.getCameraPosVec(ctx.tickDelta()),forward=p.getRotationVec(ctx.tickDelta());
         boolean blades=BloodBladesClient.holdingLocal();
-        double reach=blades?com.lesha_top1972.basedefense.weapon.BloodBladesSequence.REACH:SpearSequence.REACH;
+        boolean hammer=HammerClient.holdingLocal();
+        double reach=hammer?com.lesha_top1972.basedefense.weapon.HammerSequence.REACH:
+                blades?com.lesha_top1972.basedefense.weapon.BloodBladesSequence.REACH:SpearSequence.REACH;
         Vec3d end=eye.add(forward.multiply(reach+1e-6));
         var block=ctx.world().raycast(new RaycastContext(eye,end,RaycastContext.ShapeType.COLLIDER,
                 RaycastContext.FluidHandling.NONE,p));
@@ -167,7 +179,7 @@ public final class SpearView {
             Vec3d point=box.contains(eye)?eye:box.raycast(eye,stop).orElse(null);
             if(point!=null)nearest=Math.min(nearest,Math.min(reach,eye.distanceTo(point)));
         }
-        color=blades && Double.isFinite(nearest)?0xffff4b51:tint(nearest);
+        color=hammer && Double.isFinite(nearest)?0xffffbf63:blades && Double.isFinite(nearest)?0xffff4b51:tint(nearest);
         double distance=Double.isFinite(nearest)?nearest:Math.min(FOCUS,eye.distanceTo(stop));
         var relative=eye.add(forward.multiply(distance)).subtract(ctx.camera().getPos());
         var clip=new Vector4f((float)relative.x,(float)relative.y,(float)relative.z,1)

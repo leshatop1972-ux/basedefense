@@ -1,4 +1,70 @@
 {
+  "item.hammer.drive": {
+    "sounds": [
+      "basedefense:item/hammer/drive"
+    ],
+    "subtitle": "subtitles.basedefense.hammer.drive"
+  },
+  "item.hammer.hook": {
+    "sounds": [
+      "basedefense:item/hammer/hook"
+    ],
+    "subtitle": "subtitles.basedefense.hammer.hook"
+  },
+  "item.hammer.wheel": {
+    "sounds": [
+      "basedefense:item/hammer/wheel"
+    ],
+    "subtitle": "subtitles.basedefense.hammer.wheel"
+  },
+  "item.hammer.anvil": {
+    "sounds": [
+      "basedefense:item/hammer/anvil"
+    ],
+    "subtitle": "subtitles.basedefense.hammer.anvil"
+  },
+  "item.hammer.grip": {
+    "sounds": [
+      "basedefense:item/hammer/grip"
+    ],
+    "subtitle": "subtitles.basedefense.hammer.grip"
+  },
+  "item.hammer.thump": {
+    "sounds": [
+      "basedefense:item/hammer/thump"
+    ],
+    "subtitle": "subtitles.basedefense.hammer.thump"
+  },
+  "item.hammer.knock": {
+    "sounds": [
+      "basedefense:item/hammer/knock"
+    ],
+    "subtitle": "subtitles.basedefense.hammer.knock"
+  },
+  "item.hammer.heave": {
+    "sounds": [
+      "basedefense:item/hammer/heave"
+    ],
+    "subtitle": "subtitles.basedefense.hammer.heave"
+  },
+  "item.hammer.iron": {
+    "sounds": [
+      "basedefense:item/hammer/iron"
+    ],
+    "subtitle": "subtitles.basedefense.hammer.iron"
+  },
+  "item.hammer.stone": {
+    "sounds": [
+      "basedefense:item/hammer/stone"
+    ],
+    "subtitle": "subtitles.basedefense.hammer.stone"
+  },
+  "item.hammer.crush": {
+    "sounds": [
+      "basedefense:item/hammer/crush"
+    ],
+    "subtitle": "subtitles.basedefense.hammer.crush"
+  },
   "item.blood_blades.rise": {
     "sounds": [
       "basedefense:item/blood_blades/rise"

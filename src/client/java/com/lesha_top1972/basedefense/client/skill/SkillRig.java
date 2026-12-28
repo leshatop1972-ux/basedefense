@@ -35,6 +35,9 @@ import java.util.WeakHashMap;
  */
 public final class SkillRig {
 
+    /** Optional ankle and boot frame supplied by a weapon with authored footwork. */
+    public record LegPose(Vector3f hip,Vector3f ankle,Vector3f side,Vector3f down,float weight){}
+
     /** Two-bone weapon grip, shared skin, sleeves and shoulder armour with skill poses. */
     public static final class WeaponArms {
         private final BlockyArm.Sol right=new BlockyArm.Sol(), left=new BlockyArm.Sol();
@@ -73,12 +76,24 @@ public final class SkillRig {
             part.visible=false;
         }
 
+        private LegPose frontLeg,backLeg;
+        public void articulated(PlayerEntityModel<?> model,LegPose front,LegPose back){
+            DIRTY.add(model);
+            bent=false;
+            frontLeg=front;backLeg=back;
+            if(front!=null && back!=null){
+                model.leftLeg.visible=model.rightLeg.visible=false;
+                model.leftPants.visible=model.rightPants.visible=false;
+            }
+        }
+
         private boolean bent;
         private float hip,depth,leftZ,rightZ,lift,spread;
 
         public void stance(PlayerEntityModel<?> model, AbstractClientPlayerEntity player,float plant,
                            float hipY,float hipZ,float front,float back,float heel,float width) {
             DIRTY.add(model);
+            frontLeg=backLeg=null;
             bent=plant>.96f && !player.isInSneakingPose()
                     && player.getEquippedStack(net.minecraft.entity.EquipmentSlot.LEGS).isEmpty()
                     && player.getEquippedStack(net.minecraft.entity.EquipmentSlot.FEET).isEmpty();
@@ -104,6 +119,10 @@ public final class SkillRig {
                          int light, int overlay) {
             m.push();
             m.scale(1/16f,1/16f,1/16f);
+            if(frontLeg!=null && backLeg!=null && !player.isInvisible()){
+                BlockyArm.articulatedLeg(player,false,frontLeg,m,vcp,light,overlay);
+                BlockyArm.articulatedLeg(player,true,backLeg,m,vcp,light,overlay);
+            }
             if(bent && !player.isInvisible()) {
                 BlockyArm.leg(player,false,hip,depth,leftZ,0,spread,m,vcp,light,overlay);
                 BlockyArm.leg(player,true,hip,depth,rightZ,lift,spread,m,vcp,light,overlay);

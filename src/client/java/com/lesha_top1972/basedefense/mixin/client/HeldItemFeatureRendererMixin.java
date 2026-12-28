@@ -28,7 +28,8 @@ public abstract class HeldItemFeatureRendererMixin {
             ci.cancel();
             return;
         }
-        if (com.lesha_top1972.basedefense.client.weapon.BloodBladesRender.draw(entity, arm, matrices, vertexConsumers, light)
+        if (com.lesha_top1972.basedefense.client.weapon.HammerRender.draw(entity, arm, matrices, vertexConsumers, light)
+                || com.lesha_top1972.basedefense.client.weapon.BloodBladesRender.draw(entity, arm, matrices, vertexConsumers, light)
                 || com.lesha_top1972.basedefense.client.weapon.SpearRender.draw(entity, arm, matrices, vertexConsumers, light)) {
             ci.cancel();
             return;

@@ -35,6 +35,7 @@ public class Basedefense implements ModInitializer {
         com.lesha_top1972.basedefense.weapon.CleaverCombat.init(); // тесак Громового тигра: серия, взрывные удары, особые атаки
         com.lesha_top1972.basedefense.skill.SpearCombat.init();
         com.lesha_top1972.basedefense.skill.BloodBladesCombat.init();
+        com.lesha_top1972.basedefense.skill.HammerCombat.init();
         com.lesha_top1972.basedefense.skill.Skills.init();         // Сила духа, эффекты и навыки (пока «Блок»)
         // «Шум» игроков в бою с Набатом
         ServerTickEvents.END_SERVER_TICK.register(NabatNoise::tick);

@@ -141,6 +141,18 @@ public final class ModSounds {
 
     // Громовой тигр (tools/thunder_tiger_sounds.py)
     public static final SoundEvent TEST_HIT = register("skill.strength_test.hit");
+    public static final SoundEvent HAMMER_DRIVE = register("item.hammer.drive");
+    public static final SoundEvent HAMMER_HOOK = register("item.hammer.hook");
+    public static final SoundEvent HAMMER_WHEEL = register("item.hammer.wheel");
+    public static final SoundEvent HAMMER_ANVIL = register("item.hammer.anvil");
+    public static final SoundEvent HAMMER_GRIP = register("item.hammer.grip");
+    public static final SoundEvent HAMMER_THUMP = register("item.hammer.thump");
+    public static final SoundEvent HAMMER_KNOCK = register("item.hammer.knock");
+    public static final SoundEvent HAMMER_HEAVE = register("item.hammer.heave");
+    public static final SoundEvent HAMMER_IRON = register("item.hammer.iron");
+    public static final SoundEvent HAMMER_CRUSH = register("item.hammer.crush");
+    public static final SoundEvent HAMMER_STONE = register("item.hammer.stone");
+
     public static final SoundEvent BLADES_RISE = register("item.blood_blades.rise");
     public static final SoundEvent BLADES_FALL = register("item.blood_blades.fall");
     public static final SoundEvent BLADES_TURN = register("item.blood_blades.turn");

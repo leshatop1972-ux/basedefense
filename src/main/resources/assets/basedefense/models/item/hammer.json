@@ -1,0 +1,16 @@
+{
+  "parent": "minecraft:builtin/entity",
+  "gui_light": "front",
+  "textures": {
+    "layer0": "basedefense:item/hammer",
+    "particle": "basedefense:item/hammer"
+  },
+  "display": {
+    "ground": { "rotation": [8, 0, -61], "translation": [0, 2, 0], "scale": [0.43, 0.43, 0.43] },
+    "fixed": { "rotation": [0, 180, -45], "scale": [0.47, 0.47, 0.47] },
+    "thirdperson_righthand": { "rotation": [0, 90, -43], "translation": [0, 2, 0] },
+    "thirdperson_lefthand": { "rotation": [0, 90, -43], "translation": [0, 2, 0] },
+    "firstperson_righthand": { "rotation": [0, 78, -28], "translation": [1, 1, 0], "scale": [0.64, 0.64, 0.64] },
+    "firstperson_lefthand": { "rotation": [0, 78, -28], "translation": [1, 1, 0], "scale": [0.64, 0.64, 0.64] }
+  }
+}
