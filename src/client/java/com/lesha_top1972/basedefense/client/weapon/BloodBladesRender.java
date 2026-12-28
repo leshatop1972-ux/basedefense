@@ -15,14 +15,14 @@ import org.joml.Vector3f;
 import static com.lesha_top1972.basedefense.client.weapon.KatanaMotion.*;
 import static com.lesha_top1972.basedefense.weapon.BloodBladesSequence.beat;
 
-/** A thick, dark coagulated spine, two asymmetric liquid facets and an incandescent bevel.
+/** Matched rigid blades with a dark fuller and a bright cutting bevel.
  * All geometry grows from the solved palm. No item-model rotation or camera-space sprites. */
 public final class BloodBladesRender {
     private BloodBladesRender(){}
     private static final Identifier WHITE=new Identifier(Basedefense.MOD_ID,"textures/fx/skill_white.png");
     private static final FpFx FX=new FpFx(WHITE,.5f,.5f);
     private static final float[] U={0,.09f,.17f,.24f,.33f,.41f,.56f,.69f,.81f,.92f,1};
-    private static final float[] WIDTH={.44f,.7f,1.53f,1.07f,1.87f,1.49f,1.72f,1.43f,1.07f,.64f,0};
+    private static final float[] WIDTH={.58f,.58f,1.97f,1.82f,1.76f,1.72f,1.63f,1.54f,1.39f,.85f,0};
     private static final int HOT=0xff7963,RED=0xf01a28,CORE=0x61081e,SHADE=0x27091a;
     public static boolean draw(LivingEntity entity,Arm arm,MatrixStack m,VertexConsumerProvider buffers,int light){
         if(!(entity instanceof AbstractClientPlayerEntity p) || !BloodBladesClient.poses(p))return false;
@@ -33,11 +33,9 @@ public final class BloodBladesRender {
         st.arms.draw(p,m,buffers,light,overlay);
         m.push();
         m.scale(.0625f,.0625f,.0625f);
-        float time=p.age+MinecraftClient.getInstance().getTickDelta();
-        float formation=.12f+.88f*st.formation();
         var mesh=new Surface(buffers.getBuffer(RenderLayer.getEntityCutoutNoCull(WHITE)),m.peek(),light,overlay);
-        mesh.build(st.rig.main(),-1,time*.31f,formation);
-        mesh.build(st.rig.off(),1,time*.31f+2.2f,formation);
+        mesh.build(st.rig.main(),-1);
+        mesh.build(st.rig.off(),1);
         if(st.stage>=0)trails(st,m,buffers);
         m.pop();
         return true;
@@ -53,59 +51,43 @@ public final class BloodBladesRender {
         void facet(Vector3f a,Vector3f b,Vector3f c,Vector3f d,int root,int edge,Vector3f n,boolean lit){
             vertex(a,root,n,lit);vertex(b,edge,n,lit);vertex(c,edge,n,lit);vertex(d,root,n,lit);
         }
-        void build(Blade blade,int sign,float phase,float formation){
-            float len=blade.length()*formation;
-            float scale=Math.min(1,len/12);
+        void build(Blade blade,int sign){
             for(int face=-1;face<=1;face+=2){
                 var normal=new Vector3f(blade.normal()).mul(face);
                 Vector3f spine=null,ridge=null,vein=null,bevel=null,lip=null;
                 for(int i=0;i<U.length;i++){
-                    float u=U[i],s=(float)Math.sin(phase-6*u);
-                    float drift=sign*scale*u*(1-u)*(3.2f+s*.85f);
-                    float width=scale*WIDTH[i]*(1+s*.06f);
+                    float u=U[i],width=WIDTH[i],drift=sign*u*(1-u)*1.55f;
                     float h=face*width;
-                    var a=blade.point(u*formation,drift-sign*width,0);
-                    var b=blade.point(u*formation,drift-sign*.28f*width,h*.43f);
-                    var c=blade.point(u*formation,drift+sign*.09f*width,h*.39f);
-                    var d=blade.point(u*formation,drift+sign*.81f*width,h*.11f);
-                    var e=blade.point(u*formation,drift+sign*width,0);
+                    var a=blade.point(u,drift-sign*width,0);
+                    var b=blade.point(u,drift-sign*.28f*width,h*.43f);
+                    var c=blade.point(u,drift+sign*.09f*width,h*.39f);
+                    var d=blade.point(u,drift+sign*.81f*width,h*.11f);
+                    var e=blade.point(u,drift+sign*width,0);
                     if(i!=0){
                         facet(spine,ridge,b,a,SHADE,CORE,normal,false);
-                        facet(ridge,vein,c,b,CORE,i%3==1?0xa10a31:0xc61132,normal,true);
+                        facet(ridge,vein,c,b,CORE,0xb00d31,normal,true);
                         facet(vein,bevel,d,c,0x80051e,RED,normal,true);
-                        facet(bevel,lip,e,d,RED,i>=7?0xffb194:HOT,normal,true);
+                        facet(bevel,lip,e,d,RED,i>=7?0xffe0bd:HOT,normal,true);
                     }
                     spine=a;ridge=b;vein=c;bevel=d;lip=e;
                 }
             }
-            // Two recessed barbs and a tapered, broken guard. Their tips lag behind the main edge.
-            if(len>6){
-                spur(blade,sign,formation,.27f,.43f,3.1f*scale,phase);
-                spur(blade,sign,formation,.51f,.71f,2.55f*scale,phase+1);
-                spur(blade,sign,formation,.14f,-.065f,2.8f*scale,phase+2);
-                spur(blade,-sign,formation,.12f,.015f,2.25f*scale,phase+3);
-            }
-            // Twisted filaments around the fist join the blade to the skin.
-            for(int strand=0;strand<2;strand++){
-                Vector3f a=null,b=null;
-                for(int i=0;i<=10;i++){
-                    float u=i*.1f,angle=u*4.9f+phase*.39f+strand*3.14159f;
-                    float radius=(2.17f-1.71f*u)*scale;
-                    float x=(float)Math.cos(angle)*radius,y=(float)Math.sin(angle)*radius;
-                    float at=(-2.1f+u*5.7f)*scale/blade.length();
-                    var c=blade.point(at,x,y);
-                    var d=blade.point(at+.73f*scale/blade.length(),x,y);
-                    if(i>0)facet(a,b,d,c,CORE,RED,blade.normal(),true);
-                    a=c;b=d;
-                }
-            }
+            collar(blade,-3.8f,3,.74f,.71f,SHADE,CORE);
+            for(int i=0;i<5;i++)collar(blade,-3+i,-2.72f+i,.81f,.78f,CORE,0xbc3340);
+            collar(blade,-4,-3.25f,1.04f,.88f,CORE,HOT);
+            collar(blade,2.5f,3.25f,3.24f,1.02f,SHADE,RED);
+            collar(blade,3.25f,3.8f,1.74f,.91f,CORE,HOT);
         }
-        void spur(Blade blade,int sign,float formation,float start,float end,float distance,float phase){
-            var a=blade.point(start*formation,0,.06f);
-            var b=blade.point(start*formation,-sign*distance*.77f,.25f);
-            var c=blade.point(end*formation,-sign*(distance+.32f*(float)Math.sin(phase)),0);
-            var d=blade.point((start*.58f+end*.42f)*formation,-sign*distance*.34f,-.15f);
-            facet(a,b,c,d,CORE,RED,blade.normal(),true);
+        void collar(Blade blade,float start,float end,float x,float y,int dark,int bright){
+            float lo=start/blade.length(),hi=end/blade.length();
+            for(int i=0;i<4;i++){
+                int j=(i+1)%4;
+                float a=i<2?x:-x,b=i==0||i==3?y:-y,c=j<2?x:-x,d=j==0||j==3?y:-y;
+                var n=new Vector3f(blade.edge()).mul(a+c).fma(b+d,blade.normal()).normalize();
+                facet(blade.point(lo,a,b),blade.point(hi,a,b),blade.point(hi,c,d),blade.point(lo,c,d),dark,bright,n,false);
+            }
+            for(float u:new float[]{lo,hi})facet(blade.point(u,x,y),blade.point(u,x,-y),
+                    blade.point(u,-x,-y),blade.point(u,-x,y),dark,bright,blade.axis(),false);
         }
     }
     private static float[] ink(float alpha){return new float[]{.20f,.005f,.065f,alpha};}
@@ -114,10 +96,10 @@ public final class BloodBladesRender {
     private static void trails(BloodBladesClient.State st,MatrixStack m,VertexConsumerProvider buffers){
         int stage=st.stage;
         float t=st.ageAtRender,d=t-beat(stage).hit();
-        if(d< -2.5f || d>4.6f)return;
-        float alpha=pulse(d,-2.5f,0,4.6f);
-        float span=(stage==2?1.85f:2.05f)+Math.min(1.42f,Math.max(0,d));
-        int segments=stage==2?18:13;
+        if(d< -3.5f || d>5.4f)return;
+        float alpha=pulse(d,-3.5f,0,5.4f);
+        float span=(stage==2?2.55f:2.65f)+Math.min(1.42f,Math.max(0,d));
+        int segments=stage==2?25:18;
         var out=FX.translucent(buffers);
         var lastMain=st.rig.main();
         var lastOff=st.rig.off();
@@ -138,7 +120,7 @@ public final class BloodBladesRender {
             }
             if(stage!=0){
                 var off=relative(next.off(),origin,yaw);
-                ribbon(m,out,stage,lastOff,off,stage==2?.57f*alpha:alpha,u,segments);
+                ribbon(m,out,stage,lastOff,off,stage==2?.79f*alpha:alpha,u,segments);
                 lastOff=off;
             }
         }
@@ -188,7 +170,13 @@ public final class BloodBladesRender {
                                float alpha,float u,int segments){
         float prev=u-1f/segments;
         float h=alpha*(1-prev*prev),k=alpha*(1-u*u);
-        float width=stage==3?.48f:.36f;
+        float width=stage==3?.68f:.55f;
+        if(u<.85f && (u<.4f || u>.48f)){
+            float gap=stage==2?.12f:.075f;
+            FX.quadA(out,m,a.point(1+gap,0,0),a.point(1+gap-.035f*(1-prev),0,0),
+                    b.point(1+gap-.035f*(1-u),0,0),b.point(1+gap,0,0),
+                    scarlet(h),hot(h),hot(k),scarlet(k));
+        }
         var a0=a.tip();
         var a1=a.point(1-.075f*(1-prev),0,0);
         var a2=a.point(1-width*(1-prev),0,0);

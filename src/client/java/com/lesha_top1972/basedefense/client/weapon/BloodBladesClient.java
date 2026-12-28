@@ -23,7 +23,8 @@ public final class BloodBladesClient {
     static final class State {
         final BloodBladesMotion.History history=new BloodBladesMotion.History();
         final SkillRig.WeaponArms arms=new SkillRig.WeaponArms();
-        int stage=-1,start,equipped=ticks;
+        final CombatStride push=new CombatStride();
+        int stage=-1,start;
         float[] entry;
         float entryWeight,aim,armor,depth,baseHip,ageAtRender;
         boolean crouch,grounded;
@@ -33,9 +34,6 @@ public final class BloodBladesClient {
         float weight(float t){
             float w=BloodBladesMotion.weight(stage,t);
             return w+(1-w)*entryWeight*(t<1.65f?1:0);
-        }
-        float formation(){
-            return stage>=0?1:smooth((ticks-equipped+MinecraftClient.getInstance().getTickDelta())/5);
         }
         BloodBladesMotion.Rig sample(float t){
             float[] v=BloodBladesMotion.keys(stage,t,entry);
@@ -47,6 +45,7 @@ public final class BloodBladesClient {
     }
     static State state(AbstractClientPlayerEntity p){return STATES.get(p);}
     public static void init(){
+        BloodBladesImpact.init();
         ClientPlayNetworking.registerGlobalReceiver(BloodBladesCombat.ANIM,(c,h,b,s)->{
             int id=b.readVarInt(),stage=b.readByte(),age=b.readVarInt();
             c.execute(()->{
@@ -59,6 +58,7 @@ public final class BloodBladesClient {
                 st.entryWeight=st.entry==null?0:st.weight(t);
                 st.stage=stage;
                 st.start=ticks-age;
+                st.push.reset(age);
             });
         });
         ClientTickEvents.END_CLIENT_TICK.register(c->{
@@ -66,6 +66,9 @@ public final class BloodBladesClient {
             STATES.entrySet().removeIf(entry->{
                 var p=entry.getKey();var st=entry.getValue();
                 if(p.getWorld()!=c.world || p.isRemoved() || !p.isAlive() || !BloodBladesCombat.holding(p))return true;
+                if(p==c.player && st.stage>=0)
+                    st.push.advance(c,poses(p) && !SkillClient.casting(p.getId()),st.stage,
+                            beat(st.stage).hit()-(ticks-st.start),false);
                 st.history.push(new BloodBladesMotion.Root(p.getX(),p.getY(),p.getZ(),p.headYaw));
                 if(st.stage>=0 && ticks-st.start>=beat(st.stage).length()){
                     st.stage=-1;st.entry=null;st.entryWeight=0;
@@ -124,11 +127,11 @@ public final class BloodBladesClient {
         var r=BloodBladesMotion.solve(v,hip,st.depth,st.armor);
         st.rig=r;
         st.arms.pose(pm,r.chest(),r.right(),r.left(),r.main().hand(),r.off().hand(),
-                (v[11]-v[18])*.0014f,.12f+w*.24f,.12f+w*.24f);
+                (v[11]-v[18])*.0014f,v[12]*.01f,v[19]*.01f);
         pm.body.setPivot(r.neck().x,r.neck().y,r.neck().z);
         pm.body.setAngles(v[2]*DEG,v[1]*DEG,v[3]*DEG);
         pm.head.setPivot(r.neck().x,r.neck().y,r.neck().z);
-        pm.head.yaw=(st.stage==2?-26*pulse(t,0,3,6):v[1]*.14f)*DEG;
+        pm.head.yaw=(st.stage==2?-26*pulse(t,4,7,10):v[1]*.14f)*DEG;
         pm.hat.copyTransform(pm.head);
         pm.jacket.copyTransform(pm.body);
         float tuck=BloodBladesMotion.lift(st.stage,t);

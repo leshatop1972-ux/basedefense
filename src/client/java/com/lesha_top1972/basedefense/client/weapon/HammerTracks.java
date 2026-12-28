@@ -111,11 +111,62 @@ final class HammerTracks {
     static float[] keys(int stage,float t,float[] entry){
         if(stage<0)return READY.clone();
         var clip=ALL[stage];
-        if(entry==null || t>=clip[2][0])return sample(clip,t);
+
         // Substitute the previous *actual* release as the first knot. Blending the
         // whole clip from idle would momentarily reel the head back between blows.
         // Keep the original neighbouring knots for the continuous tangent at 2.
-        return sample(new float[][]{entry,clip[1],clip[2],clip[3]},t);
+        var v=entry==null || t>=clip[2][0]?sample(clip,t):
+                sample(new float[][]{entry,clip[1],clip[2],clip[3]},t);
+        // Secondary arcs have their own peaks. All settle before the next legal
+        // handoff so that carrying the last pose never applies an accent twice.
+        switch(stage){
+            case 0 -> {
+                float load=pulse(t,0,2.3f,4.3f),coil=pulse(t,1.7f,4.65f,7);
+                float drag=pulse(t,7,9,12);
+                v[PITCH]+=10*load-7*coil+6*drag;
+                v[PIVOT]+=27*coil-21*drag;
+                v[LOOK]-=19*coil-14*drag;
+                v[BANK]-=8*coil-7*drag;
+                v[STANCE]+=.28f*load;
+                v[ELEVATION]+=13*coil;
+                v[HIP]+=1.2f*load;
+            }
+            case 1 -> {
+                float dip=pulse(t,0,4.2f,7),snap=pulse(t,7,9.1f,12);
+                v[PIVOT]+=-23*dip+31*snap;
+                v[LOOK]+=15*dip-17*snap;
+                v[BANK]+=10*dip-8*snap;
+                v[PITCH]+=6*dip-6*snap;
+                v[HEEL]+=.65f*dip;
+                v[LIFT]+=.32f*snap;
+                v[ROLL]-=21*dip;
+                v[ELEVATION]+=9*snap;
+            }
+            case 2 -> {
+                float crouch=pulse(t,0,4.6f,6.7f),fly=pulse(t,5.7f,8.1f,11);
+                float skid=pulse(t,11,13.5f,17);
+                v[PIVOT]+=19*crouch-26*skid;
+                v[TWIST]+=14*crouch-12*fly;
+                v[PITCH]+=9*crouch-7*fly+5*skid;
+                v[BANK]+=13*fly-6*skid;
+                v[LIFT]+=.26f*fly;
+                v[HEEL]+=.44f*fly;
+                v[HIP]+=1.2f*crouch;
+            }
+            case 3 -> {
+                float wind=pulse(t,0,5.9f,10),hang=pulse(t,7,11.6f,15);
+                float bury=pulse(t,15,17.3f,21),lever=pulse(t,18,22,26);
+                v[PIVOT]+=-29*wind+23*hang-11*lever;
+                v[LOOK]+=18*wind-15*hang;
+                v[LIFT]+=.43f*hang;
+                v[HEEL]+=.68f*hang;
+                v[PITCH]+=7*wind-8*hang+7*bury-5*lever;
+                v[BANK]+=8*wind-8*hang+9*lever;
+                v[ROLL]+=18*wind-12*lever;
+                v[HIP]+=1.32f*wind-.7f*bury;
+            }
+        }
+        return v;
     }
     static float[] handoff(float[] pose){
         float[] next=pose.clone();

@@ -24,6 +24,7 @@ public final class HammerClient {
     static final class State {
         final HammerPath history=new HammerPath();
         final SkillRig.WeaponArms arms=new SkillRig.WeaponArms();
+        final CombatStride push=new CombatStride();
         int stage=-1,start,equipped=ticks;
         float[] entry;
         float entryWeight,ageAtRender,contact=-1;
@@ -46,6 +47,7 @@ public final class HammerClient {
                 st.contact=-1;
                 st.stage=stage;
                 st.start=ticks-age;
+                st.push.reset(age);
             });
         });
         HammerImpact.init();
@@ -73,6 +75,9 @@ public final class HammerClient {
             STATES.entrySet().removeIf(entry->{
                 var p=entry.getKey();var st=entry.getValue();
                 if(p.getWorld()!=c.world || p.isRemoved() || !p.isAlive() || !HammerCombat.holding(p))return true;
+                if(p==c.player && st.stage>=0)
+                    st.push.advance(c,poses(p) && !SkillClient.casting(p.getId()),st.stage,
+                            beat(st.stage).hit-(ticks-st.start),true);
                 st.history.push(new HammerPath.Root(p.getX(),p.getY(),p.getZ(),p.headYaw,p.getPitch()));
                 if(st.stage>=0 && ticks-st.start>=beat(st.stage).length){
                     st.stage=-1;st.entry=null;st.entryWeight=0;

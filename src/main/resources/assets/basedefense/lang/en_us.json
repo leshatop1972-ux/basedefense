@@ -15,6 +15,7 @@
   "subtitles.basedefense.hammer.crush": "Hammer crashes down",
   "item.basedefense.blood_blades": "Blood Blades",
   "item.basedefense.blood_blades.combo": "Attack · Rising cut → return slash → spin → cross cut",
+  "item.basedefense.blood_blades.damage": "Damage per strike — %s",
   "subtitles.basedefense.blood_blades.rise": "Blade rises",
   "subtitles.basedefense.blood_blades.fall": "Blade sweeps down",
   "subtitles.basedefense.blood_blades.turn": "Blades whirl",

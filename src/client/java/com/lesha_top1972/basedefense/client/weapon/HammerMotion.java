@@ -137,7 +137,7 @@ final class HammerMotion {
         Body body=fit(chest,neck,right,left,v,angle,armor);
         // Keep the entire plate above the local floor without shrinking the iron
         // head or changing the distance between the grips. The peen can be lower.
-        for(int i=0;i<4 && body.lowest()>floor+.015f;i++){
+        for(int i=0;i<9 && body.lowest()>floor+.015f;i++){
             float lever=EYE-v[REAR]-v[SPAN]*.5f;
             angle+=Math.min(24,(body.lowest()-floor)*1.08f/(DEG*Math.max(10,lever)));
             body=fit(chest,neck,right,left,v,angle,armor);

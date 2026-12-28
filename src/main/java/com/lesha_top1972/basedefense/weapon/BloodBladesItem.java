@@ -15,5 +15,6 @@ public final class BloodBladesItem extends Item {
     }
     @Override public void appendTooltip(ItemStack stack, World world, List<Text> lines, TooltipContext context){
         lines.add(Text.translatable("item.basedefense.blood_blades.combo").formatted(Formatting.GRAY));
+        lines.add(Text.translatable("item.basedefense.blood_blades.damage",(int)BloodBladesSequence.DAMAGE).formatted(Formatting.RED));
     }
 }

@@ -8,6 +8,7 @@ import static com.lesha_top1972.basedefense.client.weapon.BloodBladesMotion.*;
 public final class BloodBladesCheck {
     private static void check(boolean pass,String msg){if(!pass)throw new AssertionError(msg);}
     public static void main(String[] args){
+        check(DAMAGE==4,"base damage per cut");
         var history=new History();
         history.push(new Root(0,64,0,179));
         history.push(new Root(1,64,0,-179));
@@ -19,7 +20,7 @@ public final class BloodBladesCheck {
         history.push(new Root(100,64,100,0));
         check(history.sample(3).x()==100,"no trail across teleport");
         check(plant(0,4,1,1,true)<.6f && plant(0,4,1,0,true)==1,"walking versus planted");
-        check(plant(3,6,1,1,true)==1 && plant(3,6,1,0,false)==0,"jump versus ground");
+        check(plant(3,10,1,1,true)==1 && plant(3,10,1,0,false)==0,"jump versus ground");
         check(!valid(-1) && !valid(4),"bad clips");
         for(int i=0;i<4;i++){
             var b=beat(i);
@@ -71,6 +72,7 @@ public final class BloodBladesCheck {
                         check(d>=3.3f && d<=9.06f,"arm "+id);
                         check(Math.abs(blade.normal().length()-1)<.001 && Math.abs(blade.edge().dot(blade.axis()))<.001,"basis "+id);
                         var tip=blade.tip();
+                        check(Math.abs(blade.hand().distance(tip)-26)<.001,"rigid blade "+id);
                         check(tip.isFinite() && tip.y<24.1f,"floor "+id);
                         for(float u=0;u<=1;u+=.04f){
                             Vector3f q=blade.point(u,0,0).sub(r.neck());

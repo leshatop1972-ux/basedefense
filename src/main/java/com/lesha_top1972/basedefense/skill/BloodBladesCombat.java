@@ -26,6 +26,7 @@ public final class BloodBladesCombat {
     private BloodBladesCombat(){}
     public static final Identifier INPUT=new Identifier(Basedefense.MOD_ID,"blood_blades_input");
     public static final Identifier ANIM=new Identifier(Basedefense.MOD_ID,"blood_blades_anim");
+    public static final Identifier CUT=new Identifier(Basedefense.MOD_ID,"blood_blades_cut");
     private static final Map<ServerPlayerEntity,Chain> CHAINS=new HashMap<>();
     private static final DustParticleEffect DROPS=new DustParticleEffect(new Vector3f(.67f,.015f,.046f),.68f);
 
@@ -129,6 +130,12 @@ public final class BloodBladesCombat {
         p.getServerWorld().playSound(null,p.getX(),p.getY(),p.getZ(),event,SoundCategory.PLAYERS,volume,pitch);
     }
 
+    private static void cut(ServerPlayerEntity viewer,ServerPlayerEntity p,Vec3d at,int stage){
+        var b=PacketByteBufs.create();
+        b.writeDouble(at.x).writeDouble(at.y).writeDouble(at.z).writeByte(stage).writeFloat(p.getYaw());
+        ServerPlayNetworking.send(viewer,CUT,b);
+    }
+
     private static void strike(ServerPlayerEntity p,Chain chain){
         var world=chain.world;
         var beat=beat(chain.stage);
@@ -154,9 +161,11 @@ public final class BloodBladesCombat {
         for(var entry:contacts.entrySet()){
             var e=entry.getKey();
             if(!e.isAlive() || !chain.matches(p))continue;
-            // Contact feedback only. Do not touch health, status, invulnerability or durability.
+            if(!e.damage(p.getDamageSources().playerAttack(p),DAMAGE))continue;
             landed=true;
             var at=entry.getValue();
+            cut(p,p,at,chain.stage);
+            for(var viewer:PlayerLookup.tracking(p))if(viewer!=p)cut(viewer,p,at,chain.stage);
             world.spawnParticles(DROPS,at.x,at.y,at.z,finisher(chain.stage)?10:5,.15,.18,.15,.08);
         }
         if(landed){

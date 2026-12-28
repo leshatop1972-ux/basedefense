@@ -116,7 +116,7 @@ public final class HammerRender {
         float intensity=pulse(d,stage==2?-3.7f:stage==3?-2.55f:-2.35f,-.23f,stage==3?5.3f:3.8f);
         if(intensity<.02f)return;
         var ink=new Ink(m.peek(),buffers.getBuffer(RenderLayer.getEntityTranslucent(WHITE)));
-        float span=(stage==2?1.94f:stage==3?2.23f:1.57f)+Math.min(1.95f,Math.max(0,d));
+        float span=(stage==2?2.6f:stage==3?3.12f:2.03f)+Math.min(1.95f,Math.max(0,d));
         int segments=distant?8:stage==2?23:16;
         float ago=1-delta;
         // Discard previous positions after a teleport or a new tracking session.
@@ -143,11 +143,19 @@ public final class HammerRender {
                 float h=opacity*(1-smooth(u-1f/segments)),k=opacity*(1-smooth(u));
                 // Plate pressure, dark leading edge, two broken burnished borders.
                 ink.band(last.at(1,0),last.at(-1,0),next.at(-1,0),next.at(1,0),
-                        0xbd622a,0x302434,h*.35f,k*.35f);
+                        0xff932c,0x481732,h*.62f,k*.62f);
                 ink.band(last.at(1.21f,0),last.at(.92f,0),next.at(.92f,0),next.at(1.21f,0),
                         0x321722,0xf39c41,h*.7f,k*.7f);
                 ink.band(last.at(1.04f,0),last.at(.95f,0),next.at(.95f,0),next.at(1.04f,0),
                         0xffdb89,0xfff0bc,h,k);
+                // Torn outer fan. The trailing edge tapers into the head path.
+                float flare=(stage==3?.98f:.63f)*(1-u);
+                if(i%7!=0){
+                    ink.band(last.at(1.23f+flare,0),last.at(1.13f,0),next.at(1.13f,0),next.at(1.23f+flare,0),
+                            0x713029,0xffb23d,h*.56f,k*.56f);
+                    ink.band(last.at(1.28f+flare,0),last.at(1.2f+flare,0),
+                            next.at(1.2f+flare,0),next.at(1.28f+flare,0),0xffe3aa,0xff6524,h,k);
+                }
                 if(i!=5 && i!=12){
                     float y=stage==1?-1:1;
                     ink.band(last.at(.18f,y),last.at(.18f,y*.85f),next.at(.18f,y*.85f),next.at(.18f,y),
