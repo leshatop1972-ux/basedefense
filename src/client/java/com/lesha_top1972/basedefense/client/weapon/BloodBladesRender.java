@@ -97,8 +97,9 @@ public final class BloodBladesRender {
         int stage=st.stage;
         var beat=beat(stage);
         float now=st.elapsed(),t=st.ageAtRender,d=now-beat.hit();
-        if(d< -3.5f || d>5.4f)return;
-        float alpha=pulse(d,-3.5f,0,5.4f);
+        float life=Math.min(beat.next()-beat.hit(),stage==6?7.5f:5.5f);
+        if(d< -3.5f || d>=life)return;
+        float alpha=smooth((d+3.5f)/3)*(1-smooth((d-1.25f)/(life-1.25f)));
         float span=switch(stage){
             case 2 -> 1.6f;
             case 3 -> 2.1f;
@@ -108,15 +109,23 @@ public final class BloodBladesRender {
         };
         span+=Math.min(1.25f,Math.max(0,d));
         int segments=stage==4?28:stage==2?12:18;
-        var out=FX.translucent(buffers);
+        var out=buffers.getBuffer(RenderLayer.getEntityTranslucentEmissive(WHITE));
+        var ink=new HammerRender.Ink(m.peek(),out);
         var lastMain=st.rig.main();
         var lastOff=st.rig.off();
         float renderAge=1-MinecraftClient.getInstance().getTickDelta();
         var current=st.history.sample(renderAge);
         float turn=BloodBladesMotion.turn(stage,t);
-        for(int i=1;i<=segments;i++){
+        // Stop laying ink when the cut is over. Let the mark hang in world space
+        // instead of drawing the recovery sweep back through the player's head.
+        float lag=Math.max(0,d-(stage==2?1.1f:2.15f));
+        if(stage==2 || stage==4 || stage==6){
+            var old=st.history.sample(renderAge+3.6f).inFrame(current,turn);
+            dash(ink,old,BloodBladesMotion.lift(stage,t),alpha*(1-smooth(d/2.7f)));
+        }
+        for(int i=lag>0?0:1;i<=segments;i++){
             // World positions advance at tick speed even during the blade's contact hold.
-            float u=i/(float)segments,ago=u*span;
+            float u=i/(float)segments,ago=lag+u*span;
             float at=BloodBladesMotion.clock(stage,Math.max(0,now-ago));
             var root=st.history.sample(renderAge+ago);
             var next=st.sample(at,root.pitch());
@@ -125,12 +134,12 @@ public final class BloodBladesRender {
             origin.y+=16*(BloodBladesMotion.lift(stage,t)-BloodBladesMotion.lift(stage,at));
             if(beat.right()){
                 var main=relative(next.main(),origin,yaw);
-                ribbon(m,out,stage,lastMain,main,alpha,u,segments);
+                if(i>0)ribbon(ink,stage,lastMain,main,alpha,u,segments);
                 lastMain=main;
             }
             if(beat.left()){
                 var off=relative(next.off(),origin,yaw);
-                ribbon(m,out,stage,lastOff,off,stage==4?.63f*alpha:alpha,u,segments);
+                if(i>0)ribbon(ink,stage,lastOff,off,stage==4?.78f*alpha:alpha,u,segments);
                 lastOff=off;
             }
         }
@@ -149,7 +158,7 @@ public final class BloodBladesRender {
     }
     private static void shed(MatrixStack m,VertexConsumer out,Blade before,Blade at,Vector3f origin,
                              float angle,int stage,float d,int sign){
-        int count=stage==6?5:3;
+        int count=stage==6?7:4;
         float hit=beat(stage).hit();
         float yaw=(angle+BloodBladesMotion.turn(stage,hit))*DEG;
         float oldYaw=(angle+BloodBladesMotion.turn(stage,hit-.28f))*DEG;
@@ -160,10 +169,10 @@ public final class BloodBladesRender {
             Vector3f start=at.point(u,0,0).rotateY(yaw);
             var velocity=new Vector3f(start).sub(before.point(u,0,0).rotateY(oldYaw));
             if(velocity.lengthSquared()<.001f)continue;
-            velocity.normalize(1.82f+.46f*i).add(0,-.68f*(i%2),.19f*sign);
+            velocity.normalize(2.39f+.58f*i).add(0,-.68f*(i%2),.19f*sign);
             var center=start.add(origin).fma(d,velocity).add(0,.29f*d*d,0);
             var flank=new Vector3f(at.normal()).rotateY(yaw).mul(.39f-.047f*i);
-            var longAxis=velocity.add(0,.58f*d,0).mul(.54f);
+            var longAxis=velocity.add(0,.58f*d,0).mul(.87f);
             float k=smooth(d/.62f)*(1-smooth(d/life));
             var tip=new Vector3f(center).add(longAxis);
             var tail=new Vector3f(center).sub(longAxis);
@@ -177,51 +186,62 @@ public final class BloodBladesRender {
                 new Vector3f(b.axis()).rotateY(yaw*DEG),new Vector3f(b.edge()).rotateY(yaw*DEG),
                 new Vector3f(b.normal()).rotateY(yaw*DEG),b.length());
     }
-    private static void ribbon(MatrixStack m,VertexConsumer out,int stage,Blade a,Blade b,
-                               float alpha,float u,int segments){
-        float prev=u-1f/segments;
-        float h=alpha*(1-prev*prev),k=alpha*(1-u*u);
-        float width=switch(stage){
-            case 2 -> .17f;
-            case 3 -> .36f;
-            case 4 -> .64f;
-            case 5 -> .47f;
-            case 6 -> .72f;
-            default -> .52f;
-        };
+    private static void dash(HammerRender.Ink ink,Vector3f old,float lift,float alpha){
+        old.y=0;
+        float distance=old.length();
+        if(distance<6 || alpha<=0)return;
+        // Only draw streaks along actual displacement, never through an obstacle on a blocked dash.
+        var side=new Vector3f(old.z,0,-old.x).normalize();
+        for(int j=0;j<6;j++){
+            float sign=j%2==0?1:-1;
+            var end=new Vector3f(side).mul(sign*(6.2f+j*.93f)).add(0,16*lift+5+j*3,0);
+            var tail=new Vector3f(end).fma(.94f-.08f*(j%3),old);
+            var width=new Vector3f(side).mul(.32f).add(0,.6f-.05f*j,0);
+            ink.shard(tail,end,width,.74f,0x8a0019,0xff3a24,.83f*alpha);
+            ink.shard(tail,end,width.mul(.31f),.8f,0xff5625,0xffebac,alpha);
+        }
+    }
+
+    private static void ribbon(HammerRender.Ink ink,int stage,Blade a,Blade b,float alpha,float u,int segments){
+        float v=u-1f/segments;
+        float h=alpha*(1-v*v),k=alpha*(1-u*u);
         if(stage==2){
-            // A thrust sweeps almost no area. Give its tip a narrow folded wake
-            // in two planes so it remains visible along the shoulder camera axis.
+            // A point moving along its own axis needs a folded wake.
             var tip=a.tip();
             var back=b.tip();
-            var flank=new Vector3f(a.edge()).mul(.63f*(1-prev));
-            var fold=new Vector3f(a.normal()).mul(.42f*(1-prev));
-            FX.quadA(out,m,new Vector3f(tip).sub(flank),new Vector3f(tip).add(flank),
-                    new Vector3f(back).add(flank),new Vector3f(back).sub(flank),
-                    scarlet(h),hot(h),hot(k),scarlet(k));
-            FX.quadA(out,m,new Vector3f(tip).sub(fold),new Vector3f(tip).add(fold),
-                    new Vector3f(back).add(fold),new Vector3f(back).sub(fold),
-                    ink(h),hot(h),hot(k),ink(k));
+            for(int i=0;i<2;i++){
+                var flank=new Vector3f(i==0?a.edge():a.normal()).mul(1.52f*(1-v));
+                var fold=new Vector3f(i==0?b.edge():b.normal()).mul(1.52f*(1-u));
+                ink.band(new Vector3f(tip).sub(flank),tip,back,new Vector3f(back).sub(fold),
+                        0x980014,0xffedaf,h,k);
+                ink.band(tip,new Vector3f(tip).add(flank),new Vector3f(back).add(fold),back,
+                        0xfff4ce,0xe91618,h,k);
+            }
+            return;
         }
-        if(u<.85f && (u<.4f || u>.48f)){
-            float gap=stage==4?.12f:.075f;
-            FX.quadA(out,m,a.point(1+gap,0,0),a.point(1+gap-.035f*(1-prev),0,0),
-                    b.point(1+gap-.035f*(1-u),0,0),b.point(1+gap,0,0),
-                    scarlet(h),hot(h),hot(k),scarlet(k));
+        float width=switch(stage){case 3->.48f;case 4->.77f;case 6->.88f;default->.62f;};
+        // The solid point stays at 1. The hot edge overshoots it near the middle
+        // of the stroke and narrows to a hairline at the trailing end.
+        float flare=stage==6?.37f:stage==4?.29f:.19f;
+        float ra=1+flare*4*v*(1-v),rb=1+flare*4*u*(1-u);
+        float wa=width*(1-v),wb=width*(1-u);
+        var outer=a.point(ra,0,0);var outerB=b.point(rb,0,0);
+        var lip=a.point(ra-.105f*wa,0,0);var lipB=b.point(rb-.105f*wb,0,0);
+        var ridge=a.point(ra-.39f*wa,0,0);var ridgeB=b.point(rb-.39f*wb,0,0);
+        var inner=a.point(ra-wa,0,0);var innerB=b.point(rb-wb,0,0);
+        ink.band(a.point(ra+.065f*wa,0,0),outer,outerB,b.point(rb+.065f*wb,0,0),0x450014,0xff1716,h,k);
+        ink.band(outer,lip,lipB,outerB,0xffac44,0xfff6c4,h,k);
+        ink.band(lip,ridge,ridgeB,lipB,0xff7020,0xec081d,h*.97f,k*.97f);
+        ink.band(ridge,inner,innerB,ridgeB,0xe90022,0x420014,h*.59f,k*.59f);
+        if(u<.88f && (u<.35f || u>.46f)){
+            ink.band(a.point(ra+.14f,0,0),a.point(ra+.14f-.066f*wa,0,0),
+                    b.point(rb+.14f-.066f*wb,0,0),b.point(rb+.14f,0,0),0xf80715,0xffcc66,h,k);
         }
-        var a0=a.tip();
-        var a1=a.point(1-.075f*(1-prev),0,0);
-        var a2=a.point(1-width*(1-prev),0,0);
-        var b0=b.tip();
-        var b1=b.point(1-.075f*(1-u),0,0);
-        var b2=b.point(1-width*(1-u),0,0);
-        FX.quadA(out,m,a0,a1,b1,b0,hot(h),scarlet(h),scarlet(k),hot(k));
-        FX.quadA(out,m,a1,a2,b2,b1,scarlet(h*.85f),ink(0),ink(0),scarlet(k*.85f));
-        if(u>.15f && u<.85f && (stage==6 || u<.62f)){
-            var x=new Vector3f(a0).lerp(a2,.72f);
-            var y=new Vector3f(b0).lerp(b2,.72f);
-            FX.quadA(out,m,x,new Vector3f(x).lerp(a2,.29f),new Vector3f(y).lerp(b2,.29f),y,
-                    ink(h*.76f),scarlet(h*.3f),scarlet(k*.3f),ink(k*.76f));
+        if(u>.12f && u<.8f){
+            var x=new Vector3f(ridge).lerp(inner,.48f);
+            var y=new Vector3f(ridgeB).lerp(innerB,.48f);
+            ink.band(x,new Vector3f(x).lerp(inner,.33f),new Vector3f(y).lerp(innerB,.33f),y,
+                    0x360010,0xff2326,h*.91f,k*.91f);
         }
     }
 }

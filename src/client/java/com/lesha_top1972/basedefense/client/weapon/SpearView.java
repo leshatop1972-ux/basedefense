@@ -127,6 +127,14 @@ public final class SpearView {
         float shoulderNow=MathHelper.lerp(delta,oldShoulder,shoulder);
         float zoomNow=MathHelper.lerp(delta,oldZoom,zoom);
         float room=KatanaMotion.smooth(MathHelper.lerp(delta,oldHeadroom,headroom));
+        if(BloodBladesClient.holdingLocal()){
+            var blades=BloodBladesClient.state(c.player);
+            if(blades!=null){
+                float arc=BloodBladesMotion.framing(blades.stage,blades.elapsed())*(1-zoomNow);
+                shoulderNow*=1+.83f*arc;
+                room+=.55f*arc;
+            }
+        }
         long now=System.nanoTime();
         double dt=(now-lastFrame)*1e-9;
         anchor=owner==player && (SpearClient.active(c.player) || BloodBladesClient.dashing(c.player))?follow(anchor,eye,dt):eye;

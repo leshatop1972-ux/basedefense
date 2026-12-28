@@ -39,10 +39,13 @@ public final class BloodBladesCheck {
             check(b.hit()<b.next() && b.next()<b.length() && b.length()<=WINDOW,"contact order");
             check(clock(i,b.hit())==b.hit() && clock(i,b.next())==b.next(),"clock shift");
             check(lift(i,b.hit())==0 && turn(i,b.next())%360==0,"root reset");
+            check(framing(i,0)==0 && framing(i,b.next())==0 && framing(i,b.hit())>0,"camera handoff");
             for(int fps:new int[]{20,30,60,144}){
                 float last=-1;
                 for(int frame=0;frame<=fps*b.length()/20;frame++){
                     float t=clock(i,frame*20f/fps);
+                    float arc=framing(i,frame*20f/fps);
+                    check(arc>=0 && arc<=1,"camera range");
                     check(t>last,"non-monotone playback");
                     last=t;
                 }

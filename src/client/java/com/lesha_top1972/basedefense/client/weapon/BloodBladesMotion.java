@@ -122,8 +122,16 @@ final class BloodBladesMotion {
     static float clock(int stage,float t){
         if(stage<0)return t;
         float d=t-beat(stage).hit();
-        float hold=switch(stage){case 2,3->.39f;case 5,6->.84f;default->.68f;};
-        return t-hold*d*(1-smooth(Math.abs(d)/(d<0?2:2.9f)));
+        float hold=switch(stage){case 2,3->.51f;case 5,6->.93f;default->.78f;};
+        float release=stage==6?4.3f:stage==4?3.4f:2.9f;
+        return t-hold*d*(1-smooth(Math.abs(d)/(d<0?2:release)));
+    }
+    // Camera stays on the selected shoulder. Settle before even the earliest handoff.
+    static float framing(int stage,float age){
+        if(stage<0)return 0;
+        var b=beat(stage);
+        float strength=switch(stage){case 6->1;case 4->.78f;case 2->.39f;default->.23f;};
+        return strength*smooth(age/(b.hit()-.65f))*(1-smooth((age-b.hit()-1)/(b.next()-b.hit()-1)));
     }
     static float turn(int stage,float t){
         return switch(stage){
@@ -198,7 +206,7 @@ final class BloodBladesMotion {
         }
     }
     static final class History {
-        private final Root[] buffer=new Root[7];
+        private final Root[] buffer=new Root[10];
         private int size;
         void push(Root next){
             if(size>0){
