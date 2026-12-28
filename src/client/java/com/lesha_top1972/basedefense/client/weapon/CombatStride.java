@@ -1,5 +1,6 @@
 package com.lesha_top1972.basedefense.client.weapon;
 
+import com.lesha_top1972.basedefense.weapon.BloodBladesSequence;
 import com.lesha_top1972.basedefense.skill.SpearCombat;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.MovementType;
@@ -22,9 +23,10 @@ final class CombatStride {
         if(until==4)heading=p.getYaw();
         float offset=net.minecraft.util.math.MathHelper.wrapDegrees(heading-p.getYaw());
         if(Math.abs(offset)>32){stopped=true;return;}
-        double total=hammer?switch(stage){case 0->.61;case 1->.34;case 2->.71;default->.86;}
-                :switch(stage){case 0->1.19;case 1->.73;case 2->1.05;default->1.46;};
-        double distance=total*switch(until){case 4->.13;case 3->.37;case 2->.35;default->.15;};
+        double distance=hammer
+                ? switch(stage){case 0->.61;case 1->.34;case 2->.71;default->.86;}
+                    *switch(until){case 4->.13;case 3->.37;case 2->.35;default->.15;}
+                : BloodBladesSequence.beat(stage).step(until);
         var from=p.getPos();
         var delta=SpearCombat.stride(p,distance,offset);
         if(delta.lengthSquared()>1e-8)p.move(MovementType.SELF,delta);

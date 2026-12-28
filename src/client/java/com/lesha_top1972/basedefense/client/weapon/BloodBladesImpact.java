@@ -8,7 +8,7 @@ import net.minecraft.client.world.ClientWorld;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Vector3f;
 import java.util.ArrayDeque;
-import static com.lesha_top1972.basedefense.weapon.BloodBladesSequence.valid;
+import static com.lesha_top1972.basedefense.weapon.BloodBladesSequence.*;
 import static com.lesha_top1972.basedefense.client.weapon.KatanaMotion.*;
 
 /** World-space calligraphy only for successful server hits. */
@@ -48,20 +48,29 @@ final class BloodBladesImpact {
             m.push();
             m.translate(pos.x,pos.y,pos.z);
             var ink=new HammerRender.Ink(m.peek(),out);
-            float angle=switch(cut.stage){case 0->.86f;case 1->2.25f;case 2->.08f;default->-.79f;};
+            float angle=switch(cut.stage){
+                case 0 -> .86f;
+                case 1 -> 2.25f;
+                case 2 -> .04f;
+                case 3 -> -.12f;
+                case 4 -> .16f;
+                case 5 -> 1.38f;
+                default -> -.79f;
+            };
             stroke(ink,cut,angle,t);
-            if(cut.stage==3 && t>=.65f)stroke(ink,cut,.79f,t-.65f);
-            int count=cut.stage==3?19:11;
+            if(finisher(cut.stage) && t>=.65f)stroke(ink,cut,.79f,t-.65f);
+            int count=finisher(cut.stage)?17:cut.stage==2?6:9;
             for(int i=0;i<count;i++){
-                float a=angle+i*2.4f;
+                // Most fragments escape along the cut, with a few transverse splinters.
+                float a=angle+(i%2==0?0:3.14159f)+(i%5-2)*(i%4==0?.69f:.17f);
                 var ray=new Vector3f(cut.across).mul((float)Math.cos(a)).add(0,(float)Math.sin(a),0)
                         .fma((i%5-2)*.26f,cut.forward);
                 float age=t-.19f*(i%4),life=4+i%6;
                 if(age<0 || age>=life)continue;
                 float dist=(.16f+.054f*(i%5))*age;
-                var tip=new Vector3f(ray).mul(dist+.28f).add(0,-.023f*age*age,0);
+                var tip=new Vector3f(ray).mul(dist+.19f).add(0,-.023f*age*age,0);
                 var foot=new Vector3f(tip).fma(-.18f-.07f*(i%5),ray);
-                var width=new Vector3f(ray).cross(cut.forward).normalize(.06f*(1-age/life));
+                var width=new Vector3f(ray).cross(cut.forward).normalize(.04f*(1-age/life));
                 ink.shard(foot,tip,width,.66f,0x86061c,i%3==0?0xffe4ad:0xff373a,1-smooth(age/life));
             }
             m.pop();
@@ -73,14 +82,18 @@ final class BloodBladesImpact {
         float x=(float)Math.cos(a),y=(float)Math.sin(a);
         var dir=new Vector3f(c.across).mul(x).add(0,y,0).fma(.17f,c.forward);
         var side=new Vector3f(c.across).mul(-y).add(0,x,0);
-        float length=(c.stage>=2?1.63f:1.19f)*(.36f+.64f*smooth(t/1.7f));
+        if(c.stage==2){
+            dir.set(c.forward).fma(.13f,c.across);
+            side.set(c.across);
+        }
+        float length=(finisher(c.stage)?1.75f:c.stage==4?1.51f:c.stage==2?.91f:1.18f)*(.36f+.64f*smooth(t/1.7f));
         // A folded ridge keeps the mark visible from beside the duel as well.
-        var depth=new Vector3f(c.forward).mul(.117f*fade);
+        var depth=(c.stage==2?new Vector3f(0,1,0):new Vector3f(c.forward)).mul(.09f*fade);
         var start=new Vector3f(dir).mul(-length*.79f);
         var end=new Vector3f(dir).mul(length);
         ink.shard(start,end,depth,.43f,0xaa0a21,0xff9845,.83f*fade);
-        ink.shard(start,end,new Vector3f(side).mul(.24f*fade),.43f,0x430416,0xfb1034,.94f*fade);
-        ink.shard(start,end,new Vector3f(side).mul(.075f*fade),.49f,0xff4128,0xffedcd,fade);
+        ink.shard(start,end,new Vector3f(side).mul(.16f*fade),.43f,0x430416,0xfb1034,.94f*fade);
+        ink.shard(start,end,new Vector3f(side).mul(.047f*fade),.49f,0xff4128,0xffedcd,fade);
         var shift=new Vector3f(side).mul(.12f+.07f*t);
         ink.shard(shift,new Vector3f(end).add(shift),new Vector3f(side).mul(.037f*fade),.29f,0xb50022,0xff673a,fade);
     }

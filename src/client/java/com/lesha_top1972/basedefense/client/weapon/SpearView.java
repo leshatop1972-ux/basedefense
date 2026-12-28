@@ -129,7 +129,7 @@ public final class SpearView {
         float room=KatanaMotion.smooth(MathHelper.lerp(delta,oldHeadroom,headroom));
         long now=System.nanoTime();
         double dt=(now-lastFrame)*1e-9;
-        anchor=owner==player && SpearClient.active(c.player)?follow(anchor,eye,dt):eye;
+        anchor=owner==player && (SpearClient.active(c.player) || BloodBladesClient.dashing(c.player))?follow(anchor,eye,dt):eye;
         Vec3d damping=anchor.subtract(eye);
         float desired=1;
         if(owner!=player)wallScale=1;

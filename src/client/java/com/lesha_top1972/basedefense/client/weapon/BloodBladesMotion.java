@@ -9,10 +9,11 @@ import static com.lesha_top1972.basedefense.weapon.BloodBladesSequence.beat;
  * plane and elbow flare. The curve is sampled in the same space for mesh and history. */
 final class BloodBladesMotion {
     private BloodBladesMotion(){}
+    static final float LENGTH=23;
     // t, chest yaw/pitch/bank, stance, rear heel, then each hand:
     // offset from shoulder XYZ, azimuth, elevation, cutting plane roll, elbow flare (%).
-    private static final float[] REST={0,16,5,2,.22f,0,
-            -1,7,-4,-31,-28,17,12,   1,6,-5,42,-20,-24,10};
+    private static final float[] REST={0,22,7,-3,.31f,0,
+            -2,7,-3,-52,-25,34,18,   0,5,-6,26,-12,-28,14};
     private static float[] end(int tick){
         float[] f=REST.clone();f[0]=tick;return f;
     }
@@ -45,6 +46,29 @@ final class BloodBladesMotion {
          {16,23,9,1,.48f,0, -1,7,-3,-38,-25,17,12, 1,6,-5,35,-23,-32,11},
          {18,14,4,3,.29f,0, -1,7,-4,-28,-23,17,12, 2,6,-5,49,-15,-24,10},
          end(21)},
+        {REST, // Draw the elbow to the ribs. Extend through the centre, off hand trailing.
+         {1.5f,46,21,-10,1.14f,.2f, -3,3,-4,-28,8,12,44, -2,4,-6,-11,-10,-42,24},
+         {2.7f,53,25,-16,1.26f,.35f, -4,2,-3,5,17,8,58, 2,3,-6,42,-7,-62,28},
+         {3.6f,34,24,-11,1.19f,1, -2,1,-5,13,18,11,48, 5,2,-4,75,-9,-73,43},
+         {4.35f,-4,21,-4,1.15f,1.7f, 1,1,-7,4,20,14,29, 6,3,-1,87,-12,-67,50},
+         {5,-37,19,0,1.32f,2, 1,1,-9,-43,24,12,11, 5,4,1,95,-21,-46,55},
+         {6.1f,-47,23,4,1.39f,1.8f, 2,1,-9,-52,26,5,14, 5,3,2,105,-19,-39,57},
+         {7.4f,-45,20,6,1.36f,1.32f, 2,1,-8,-47,24,2,18, 6,2,0,96,-10,-37,49},
+         {8.6f,-32,15,8,1.02f,.62f, 0,3,-6,-39,19,-6,32, 6,1,-3,85,3,-54,43},
+         {10,-18,11,8,.76f,.3f, -2,4,-5,-43,12,-12,44, 5,1,-4,79,14,-61,41},
+         {13,4,6,1,.53f,0, -3,6,-4,-62,-12,18,32, 2,4,-5,55,-6,-47,22},
+         end(18)},
+        {REST, // Sink under the returning arm. Left blade cuts across the waist.
+         {1.6f,-35,19,12,1.03f,.32f, -2,3,-5,-39,17,21,38, 6,2,-3,88,5,-72,46},
+         {3,-54,30,16,1.37f,.6f, -3,0,-6,-31,38,38,42, 7,4,-2,102,-6,-84,54},
+         {4.3f,-43,32,12,1.41f,.9f, -4,-2,-5,-47,49,39,46, 6,5,-4,77,1,-90,48},
+         {5.2f,-14,29,6,1.32f,1.23f, -5,-2,-3,-75,55,49,51, 4,4,-7,47,16,-87,32},
+         {6,28,24,0,1.21f,1.25f, -6,-1,-2,-88,44,54,56, -2,3,-8.5f,28,28,-89,18},
+         {7.25f,63,17,-11,1.12f,.8f, -6,1,-3,-98,28,36,48, -4,2,-7,-34,17,-96,27},
+         {8.6f,71,13,-14,.94f,.4f, -6,2,-3,-103,18,31,42, -5,1,-6,-57,9,-95,41},
+         {10,62,19,-11,1.03f,.2f, -5,3,-4,-82,7,36,37, -4,2,-6,-38,2,-76,37},
+         {13,37,12,-5,.68f,0, -3,5,-4,-65,-8,32,25, -1,5,-5,8,-10,-51,21},
+         end(19)},
         {REST, // Drop into a runner's coil. Lead with the hips and open both arms in flight.
          {2,54,24,-12,1.13f,.1f, -4,4,-5,-68,-7,44,36, -3,4,-6,-18,-11,-48,28},
          {3.8f,68,31,-15,1.35f,.2f, -6,3,-4,-89,3,62,48, -4,3,-6,-34,-15,-62,38},
@@ -52,7 +76,7 @@ final class BloodBladesMotion {
          {6.2f,37,17,-4,.82f,1, -2,4,-6,-38,-12,72,26, -1,4,-6,19,-12,-61,21},
          {7.5f,19,12,6,.39f,1.8f, 2,2,-6,12,9,76,16, -2,5,-6,-4,-14,-68,16},
          {8.7f,4,17,10,.67f,1.25f, -6,2,-5,-63,8,83,37, 4,4,-4,54,4,-76,39},
-         {10,-33,14,1,1.04f,.85f, 0,2,-8.9f,42,19,91,18, 6,1,-5,83,10,-86,45},
+         {10,-33,19,1,1.04f,.85f, 2,1,-8.8f,42,23,91,18, 6,1,-5,83,10,-86,45},
          {11.2f,-57,12,-8,1.09f,.95f, 6,2,-6,64,-7,102,33, 5,3,-4,82,6,-72,42},
          {12.8f,-69,7,-15,.86f,.65f, 5,3,-6,65,-11,87,38, 1,4,-7,21,4,-50,23},
          {14,-62,13,-11,.97f,.4f, 3,5,-6,41,-19,67,26, 2,2,-7,28,24,-37,28},
@@ -60,6 +84,18 @@ final class BloodBladesMotion {
          {19,6,8,1,.51f,0, -1,6,-5,-20,-20,15,11, 2,4,-5,45,4,-20,16},
          {22,21,5,3,.32f,0, -2,6,-4,-41,-26,14,15, 2,6,-4,53,-23,-28,15},
          end(25)},
+        {REST, // Fold the right arm above the temple and drive the shoulder down.
+         {1.55f,-12,9,-7,.67f,0, -4,0,-6,-33,25,19,34, 2,3,-6,41,18,-31,25},
+         {2.85f,21,-8,-14,.44f,.35f, -5,-5,-4,-49,62,12,48, 0,4,-6,32,7,-27,19},
+         {4,34,-16,-13,.39f,.85f, -4,-7,-3,-52,78,8,51, -1,5,-6,21,-9,-27,16},
+         {4.85f,28,-10,-8,.64f,1.27f, -3,-7,-5,-26,66,10,39, 2,5,-5,47,-16,-32,28},
+         {5.55f,-3,4,-3,.91f,1.44f, 0,-4,-8,-13,38,14,25, 5,4,-3,79,-11,-46,41},
+         {6,-27,17,0,1.18f,1.31f, 2,0,-8.7f,-27,21,17,16, 6,3,-1,92,-6,-53,49},
+         {7.25f,-44,34,8,1.4f,.8f, 3,5,-7,-24,-18,24,24, 6,0,-2,96,15,-57,54},
+         {8.65f,-51,37,13,1.39f,.42f, 4,6,-5,-12,-31,31,38, 5,-1,-3,84,22,-49,48},
+         {11,-36,26,7,1.13f,.1f, 3,5,-6,7,-17,28,32, 2,1,-6,46,14,-32,29},
+         {14,-7,13,1,.77f,0, 0,6,-5,-16,-21,22,20, 1,4,-5,38,-5,-27,16},
+         end(20)},
         {REST, // Cross, compress, burst open, hang and close in two opposing planes.
          {2,-22,17,-9,.91f,0, 2,3,-6,21,5,23,21, -2,3,-6,-11,-9,-34,23},
          {4,-9,26,-6,1.21f,0, 4,1,-6,31,18,31,29, -4,5,-6,-30,-19,-28,29},
@@ -86,21 +122,25 @@ final class BloodBladesMotion {
     static float clock(int stage,float t){
         if(stage<0)return t;
         float d=t-beat(stage).hit();
-        return t-.71f*d*(1-smooth(Math.abs(d)/(d<0?2:2.9f)));
+        float hold=switch(stage){case 2,3->.39f;case 5,6->.84f;default->.68f;};
+        return t-hold*d*(1-smooth(Math.abs(d)/(d<0?2:2.9f)));
     }
     static float turn(int stage,float t){
         return switch(stage){
             case 0 -> 22*pulse(t,0,4,7)-17*pulse(t,7,9,11);
             case 1 -> -27*pulse(t,0,4,7)+24*pulse(t,7,9.6f,11);
-            case 2 -> -360*smooth((t-4.65f)/7.1f);
-            case 3 -> 31*pulse(t,0,8,13)-19*pulse(t,13,16,22);
+            case 2 -> 12*pulse(t,0,2.7f,5)-8*pulse(t,5,6.5f,10);
+            case 3 -> -16*pulse(t,0,3.5f,6)+22*pulse(t,6,8,10);
+            case 4 -> -360*smooth((t-4.65f)/7.1f);
+            case 5 -> 13*pulse(t,0,4,6)-11*pulse(t,6,8,11);
+            case 6 -> 31*pulse(t,0,8,13)-19*pulse(t,13,16,22);
             default -> 0;
         };
     }
     static float lift(int stage,float t){
         return switch(stage){
-            case 2 -> .46f*pulse(t,5.7f,7.8f,9.95f);
-            case 3 -> .95f*pulse(t,7,10.65f,13);
+            case 4 -> .19f*pulse(t,5.7f,7.8f,9.95f);
+            case 6 -> .52f*pulse(t,7,10.65f,13);
             default -> 0;
         };
     }
@@ -118,6 +158,18 @@ final class BloodBladesMotion {
         float airborne=smooth(lift(stage,t)/.24f);
         return w*(1-.52f*smooth(speed/.75f)*(1-airborne));
     }
+    // Pass the right foot under the hips during the drive, then recover before
+    // the next legal handoff. The rigid armour and the bent knee share the ankle line.
+    static Step feet(int stage,float t,float stance,float support,float speed,boolean grounded,boolean crouch){
+        var base=step(stance,support,speed,grounded?1:0,crouch);
+        if(stage!=2 && stage!=5)return base;
+        float pass=stage==2?smooth((t-1.35f)/3.45f)*(1-smooth((t-7)/3))
+                :smooth((t-1.7f)/3.7f)*(1-smooth((t-8)/3));
+        float angle=base.angle()*(1-2*pass);
+        float roll=base.roll()+.13f*support*4*pass*(1-pass);
+        float drop=12*(1-(float)(Math.cos(angle)*Math.cos(roll)));
+        return new Step(angle,roll,drop,base.gait());
+    }
     static void locomotion(float[] v,float movement,float cycle,float sprint,float aim,float weight){
         float walk=(1-weight)*movement;
         float swing=walk*(float)Math.sin(cycle);
@@ -132,10 +184,11 @@ final class BloodBladesMotion {
     }
     // History is in world space. Moving the player or turning the mouse after the cut
     // must not drag the old edge through space. Discard history across a teleport.
-    record Root(double x,double y,double z,float yaw){
+    record Root(double x,double y,double z,float yaw,float pitch){
+        Root(double x,double y,double z,float yaw){this(x,y,z,yaw,0);}
         Root mix(Root next,float f){
             double angle=Math.IEEEremainder(next.yaw-yaw,360);
-            return new Root(x+(next.x-x)*f,y+(next.y-y)*f,z+(next.z-z)*f,yaw+(float)angle*f);
+            return new Root(x+(next.x-x)*f,y+(next.y-y)*f,z+(next.z-z)*f,yaw+(float)angle*f,pitch+(next.pitch-pitch)*f);
         }
         Vector3f inFrame(Root now,float turn){
             float a=now.yaw*DEG;
@@ -186,7 +239,7 @@ final class BloodBladesMotion {
         var axis=chest.transform(aim.transform(new Vector3f(0,0,-1)));
         var edge=chest.transform(aim.transform(new Vector3f(1,0,0)));
         // Rotate the entire rigid blade clear of the floor, preserving the bevel.
-        float length=26;
+        float length=LENGTH;
         float limit=(23-hand.y)/length;
         if(axis.y>limit){
             var raised=new Vector3f(axis.x,0,axis.z);

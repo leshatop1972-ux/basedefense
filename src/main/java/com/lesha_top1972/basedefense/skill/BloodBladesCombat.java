@@ -94,14 +94,22 @@ public final class BloodBladesCombat {
                 if(chain.buffered && age>=beat.next()){
                     chain.begin(p,next(chain.stage,age),now);continue;
                 }
-                if(age==beat.hit()-(chain.stage==2?4:3)){
+                int lead=switch(chain.stage){case 2->2;case 4,6->4;default->3;};
+                if(age==beat.hit()-lead){
                     var event=switch(chain.stage){
-                        case 0 -> ModSounds.BLADES_RISE;
-                        case 1 -> ModSounds.BLADES_FALL;
-                        case 2 -> ModSounds.BLADES_TURN;
+                        case 0,2 -> ModSounds.BLADES_RISE;
+                        case 1,5 -> ModSounds.BLADES_FALL;
+                        case 3,4 -> ModSounds.BLADES_TURN;
                         default -> ModSounds.BLADES_CROSS;
                     };
-                    sound(p,event,finisher(chain.stage)?1.08f:.86f,.98f+p.getRandom().nextFloat()*.04f);
+                    float pitch=switch(chain.stage){
+                        case 2 -> 1.24f;
+                        case 3 -> 1.15f;
+                        case 4 -> .96f;
+                        case 5 -> .88f;
+                        default -> 1;
+                    };
+                    sound(p,event,finisher(chain.stage)?.76f:.68f,pitch-.02f+p.getRandom().nextFloat()*.04f);
                 }
                 if(age==beat.hit())strike(p,chain);
             }
@@ -145,7 +153,9 @@ public final class BloodBladesCombat {
         var eye=p.getEyePos();
         // Trace once per angle, keep only one contact per victim even where both edges cross.
         Map<LivingEntity,Vec3d> contacts=new LinkedHashMap<>();
-        for(int a=-beat.halfArc();a<=beat.halfArc();a+=3){
+        // Start at the reticle so a frontal strike marks the centre, not the far edge.
+        for(int i=0;i<=2*beat.halfArc()/3;i++){
+            int a=((i+1)/2)*3*(i%2==0?1:-1);
             var end=eye.add(Vec3d.fromPolar(p.getPitch(),p.getYaw()+a).normalize().multiply(REACH));
             var stop=world.raycast(new RaycastContext(eye,end,RaycastContext.ShapeType.COLLIDER,
                     RaycastContext.FluidHandling.NONE,p)).getPos();
@@ -169,7 +179,7 @@ public final class BloodBladesCombat {
             world.spawnParticles(DROPS,at.x,at.y,at.z,finisher(chain.stage)?10:5,.15,.18,.15,.08);
         }
         if(landed){
-            sound(p,ModSounds.BLADES_HIT,.9f,finisher(chain.stage)?.82f:1.04f);
+            sound(p,ModSounds.BLADES_HIT,.73f,finisher(chain.stage)?.82f:chain.stage==2?1.2f:chain.stage==5?.94f:1.04f);
         }
     }
 }

@@ -30,20 +30,27 @@ public final class BloodBladesClient {
         boolean crouch,grounded;
         float speed;
         BloodBladesMotion.Rig rig;
-        float age(){return BloodBladesMotion.clock(stage,ticks-start+MinecraftClient.getInstance().getTickDelta());}
+        float elapsed(){return ticks-start+MinecraftClient.getInstance().getTickDelta();}
+        float age(){return BloodBladesMotion.clock(stage,elapsed());}
         float weight(float t){
             float w=BloodBladesMotion.weight(stage,t);
             return w+(1-w)*entryWeight*(t<1.65f?1:0);
         }
-        BloodBladesMotion.Rig sample(float t){
+        BloodBladesMotion.Rig sample(float t,float pitch){
             float[] v=BloodBladesMotion.keys(stage,t,entry);
-            BloodBladesMotion.locomotion(v,0,0,0,aim,weight(t));
+            BloodBladesMotion.locomotion(v,0,0,0,pitch,weight(t));
             if(crouch)v[2]+=10;
             float support=BloodBladesMotion.plant(stage,t,weight(t),speed,grounded);
-            return BloodBladesMotion.solve(v,baseHip+step(v[4],support,speed,grounded?1:0,crouch).drop(),depth,armor);
+            return BloodBladesMotion.solve(v,baseHip+BloodBladesMotion.feet(stage,t,v[4],support,speed,grounded,crouch).drop(),depth,armor);
         }
     }
     static State state(AbstractClientPlayerEntity p){return STATES.get(p);}
+    static boolean dashing(AbstractClientPlayerEntity p){
+        var st=state(p);
+        if(st==null || st.stage<0)return false;
+        float d=st.elapsed()-beat(st.stage).hit();
+        return d>=-4 && d<2;
+    }
     public static void init(){
         BloodBladesImpact.init();
         ClientPlayNetworking.registerGlobalReceiver(BloodBladesCombat.ANIM,(c,h,b,s)->{
@@ -69,7 +76,7 @@ public final class BloodBladesClient {
                 if(p==c.player && st.stage>=0)
                     st.push.advance(c,poses(p) && !SkillClient.casting(p.getId()),st.stage,
                             beat(st.stage).hit()-(ticks-st.start),false);
-                st.history.push(new BloodBladesMotion.Root(p.getX(),p.getY(),p.getZ(),p.headYaw));
+                st.history.push(new BloodBladesMotion.Root(p.getX(),p.getY(),p.getZ(),p.headYaw,MathHelper.clamp(p.getPitch(),-30,32)));
                 if(st.stage>=0 && ticks-st.start>=beat(st.stage).length()){
                     st.stage=-1;st.entry=null;st.entryWeight=0;
                 }
@@ -122,7 +129,7 @@ public final class BloodBladesClient {
         st.grounded=p.isOnGround();
         st.speed=speed;
         float plant=BloodBladesMotion.plant(st.stage,t,w,speed,st.grounded);
-        var legs=step(v[4],plant,speed,p.isOnGround()?1:0,st.crouch);
+        var legs=BloodBladesMotion.feet(st.stage,t,v[4],plant,speed,st.grounded,st.crouch);
         float hip=st.baseHip+legs.drop();
         var r=BloodBladesMotion.solve(v,hip,st.depth,st.armor);
         st.rig=r;
@@ -131,11 +138,11 @@ public final class BloodBladesClient {
         pm.body.setPivot(r.neck().x,r.neck().y,r.neck().z);
         pm.body.setAngles(v[2]*DEG,v[1]*DEG,v[3]*DEG);
         pm.head.setPivot(r.neck().x,r.neck().y,r.neck().z);
-        pm.head.yaw=(st.stage==2?-26*pulse(t,4,7,10):v[1]*.14f)*DEG;
+        pm.head.yaw=(st.stage==4?-26*pulse(t,4,7,10):v[1]*.14f)*DEG;
         pm.hat.copyTransform(pm.head);
         pm.jacket.copyTransform(pm.body);
         float tuck=BloodBladesMotion.lift(st.stage,t);
-        float heel=plant*v[5],reach=10*MathHelper.sin(legs.angle());
+        float heel=plant*v[5]*smooth((legs.angle()+.58f)/.58f),reach=10*MathHelper.sin(legs.angle());
         pm.leftLeg.pivotY+=legs.drop();
         pm.rightLeg.pivotY+=legs.drop()-heel;
         pm.leftLeg.pitch=pm.leftLeg.pitch*legs.gait()-legs.angle()-tuck*.94f;
