@@ -27,7 +27,7 @@ import net.minecraft.util.math.RotationAxis;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-import java.util.Iterator;
+
 
 /**
  * Тесак Громового тигра: модель — сетка assets/basedefense/mesh/cleaver.json (части: cleaver — тесак, drum — барабан,
@@ -326,26 +326,38 @@ public final class CleaverRender {
         float fire=st.test>=0 ? TestMotion.fire(st.test) : CleaverMotion.exhaust(st.clip,age);
         if(st.test>=0) ignition(st.test,st.weapon.p,st.weapon.q,sc,matrices,FX.buffer(vcp));
         if(fire>.01f) jets(st.weapon.p,st.weapon.q,sc,fire,matrices,FX.buffer(vcp),.59f,st.test>=0);
-        trailThirdPerson(st, sc, now, matrices, vcp);
+        trailThirdPerson(entity,st, sc, now, matrices, vcp);
         return true;
     }
 
-    private static void trailThirdPerson(CleaverClient.State st, float sc, float now, MatrixStack matrices, VertexConsumerProvider vcp) {
+    private static void trailThirdPerson(LivingEntity entity,CleaverClient.State st, float sc, float now, MatrixStack matrices, VertexConsumerProvider vcp) {
         FpAnim a = CleaverClient.anim();
         float on = CleaverClient.trailTP(st,now-CleaverMotion.delay(st.clip,now-st.impact));
         Vector3f b = st.weapon.q.transform(new Vector3f(a.trailBase[0], a.trailBase[1], 0f).mul(sc)).add(st.weapon.p);
         Vector3f t = st.weapon.q.transform(new Vector3f(a.trailTip[0], a.trailTip[1], 0f).mul(sc)).add(st.weapon.p);
-        float[] last = st.trail.peekLast();
-        if(last!=null && (now-last[0]>1 || now<last[0])) {
+        var last = st.trail.peekLast();
+        CleaverMotion.TrailRoot root=null;
+        if(st.test>=0){
+            float delta=net.minecraft.client.MinecraftClient.getInstance().getTickDelta();
+            root=new CleaverMotion.TrailRoot(entity.getLerpedPos(delta),
+                    net.minecraft.util.math.MathHelper.lerpAngleDegrees(delta,entity.prevHeadYaw,entity.headYaw));
+            var previous=last==null?null:last.root();
+            if(last!=null && (previous==null || previous.pos().squaredDistanceTo(root.pos())>3.24)){
+                st.trail.clear();
+                last=null;
+            }
+        }
+        if(last!=null && (now-last.line()[0]>1 || now<last.line()[0])) {
             st.trail.clear();
             last=null;
         }
-        if (last == null || now - last[0] > 0.05f) {
-            st.trail.addLast(new float[]{now, b.x, b.y, b.z, t.x, t.y, t.z, on});
+        if (last == null || now - last.line()[0] > 0.05f) {
+            float[] sample={now, b.x, b.y, b.z, t.x, t.y, t.z, on};
+            st.trail.addLast(new CleaverClient.State.Edge(sample,root));
         }
-        Iterator<float[]> it = st.trail.iterator();
+        var it = st.trail.iterator();
         while (it.hasNext()) {
-            if (now - it.next()[0] > 3f) {
+            if (now - it.next().line()[0] > 3f) {
                 it.remove();
             }
         }
@@ -355,7 +367,16 @@ public final class CleaverRender {
         VertexConsumer vc = FX.buffer(vcp);
         float fire = st.test>=0 ? 2f : CleaverClient.fiery(st) ? 1f : 0f;
         float[] prev = null;
-        for (float[] e : st.trail) {
+        for (var edge : st.trail) {
+            float[] sample=edge.line();
+            float[] e=sample;
+            if(root!=null){
+                var past=edge.root();
+                if(past==null)continue;
+                var base=past.relative(new Vector3f(sample[1],sample[2],sample[3]),root);
+                var tip=past.relative(new Vector3f(sample[4],sample[5],sample[6]),root);
+                e=new float[]{sample[0],base.x,base.y,base.z,tip.x,tip.y,tip.z,sample[7]};
+            }
             if (prev != null && (prev[7] > 0f || e[7] > 0f)) {
                 float k0 = trailK(now - prev[0]) * prev[7];
                 float k1 = trailK(now - e[0]) * e[7];

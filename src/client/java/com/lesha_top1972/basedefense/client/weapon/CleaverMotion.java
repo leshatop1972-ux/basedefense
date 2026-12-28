@@ -187,14 +187,46 @@ public final class CleaverMotion {
         };
     }
 
+    // Re-express a historical model-space edge in the current player frame.
+    // PlayerEntityRenderer scales the model by 15/16 before drawing the item.
+    record TrailRoot(net.minecraft.util.math.Vec3d pos,float yaw) {
+        Vector3f relative(Vector3f point,TrailRoot now){
+            var delta=pos.subtract(now.pos);
+            float a=now.yaw*DEG;
+            var shift=new Vector3f((float)(delta.x*Math.cos(a)+delta.z*Math.sin(a)),
+                    (float)-delta.y,(float)(delta.x*Math.sin(a)-delta.z*Math.cos(a))).div(.9375f);
+            return point.rotateY((yaw-now.yaw)*DEG).add(shift);
+        }
+    }
+
     public record Sample(Rig rig,float drop,float reach,float heel,float pitch,float roll) {}
     public static Sample sampleTest(com.lesha_top1972.basedefense.client.skill.Score score,float t,boolean armor) {
         float[] v=TestMotion.body(t,score);
         float support=TestMotion.weight(t);
         var step=KatanaMotion.step(v[10],support,0,v[11],false);
-        float heel=support*(.46f*TestMotion.load(t)+1.5f*TestMotion.cut(t)+.42f*KatanaMotion.pulse(com.lesha_top1972.basedefense.skill.TestSequence.poseTime(t),26,29,32));
-        return new Sample(solve(v,12+step.drop(),0,armor?.75f:0,0,0),step.drop(),10*(float)Math.sin(step.angle()),
+        float heel=TestMotion.heel(t)+score.at(com.lesha_top1972.basedefense.client.skill.Score.Lane.HEEL,t);
+        return new Sample(counterbalance(solve(v,12+step.drop(),0,armor?.75f:0,0,0),t),step.drop(),10*(float)Math.sin(step.angle()),
             heel,v[7]*DEG*.21f*support,v[6]*.0016f);
+    }
+
+    // Release the second grip for the straight drive, then catch the handle on retreat.
+    static Rig counterbalance(Rig r,float time){
+        float k=com.lesha_top1972.basedefense.skill.TestSequence.poseTime(time);
+        float open=smooth((k-55)/6)*(1-smooth((k-71)/4));
+        if(open>0){
+            float reach=pulse(k,66,69,74);
+            Vector3f arm=new Vector3f(3.2f+2*reach,1.4f+2*reach,-6+12*reach);
+            r.support().lerp(r.chest().transform(arm).add(r.left()),open);
+        }
+        return r;
+    }
+
+    // The same base and point as the held cleaver. Convert from model pixels to
+    // the local (forward +Z, up +Y) space used by the world effect.
+    public static Vector3f edge(Sample pose,float u){
+        var q=pose.rig().orientation().transform(new Vector3f(.55f+.2f*u,7.5f+11.1f*u,0).mul(SIZE))
+                .add(pose.rig().grip());
+        return new Vector3f(q.x,24-q.y,-q.z).mul(.9375f/16);
     }
 
     public record Rig(Matrix3f chest,Vector3f neck,Vector3f right,Vector3f left,Vector3f grip,

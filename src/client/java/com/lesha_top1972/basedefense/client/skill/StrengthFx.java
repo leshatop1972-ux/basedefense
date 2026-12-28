@@ -21,7 +21,7 @@ final class StrengthFx {
     private static final ArrayDeque<Mark> marks=new ArrayDeque<>();
     private static ClientWorld world;
     private record Mark(Vec3d a,Vec3d b,int stage,boolean full,float born) {}
-    private static final float[] TILT={-.72f,-.93f,.12f,0,1.24f};
+    private static final float[] TILT={-.72f,-.93f,.12f,0,-1.24f};
     private static final float[] BLACK={0,0,0};
     private StrengthFx() {}
     private static Vec3d point(PacketByteBuf b) { return new Vec3d(b.readDouble(),b.readDouble(),b.readDouble()); }
@@ -48,7 +48,7 @@ final class StrengthFx {
             if (steps.size()>3) s=steps.removeFirst();
             var p=client.player;
             if (s==null || p==null || s.world!=client.world || p.getId()!=s.actor || !p.isAlive()) return;
-            if (p.squaredDistanceTo(s.end)>64 || !SkillClient.casting(p.getId())) {
+            if (p.squaredDistanceTo(s.end)>64 || SkillClient.testAge(p.getId())<0) {
                 steps.clear();
                 return;
             }
@@ -61,7 +61,7 @@ final class StrengthFx {
             boolean full=b.readBoolean();
             Vec3d from=point(b),to=point(b);
             client.execute(()->{
-                if (client.world==null || stage< -1 || stage>9) return;
+                if (client.getNetworkHandler()!=handler || client.world==null || stage< -1 || stage>9) return;
                 if (world!=client.world) { marks.clear(); world=client.world; }
                 if (marks.size()>=48) marks.removeFirst();
                 marks.add(new Mark(from,to,stage,full,SkillClient.now()));
@@ -84,14 +84,17 @@ final class StrengthFx {
         });
     }
 
+    static int lifetime(int stage){return stage<5?5:stage==9?15:9;}
+
     private static void draw(WorldRenderContext ctx) {
         if (ctx.consumers()==null || world!=ctx.world() || marks.isEmpty()) return;
         float now=SkillClient.now();
-        marks.removeIf(k->now-k.born>10);
+        marks.removeIf(k->now-k.born>=lifetime(k.stage));
         Vec3d camera=ctx.camera().getPos();
         MatrixStack m=ctx.matrixStack();
         for (Mark k:marks) {
-            float u=(now-k.born)/(k.stage<5?5:k.stage==9?14:7);
+            float age=now-k.born;
+            float u=age/lifetime(k.stage);
             if (u<0 || u>=1 || camera.squaredDistanceTo(k.b)>2304) continue;
             Vec3d d=k.b.subtract(k.a);
             if (d.horizontalLengthSquared()<.001) continue;
@@ -102,6 +105,14 @@ final class StrengthFx {
             m.translate(o.x,o.y,o.z);
             if (k.stage>=5) {
                 int strike=k.stage-5;
+                // Put the local impact origin (0,0,1.72) under the actual victim.
+                // The attacker's floor is encoded by the start point, one block above it.
+                m.push();
+                m.translate(0,k.a.y-1-k.b.y,0);
+                m.multiply(net.minecraft.util.math.RotationAxis.POSITIVE_Y.rotation((float)Math.atan2(dir.x,dir.z)));
+                m.translate(0,0,-1.72);
+                TigerSweep.impact(strike,age,m,ctx.consumers());
+                m.pop();
                 brush(ctx,m,dir,side,strike,u,k.full);
             }
             VertexConsumer vc=BRUSH.buffer(ctx.consumers());
@@ -161,7 +172,7 @@ final class StrengthFx {
         Vector3f along=new Vector3f(side).mul((float)Math.cos(angle));
         along.y=(float)Math.sin(angle);
         Vector3f across=new Vector3f(dir).cross(along);
-        if(n==3) across.set(0,1,0);
+        if(n==3) {along.set(dir);across.set(0,1,0);}
         float fade=1-age*age;
         float sign=n==1?1:-1;
         float sweep=Math.min(1,.62f+age*2.3f);

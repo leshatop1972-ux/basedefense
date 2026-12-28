@@ -85,7 +85,8 @@ public final class CleaverClient {
         final BloodSwordPose.Frame weapon = new BloodSwordPose.Frame();
         boolean posed;
         /** След от 3‑го лица: {время, основание xyz, острие xyz, идёт ли} в пространстве модели (блоки). */
-        final ArrayDeque<float[]> trail = new ArrayDeque<>();
+        record Edge(float[] line,CleaverMotion.TrailRoot root){}
+        final ArrayDeque<Edge> trail = new ArrayDeque<>();
 
         float heat(float now) {
             return Math.max(0f, this.heat - (now - this.heatAt) / COOL_TICKS);
@@ -890,6 +891,7 @@ public final class CleaverClient {
         float armor=pl.getEquippedStack(EquipmentSlot.CHEST).isEmpty()?0:.75f;
         float load=st.clip==8?CleaverMotion.load(age):0;
         var r=CleaverMotion.solve(v,y,z,armor,sway,load);
+        if(test>=0)CleaverMotion.counterbalance(r,test);
         Score score=Score.live(Skill.STRENGTH_TEST);
         st.arms.pose(pm,r.chest(),r.right(),r.left(),r.grip(),r.support(),MathHelper.clamp(v[6]*.0016f,-.23f,.23f),score.at(Score.Lane.ELBOW,test),score.at(Score.Lane.LEFT,test));
         st.loader.set(r.support()).div(16);
@@ -912,12 +914,10 @@ public final class CleaverClient {
             model.rightLeg.roll=step.roll();
         }
         float reach=10*MathHelper.sin(step.angle());
-        float heel = test<0 ? 0 : support*(.46f*TestMotion.load(test)+.92f*TestMotion.cut(test));
+        float heel = test<0 ? 0 : TestMotion.heel(test);
         if (test>=0) {
-            float push=TestMotion.cut(test);
             heel+=score.at(Score.Lane.HEEL,test);
             model.head.pitch+=score.at(Score.Lane.HEAD,test)*DEG;
-            heel+=support*(.58f*push+.42f*pulse(com.lesha_top1972.basedefense.skill.TestSequence.poseTime(test),26,29,32));
             model.rightLeg.pivotY-=heel;
             // Keep the gaze on the opponent while the shoulder passes underneath it.
             model.head.yaw*=1-support;

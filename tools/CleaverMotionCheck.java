@@ -42,6 +42,9 @@ public final class CleaverMotionCheck {
                 last=current;
             }
         }
+        var here=new TrailRoot(net.minecraft.util.math.Vec3d.ZERO,0);
+        var moved=new TrailRoot(new net.minecraft.util.math.Vec3d(0,0,1.875),90);
+        check(here.relative(new Vector3f(0,0,-2),moved).length()<.001f,"fixed tip during dash and turn");
         float lastPhase=0;
         for(int j=1;j<=com.lesha_top1972.basedefense.skill.TestSequence.LENGTH*100;j++) {
             float t=j*.01f;
@@ -77,7 +80,14 @@ public final class CleaverMotionCheck {
             for(int j=0;j<=com.lesha_top1972.basedefense.skill.TestSequence.LENGTH*100;j++){
                 float t=j*.01f;
                 try {
-                    Rig rig=checkPose(TestMotion.body(t),armor,0);
+                    Rig rig=counterbalance(checkPose(TestMotion.body(t),armor,0),t);
+                    check(rig.left().distance(rig.support())<9.4f,"free hand reach");
+                    check(rig.support().distance(rig.grip())>3.1f,"hands overlap");
+                    if(previous!=null)check(previous.support().distance(rig.support())<.35f,"support snap");
+                    var actual=sampleTest(com.lesha_top1972.basedefense.client.skill.Score.live(
+                            com.lesha_top1972.basedefense.skill.Skill.STRENGTH_TEST),t,armor>0);
+                    check(edge(actual,1).y>0,"blade through floor");
+                    check(actual.rig().support().distance(actual.rig().grip())>3.1f,"actual hand spacing");
                     TestMotion.view(pose,t);
                     check(pose.g.isFinite() && pose.q.isFinite() && pose.lp.isFinite(),"view");
                     if(previous!=null){

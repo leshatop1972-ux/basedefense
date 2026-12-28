@@ -2,6 +2,7 @@ package com.lesha_top1972.basedefense.client.skill;
 
 import com.lesha_top1972.basedefense.Basedefense;
 import com.lesha_top1972.basedefense.client.weapon.fp.FpFx;
+import com.lesha_top1972.basedefense.client.weapon.CleaverMotion;
 import com.lesha_top1972.basedefense.skill.TestSequence;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
@@ -14,7 +15,11 @@ import org.joml.Vector3f;
 
 /** Pose-driven foreground of the attack. Independent of hit confirmation and particle settings. */
 final class TigerSweep {
-    private static final FpFx FX=new FpFx(new Identifier(Basedefense.MOD_ID,"textures/fx/skill_white.png"),.5f,.5f);
+    private static final Identifier WHITE=new Identifier(Basedefense.MOD_ID,"textures/fx/skill_white.png");
+    private static final FpFx FX=new FpFx(WHITE,.5f,.5f);
+    private static VertexConsumer luminous(VertexConsumerProvider buffers){
+        return buffers.getBuffer(net.minecraft.client.render.RenderLayer.getEntityTranslucentEmissive(WHITE));
+    }
     private static final float[] TILT={.93f,1.05f,-.26f,0,1.18f};
     private TigerSweep() {}
 
@@ -30,7 +35,8 @@ final class TigerSweep {
     }
     private static void echoes(LivingEntity actor,float t,float delta,MatrixStack m,VertexConsumer out) {
         var trail=ECHOES.computeIfAbsent(actor,e->new java.util.ArrayDeque<>());
-        if(!trail.isEmpty()&&t<trail.getLast().time)trail.clear();
+        if(!trail.isEmpty() && (t<trail.getLast().time ||
+                actor.getLerpedPos(delta).squaredDistanceTo(trail.getLast().at)>36))trail.clear();
         var position=actor.getLerpedPos(delta);
         var score=Score.live(com.lesha_top1972.basedefense.skill.Skill.STRENGTH_TEST);
         float life=3.6f+score.at(Score.Lane.TRAIL,t)*2;
@@ -41,7 +47,7 @@ final class TigerSweep {
             m.push();
             m.translate(offset.x,offset.y,offset.z);
             m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-echo.yaw));
-            float alpha=.23f*(1-(t-echo.time)/life);
+            float alpha=.31f*(1-(t-echo.time)/life);
             float[] hot=red(alpha),dark=ink(alpha*.62f);
             for(var q:echo.mesh)FX.quadA(out,m,q[0],q[1],q[2],q[3],hot,dark,dark,hot);
             m.pop();
@@ -58,33 +64,57 @@ final class TigerSweep {
         echoes(actor,t,delta,m,FX.translucent(buffers));
         m.push();
         m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-MathHelper.lerpAngleDegrees(delta,actor.prevHeadYaw,actor.headYaw)));
-        VertexConsumer out=FX.translucent(buffers);
-        draw(t,Score.live(com.lesha_top1972.basedefense.skill.Skill.STRENGTH_TEST),
+        VertexConsumer out=luminous(buffers);
+        swing(t,Score.live(com.lesha_top1972.basedefense.skill.Skill.STRENGTH_TEST),
                 (a,b,c,d,e,f,g,h)->FX.quadA(out,m,a,b,c,d,e,f,g,h));
         m.pop();
     }
 
+    // The studio assumes a successful hit. In a fight only the server can start the second pass.
     static void draw(float t,Score score,Canvas sink) {
+        swing(t,score,sink);
+        for(int i=0;i<TestSequence.COUNT;i++){
+            float d=t-TestSequence.hit(i);
+            if(d>=0 && d<15)contact(colored(t,score,sink),i,d);
+        }
+    }
+
+    private static Canvas colored(float t,Score score,Canvas sink) {
         float scale=1+score.at(Score.Lane.SCALE,t),alpha=1+score.at(Score.Lane.FLARE,t);
         float hue=score.at(Score.Lane.HUE,t)/360;
-        Canvas out=(a,b,c,d,e,f,g,h)->sink.quad(new Vector3f(a).mul(scale),new Vector3f(b).mul(scale),
+        if(scale==1 && alpha==1 && hue==0)return sink;
+        return (a,b,c,d,e,f,g,h)->sink.quad(new Vector3f(a).mul(scale),new Vector3f(b).mul(scale),
                 new Vector3f(c).mul(scale),new Vector3f(d).mul(scale),
                 tint(e,alpha,hue),tint(f,alpha,hue),tint(g,alpha,hue),tint(h,alpha,hue));
+    }
+
+    static void impact(int i,float age,MatrixStack m,VertexConsumerProvider buffers){
+        VertexConsumer vc=luminous(buffers);
+        var score=Score.live(com.lesha_top1972.basedefense.skill.Skill.STRENGTH_TEST);
+        contact(colored(TestSequence.hit(i)+age,score,
+                (a,b,c,d,e,f,g,h)->FX.quadA(vc,m,a,b,c,d,e,f,g,h)),i,age);
+    }
+
+    private static void contact(Canvas out,int i,float d){
+        if(d<8 && (i==0||i>=3))rupture(out,i,d);
+        if(i==4 && d>=1 && d<15)eruption(out,d-1);
+        if(d<9)flare(out,i,d);
+    }
+
+    static void swing(float t,Score score,Canvas sink) {
+        Canvas out=colored(t,score,sink);
         for(int i=0;i<TestSequence.COUNT;i++) {
             float d=t-TestSequence.hit(i);
             float run=t-TestSequence.launch(i);
             if (i==0 || i>=3) {
                 float load=unit((TestSequence.poseTime(t)-(i==0?4:i==3?54:75))/(i==0?21f:i==3?9f:5f))*unit(1-run/4);
-                if(load>0) charge(out,t,load,i);
+                if(load>0) charge(out,t,load,i,score);
             }
-            if (d>=0 && d<8 && (i==0||i>=3)) rupture(out,i,d);
-            if(i==4 && d>=1 && d<15) eruption(out,d-1);
-            if(d>=0 && d<9) flare(out,i,d);
             float tail=2+2*score.at(Score.Lane.TRAIL,t);
             if(run>=0 && d<tail) wake(out,unit(run/1.2f)*unit((tail-d)/(tail+1)),i);
             if(d>=-3 && d<(i==4?11:6)) {
                 if(i==3) lance(out,d);
-                else arc(out,i,d);
+                else arc(out,i,d,score);
             }
         }
     }
@@ -125,15 +155,21 @@ final class TigerSweep {
         return p;
     }
 
-    private static void arc(Canvas sink,int i,float d) {
+    private static void arc(Canvas sink,int i,float d,Score score) {
         Canvas vc=(a,b,c,e,f,g,h,k)->sink.quad(floor(new Vector3f(a)),floor(new Vector3f(b)),
                 floor(new Vector3f(c)),floor(new Vector3f(e)),f,g,h,k);
         float life=unit((d+3)/1.1f)*unit(1-(d-2)/(i==4?9:4));
-        float head=Math.min(1.85f,d*(i==4?.56f:.60f));
+        // Project the rigid edge into the authored plane. The wider painted arc follows
+        // the hand through its hold and stops growing once the blade has passed the target.
+        var pose=CleaverMotion.sampleTest(score,TestSequence.hit(i)+Math.min(d,i==4?5:3.5f),false);
+        var axis=CleaverMotion.edge(pose,1).sub(CleaverMotion.edge(pose,0));
+        float across=(float)(axis.x*Math.cos(TILT[i])+axis.y*Math.sin(TILT[i]))*(i==1?-1:1);
+        float head=Math.max(-1.86f,Math.min(1.85f,(float)Math.atan2(across,axis.z)));
         float tail=Math.max(-1.88f,head-3.22f*life);
-        float radius=(i==4?4.65f:i==0?3.55f:3.05f)+.055f*d;
+        float radius=(i==4?4.48f:i==0?3.3f:i==1?2.72f:3.08f)+.045f*d;
         float[] black=ink(.9f*life),blood=red(.98f*life),light=gold(life);
         float[] transparent=ink(0);
+        float[] core={1,.96f,.72f,life};
         Vector3f inner=null,mid=null,edge=null,outer=null;
         for(int j=0;j<=36;j++) {
             float u=j/36f,angle=tail+(head-tail)*u;
@@ -147,6 +183,18 @@ final class TigerSweep {
                 vc.quad(inner,mid,b,a,transparent,black,black,transparent);
                 vc.quad(mid,edge,c,b,black,blood,blood,black);
                 vc.quad(edge,outer,e,c,blood,light,light,blood);
+                // Detached, broken gold edge. Let the heavier cuts carry a second filament.
+                if(j>3 && j<34 && j%11!=0){
+                    var x=new Vector3f(outer).lerp(edge,-.35f);
+                    var y=new Vector3f(e).lerp(c,-.35f);
+                    vc.quad(outer,x,y,e,light,core,core,light);
+                    if((i==0 || i==4) && j%7!=0){
+                        var a1=new Vector3f(outer).lerp(edge,-1.05f);
+                        var b1=new Vector3f(e).lerp(c,-1.05f);
+                        vc.quad(a1,new Vector3f(a1).lerp(x,.25f),new Vector3f(b1).lerp(y,.25f),b1,
+                                blood,light,light,blood);
+                    }
+                }
                 if(j%4==2) {
                     Vector3f rake=bank(i,angle-.46f,radius,w*(1.58f+tooth));
                     blade(vc,b,rake,.102f*w,black,blood);
@@ -168,7 +216,7 @@ final class TigerSweep {
         vc.quad(a,new Vector3f(p).add(w),b,new Vector3f(p).sub(w),dark,hot,dark,hot);
     }
 
-    private static void charge(Canvas vc,float t,float k,int i) {
+    private static void charge(Canvas vc,float t,float k,int i,Score score) {
         float[] dark=ink(0),hot=gold(k),blood=red(k);
         for(int j=0;j<21;j++) {
             float u=(t*.063f+j*.381966f)%1;
@@ -179,23 +227,26 @@ final class TigerSweep {
             Vector3f end=new Vector3f(x*r*.64f,start.y+k*(.65f+.28f*(j%5)),z*r*.68f-.28f);
             blade(vc,start,end,.068f*k*(float)Math.sin(Math.PI*u),dark,j%4==0?hot:blood);
         }
-        // Curl tongues of flame around the raised edge, then drive them down the thrust axis.
+        // Ignite along the bevel, including the plunge from the high guard to the low coil.
+        var pose=CleaverMotion.sampleTest(score,t,false);
+        var root=CleaverMotion.edge(pose,0);
+        var point=CleaverMotion.edge(pose,1);
         for(int j=0;j<14;j++) {
             float u=(t*.109f+j*.381966f)%1, a=j*2.4f;
-            float r=.18f+.26f*(1-u), x=(float)Math.cos(a)*r;
-            float y=i==3?.95f:i==4?1.22f:1.25f;
-            float z=i==3?.52f+u*1.48f:.6f+.28f*u;
+            float r=.07f+.14f*(1-u);
             float flicker=k*(float)Math.sin(Math.PI*u);
-            var base=new Vector3f(x,y+(i==3?0:u),z+r*(float)Math.sin(a));
-            var tip=new Vector3f(base).add(.1f*x,(i==3?.48f:1.32f)*flicker,-flicker*(i==3?.93f:.28f));
-            blade(vc,base,tip,.18f*flicker,dark,blood);
-            blade(vc,base,new Vector3f(base).lerp(tip,.74f),.081f*flicker,blood,hot);
+            var base=new Vector3f(root).lerp(point,(j+.5f)/14)
+                    .add((float)Math.cos(a)*r,0,(float)Math.sin(a)*r);
+            var tip=new Vector3f(base).add(.15f*(float)Math.sin(a+u*4),
+                    (i==3?.37f:i==4?.93f:.65f)*flicker,-flicker*(i==3?.89f:.34f));
+            blade(vc,base,tip,.15f*flicker,dark,blood);
+            blade(vc,base,new Vector3f(base).lerp(tip,.74f),.065f*flicker,blood,hot);
         }
         if(k>.63f) {
-            float h=i==4?1.32f:i==3?.85f:1.45f;
-            float span=(k-.63f)*5;
-            blade(vc,new Vector3f(-span-.4f,h,.42f),new Vector3f(1.6f*span,h,.42f),.045f*k,dark,hot);
-            blade(vc,new Vector3f(0,h,-span),new Vector3f(0,h,1.45f*span),.082f*k,blood,hot);
+            float span=(k-.63f)*(i==4?5:3);
+            var flash=new Vector3f(root).lerp(point,.84f);
+            blade(vc,new Vector3f(flash).add(-span,0,0),new Vector3f(flash).add(span,0,0),.045f*k,dark,hot);
+            blade(vc,new Vector3f(flash).add(0,0,-span),new Vector3f(flash).add(0,0,span),.065f*k,blood,hot);
         }
     }
 
@@ -225,7 +276,7 @@ final class TigerSweep {
             float reach=size*(.54f+.14f*(j%6));
             var a=floor(new Vector3f(center).fma(reach*(1-life)*.92f,dir));
             var b=floor(new Vector3f(center).fma(reach,dir));
-            float w=life*(j%3==0?.46f:.21f);
+            float w=life*(j%3==0?.32f:.145f);
             blade(out,a,b,w*1.45f,ink(0),ink(.95f*life));
             blade(out,a,new Vector3f(a).lerp(b,.93f),w,red(.18f*life),red(life));
             if(j%3!=1)blade(out,a,new Vector3f(a).lerp(b,.77f),w*.42f,red(0),gold(life));

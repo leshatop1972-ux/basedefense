@@ -29,6 +29,18 @@ public class StageCheck {
                     if(TigerSweep.running(t)) check(vertices[0]>0);
                 }
                 check(Rehearsal.silhouette(score,31).size()>60);
+                for(int stage=0;stage<TestSequence.COUNT;stage++){
+                    int[] quads={0,0};
+                    float t=TestSequence.hit(stage)+1;
+                    TigerSweep.swing(t,score,(a,b,c,d,e,f,g,h)->quads[0]++);
+                    TigerSweep.draw(t,score,(a,b,c,d,e,f,g,h)->quads[1]++);
+                    check(quads[0]>0 && quads[1]>quads[0]);
+                }
+                int[] late={0,0};
+                float tail=TestSequence.hit(4)+12;
+                TigerSweep.swing(tail,score,(a,b,c,d,e,f,g,h)->late[0]++);
+                TigerSweep.draw(tail,score,(a,b,c,d,e,f,g,h)->late[1]++);
+                check(late[0]==0 && late[1]>0);
             }
             for(int i=0;i<=score.length*4;i++) {
                 var shot=new Rehearsal(score,i*.25f,480,270,60,15,5,i%2==0,i%3==0,false,true);
