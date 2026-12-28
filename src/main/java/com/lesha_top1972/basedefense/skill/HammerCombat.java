@@ -91,7 +91,7 @@ public final class HammerCombat {
                         case WHEEL -> ModSounds.HAMMER_WHEEL;
                         case ANVIL -> ModSounds.HAMMER_ANVIL;
                     };
-                    sound(p,event,beat.finisher()?1.17f:.93f,.98f+p.getRandom().nextFloat()*.04f);
+                    sound(p,event,beat.finisher()?.72f:.63f,.98f+p.getRandom().nextFloat()*.04f);
                 }
                 if(age==beat.hit)strike(p,chain);
                 if(age==beat.landing())surface(p,chain);
@@ -198,7 +198,7 @@ public final class HammerCombat {
                 };
         float pitch=switch(beat){case DRIVE->1.06f;case HOOK->.97f;case WHEEL->.88f;case ANVIL->.82f;};
         chain.world.playSound(null,at.x,at.y,at.z,sound,SoundCategory.PLAYERS,
-                secondary?.42f:beat.finisher()?1.35f:1,pitch+p.getRandom().nextFloat()*.04f);
+                secondary?.29f:beat.finisher()?.94f:.77f,pitch+p.getRandom().nextFloat()*.04f);
         var packet=PacketByteBufs.create();
         packet.writeVarInt(p.getId());packet.writeByte(chain.clock.stage());
         packet.writeDouble(at.x);packet.writeDouble(at.y);packet.writeDouble(at.z);
