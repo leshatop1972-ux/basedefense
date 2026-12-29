@@ -1,4 +1,13 @@
 {
+  "skill.basedefense.severance": "Severance",
+  "skill.basedefense.severance.weapon": "Hold a katana in your main hand",
+  "skill.basedefense.severance.stance": "Finish your action and stand on solid ground",
+  "skill.basedefense.severance.target": "Aim at an enemy within 6 blocks",
+  "skill.basedefense.severance.path": "No clear path through the target",
+  "subtitles.basedefense.severance.draw": "Blade slides from sheath",
+  "subtitles.basedefense.severance.pass": "Blade rushes past",
+  "subtitles.basedefense.severance.slice": "Blade cuts",
+  "subtitles.basedefense.severance.split": "Final strike rings out",
   "item.basedefense.hammer": "Hammer",
   "item.basedefense.hammer.combo": "Attack · Drive → hook → wheel → overhead smash",
   "item.basedefense.hammer.damage": "Damage · %s / %s / %s / %s",

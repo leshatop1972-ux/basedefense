@@ -104,7 +104,8 @@ public final class SkillClient {
             int id = buf.readVarInt();
             int skill = buf.readVarInt();
             int duration = buf.readVarInt();
-            int foe=skill==Skill.STRENGTH_TEST.ordinal()?buf.readVarInt():-1;
+            boolean aimed=skill==Skill.STRENGTH_TEST.ordinal() || skill==Skill.SEVERANCE.ordinal();
+            int foe=aimed?buf.readVarInt():-1;
             var aim=foe<0?null:new net.minecraft.util.math.Vec3d(buf.readDouble(),buf.readDouble(),buf.readDouble());
             client.execute(() -> {
                 if (skill < 0) {
@@ -115,10 +116,10 @@ public final class SkillClient {
                     }
                 } else {
                     if (client.player != null && client.player.getId()==id) MotionStudio.stop();
-                    int elapsed=skill==Skill.STRENGTH_TEST.ordinal()?Math.max(0,Skill.STRENGTH_TEST.duration-duration):0;
+                    int elapsed=aimed?Math.max(0,Skill.byOrdinal(skill).duration-duration):0;
                     ANIMS.put(id, new Anim(skill, ticks-elapsed, ticks + duration));
                     if (client.player!=null && id==client.player.getId()) SkillView.begin(client,foe,aim);
-                    if (skill == Skill.STRENGTH_TEST.ordinal() && client.player != null && client.player.getId() == id) {
+                    if (aimed && client.player != null && client.player.getId() == id) {
                         client.player.setVelocity(net.minecraft.util.math.Vec3d.ZERO);
                     }
                 }
@@ -223,7 +224,7 @@ public final class SkillClient {
         while (client.options.useKey.wasPressed()) {
             // съедаем нажатия
         }
-        if (daze || testAge(p.getId()) >= 0) {
+        if (daze || cinematicAge(p.getId()) >= 0) {
             client.options.jumpKey.setPressed(false);
             while (client.options.jumpKey.wasPressed()) {
                 // съедаем нажатия
@@ -246,6 +247,15 @@ public final class SkillClient {
     static float age(int id) {
         Anim a=ANIMS.get(id);
         return a==null?MotionStudio.time():Math.max(0,now()-a.start);
+    }
+
+    public static float sliceAge(int id) {
+        Anim a=ANIMS.get(id);
+        return a!=null && a.skill==Skill.SEVERANCE.ordinal() && a.released<0 && now()<a.end ? age(id) : -1;
+    }
+
+    public static float cinematicAge(int id) {
+        return Math.max(sliceAge(id),testAge(id));
     }
 
     public static float testAge(int entityId) {

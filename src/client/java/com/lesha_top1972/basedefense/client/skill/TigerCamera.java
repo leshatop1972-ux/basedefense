@@ -83,8 +83,27 @@ final class TigerCamera {
         return offset.multiply(Math.min(.48,.72/Math.max(.001,offset.length())));
     }
 
+    static Frame severance(float t,float axis,int side,float avoid,Vec3d actor,Vec3d foe,
+                           Vec3d lag,double height,double width,double tangent,double aspect,float strength) {
+        float back=ease((t-44)/8);
+        float run=t<44?t-16:t-47;
+        float sweep=ease((run+3)/4)-ease((run-1)/8);
+        float finish=ease((t-69)/3)-ease((t-72)/6);
+        float yaw=axis+side*(73+strength*(14*back+7*sweep-9*finish))+avoid;
+        float pitch=6+strength*(6*back-9*sweep-5*finish);
+        Vec3d center=mix(actor,foe,.49+.09*finish).add(lag.multiply(.55*strength))
+                .add(0,1.11+Math.max(0,height-2)*.27+.17*sweep,0);
+        double h=tangent*.79,w=h*aspect,y=Math.toRadians(yaw),p=Math.toRadians(pitch);
+        double fit=Math.max(fit(actor,2.35,.68,center,y,p,w,h),fit(foe,height,width*.5+.24,center,y,p,w,h));
+        return new Frame(center,yaw,pitch,(float)Math.max(fit,4.85+strength*(.64*sweep-.48*finish)));
+    }
+
     static Frame transition(Frame frame,float t,Vec3d eye,float yaw,float pitch,float distance) {
-        float weight=ease(t/13)*ease((TestSequence.LENGTH-t)/16);
+        return transition(frame,t,eye,yaw,pitch,distance,false);
+    }
+
+    static Frame transition(Frame frame,float t,Vec3d eye,float yaw,float pitch,float distance,boolean slice) {
+        float weight=ease(t/13)*(slice?ease((85-t)/7):ease((TestSequence.LENGTH-t)/16));
         if(weight>=1)return frame;
         float angle=(float)Math.IEEEremainder(frame.yaw-yaw,360);
         return new Frame(mix(eye,frame.pivot,weight),yaw+angle*weight,

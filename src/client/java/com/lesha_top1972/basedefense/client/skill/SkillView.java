@@ -13,6 +13,7 @@ public final class SkillView {
     private SkillView() {}
     private static Perspective saved;
     private static Entity owner;
+    static float cutYaw;
     private static float entryYaw,axis,previousAxis;
     private static Vec3d lastFoe;
     private static final Vec3d[] history=new Vec3d[4];
@@ -40,7 +41,7 @@ public final class SkillView {
         if(aim!=null) {
             var d=aim.subtract(owner.getPos());
             if(d.horizontalLengthSquared()>.001)entryYaw=(float)Math.toDegrees(Math.atan2(-d.x,d.z));
-            previousAxis=axis=entryYaw;
+            cutYaw=previousAxis=axis=entryYaw;
             Vec3d mid=owner.getPos().lerp(aim,.5);
             java.util.Arrays.fill(history,mid);
             Vec3d center=mid.add(0,1.25,0);
@@ -55,7 +56,7 @@ public final class SkillView {
         if (saved==null) return;
         if (owner!=c.player || c.world==null || !owner.isAlive() || owner.isSpectator()
                 || owner.getWorld()!=c.world || !SkillClient.casting(owner.getId())
-                || (lastFoe!=null && SkillClient.testAge(owner.getId())<0)) end(c);
+                || (lastFoe!=null && SkillClient.cinematicAge(owner.getId())<0)) end(c);
         else {
             if(lastFoe!=null) {
                 previousAxis=axis;
@@ -69,11 +70,12 @@ public final class SkillView {
                         // Follow a circling opponent gradually. Ignore the short, intentional
                         // flank changes that otherwise make the whole stage spin with the attacker.
                         float age=SkillClient.testAge(owner.getId());
-                        if(!TigerSweep.running(age) && d.horizontalLengthSquared()>4 && age<TestSequence.hit(4)){
+                        if(age>=0 && !TigerSweep.running(age) && d.horizontalLengthSquared()>4 && age<TestSequence.hit(4)){
                             float error=net.minecraft.util.math.MathHelper.wrapDegrees(yaw-axis);
                             float follow=Math.copySign(Math.max(0,Math.abs(error)-13),error)*.12f;
                             axis+=Math.max(-2.5f,Math.min(2.5f,follow));
                         }
+                        if(age<0 && SkillClient.sliceAge(owner.getId())>=16) yaw=cutYaw;
                         owner.setYaw(owner.getYaw()+net.minecraft.util.math.MathHelper.wrapDegrees(yaw-owner.getYaw()));
                         c.player.setHeadYaw(owner.getYaw());
                     }
@@ -81,7 +83,7 @@ public final class SkillView {
                 System.arraycopy(history,0,history,1,3);
                 history[0]=owner.getPos().lerp(lastFoe,.5);
                 previousAvoidance=avoidance;
-                float time=SkillClient.testAge(owner.getId());
+                float time=SkillClient.cinematicAge(owner.getId());
                 if(time>=0 && owner.age%3==0) {
                     var base=compose(c,time,1,0);
                     steer(base);
@@ -125,6 +127,10 @@ public final class SkillView {
         Vec3d lag=TigerCamera.lag(actor,foe,history[3].lerp(history[2],delta));
         var window=c.getWindow();
         double aspect=window.getFramebufferWidth()/(double)Math.max(1,window.getFramebufferHeight());
+        if (SkillClient.sliceAge(owner.getId())>=0) {
+            return TigerCamera.severance(t,axis,side,turn,actor,foe,lag,foeHeight,foeWidth,
+                    Math.tan(Math.toRadians(c.options.getFov().getValue()*.5)),Math.max(.4,aspect),MotionStudio.cameraStrength());
+        }
         return TigerCamera.compose(Score.live(Skill.STRENGTH_TEST),t,previousAxis+(axis-previousAxis)*delta,side,turn,actor,foe,lag,
                 foeHeight,foeWidth,Math.tan(Math.toRadians(c.options.getFov().getValue()*.5)),Math.max(.4,aspect),MotionStudio.cameraStrength());
     }
@@ -137,12 +143,12 @@ public final class SkillView {
             var shot=shot(actor);
             return shot==null?null:new View(eye,shot.yaw,shot.pitch,shot.distance,false);
         }
-        float t=SkillClient.testAge(actor.getId());
+        float t=SkillClient.cinematicAge(actor.getId());
         if(t<0)return null;
         var scene=compose(MinecraftClient.getInstance(),t,delta,previousAvoidance+(avoidance-previousAvoidance)*delta);
         boolean front=saved==Perspective.THIRD_PERSON_FRONT;
         var frame=TigerCamera.transition(scene,t,eye,actor.getYaw(delta)+(front?180:0),
-                actor.getPitch(delta)*(front?-1:1),saved.isFirstPerson()?1.15f:4);
+                actor.getPitch(delta)*(front?-1:1),saved.isFirstPerson()?1.15f:4,SkillClient.sliceAge(actor.getId())>=0);
         var ray=new RaycastContext(eye,frame.pivot(),RaycastContext.ShapeType.VISUAL,
                 RaycastContext.FluidHandling.NONE,actor);
         var hit=actor.getWorld().raycast(ray);

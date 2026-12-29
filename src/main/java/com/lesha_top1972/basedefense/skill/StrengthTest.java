@@ -113,13 +113,17 @@ public final class StrengthTest {
         full = CleaverItem.rounds(weapon) == CleaverItem.MAX_ROUNDS;
         power = multiplier(CleaverCombat.inner(p), full);
         if (full) CleaverItem.setRounds(weapon, 0);
+        plant(p,"basedefense:strength_test");
+        sound(p, ModSounds.TEST_LOAD, full ? 1.7f : 1.45f, 1);
+    }
+
+    static void plant(ServerPlayerEntity p,String name) {
         var speed=p.getAttributeInstance(net.minecraft.entity.attribute.EntityAttributes.GENERIC_MOVEMENT_SPEED);
         if (speed!=null) {
             speed.removeModifier(BRACE);
             speed.addTemporaryModifier(new net.minecraft.entity.attribute.EntityAttributeModifier(BRACE,
-                    "basedefense:strength_test", -1, net.minecraft.entity.attribute.EntityAttributeModifier.Operation.MULTIPLY_TOTAL));
+                    name, -1, net.minecraft.entity.attribute.EntityAttributeModifier.Operation.MULTIPLY_TOTAL));
         }
-        sound(p, ModSounds.TEST_LOAD, full ? 1.7f : 1.45f, 1);
     }
 
     static void release(ServerPlayerEntity p) {
@@ -133,12 +137,12 @@ public final class StrengthTest {
                 : new Vec3d(d.x,0,d.z).normalize();
     }
 
-    private static boolean eligible(ServerPlayerEntity p, LivingEntity e) {
+    static boolean eligible(ServerPlayerEntity p, LivingEntity e) {
         return e != p && e.isAlive() && !e.isSpectator() && !e.isInvulnerable()
                 && !BloodSwordCombat.excluded(p,e) && p.canSee(e);
     }
 
-    private static boolean mobile(ServerPlayerEntity p) {
+    static boolean mobile(ServerPlayerEntity p) {
         return !p.hasVehicle() && !p.hasPassengers() && !p.isSleeping() && !p.isFallFlying()
                 && !p.isSwimming() && !p.getAbilities().flying && !p.isInLava();
     }

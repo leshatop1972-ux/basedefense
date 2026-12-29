@@ -173,9 +173,11 @@ public final class KatanaRender {
         if (st == null || !st.posed) {
             return false;
         }
+        float slice=com.lesha_top1972.basedefense.client.skill.SkillClient.sliceAge(pl.getId());
+        boolean cutting=slice>=0;
         int overlay = LivingEntityRenderer.getOverlay(entity, 0f);
         if (pl instanceof AbstractClientPlayerEntity player) {
-            if(st.clip==3 && !player.isInvisible()) echo(player,st,matrices,vcp,overlay);
+            if(!cutting && st.clip==3 && !player.isInvisible()) echo(player,st,matrices,vcp,overlay);
             st.arms.draw(player,matrices,vcp,light,overlay);
         }
         float sc = KatanaMotion.SCALE / 16f;
@@ -184,10 +186,11 @@ public final class KatanaRender {
         part(lk, "katana", st.katana.p, st.katana.q, sc, true, matrices, vcp, light, overlay, stack.hasGlint());
         if(st.opening>.02f && !pl.isInvisible()) {
             Vector3f point=st.katana.q.transform(new Vector3f(0,2.44f*sc,0)).add(st.katana.p);
-            float[] color=lk.charge();
+            float[] color=cutting?new float[]{1,.5f,.12f}:lk.charge();
             lk.fx().star(lk.fx().buffer(vcp),matrices,point,.145f,st.opening*.68f,color[0],color[1],color[2]);
         }
-        trailThirdPerson(lk, st, sc, matrices, vcp);
+        if(cutting) SeveranceFx.sample(pl,st,sc,slice);
+        else trailThirdPerson(lk, st, sc, matrices, vcp);
         return true;
     }
 

@@ -164,6 +164,10 @@ public final class ModSounds {
     public static final SoundEvent SPEAR_SWEEP = register("item.spear.sweep");
     public static final SoundEvent SPEAR_DRIVE = register("item.spear.drive");
     public static final SoundEvent SPEAR_HIT = register("item.spear.hit");
+    public static final SoundEvent DRAW = register("skill.severance.draw");
+    public static final SoundEvent PASS = register("skill.severance.pass");
+    public static final SoundEvent SLICE = register("skill.severance.slice");
+    public static final SoundEvent SPLIT = register("skill.severance.split");
     public static final SoundEvent TEST_LOAD = register("skill.strength_test.load");
     public static final SoundEvent TEST_CUT = register("skill.strength_test.cut");
     public static final SoundEvent TEST_DRIVE = register("skill.strength_test.drive");

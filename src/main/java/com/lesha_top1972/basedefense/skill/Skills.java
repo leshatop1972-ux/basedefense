@@ -62,6 +62,7 @@ public final class Skills {
         /** «Блок‑Тремор»: тик начала контратаки (−1 — её нет), ударила ли уже, и кого бьёт. */
         public int counterStart = -1;
         StrengthTest test;
+        Severance slice;
         boolean pendingDaze;
         SkillTimeline.Cursor contacts;
         public UUID counterTarget;
@@ -115,7 +116,7 @@ public final class Skills {
         net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents.START_TRACKING.register((entity,viewer)->{
             if (!(entity instanceof ServerPlayerEntity actor)) return;
             Active cast=active(actor);
-            if (cast==null || cast.test==null) return;
+            if (cast==null || (cast.test==null && cast.slice==null)) return;
             int left=cast.end-actor.getServer().getTicks();
             if (left>0) sendOne(viewer,actor,cast.skill.ordinal(),left);
         });
@@ -158,6 +159,10 @@ public final class Skills {
             return;
         }
         Active cast = new Active(skill, now, now + skill.duration);
+        if (skill == Skill.SEVERANCE) {
+            cast.slice = Severance.start(p);
+            if (cast.slice == null) return;
+        }
         if (skill == Skill.STRENGTH_TEST) {
             cast.test = StrengthTest.start(p);
             if (cast.test == null) return;
@@ -174,7 +179,7 @@ public final class Skills {
             // Discard any impulse queued in the same tick before the server accepted the cast.
             p.setVelocity(net.minecraft.util.math.Vec3d.ZERO);
             p.velocityModified = true;
-        } else p.getServerWorld().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ITEM_ARMOR_EQUIP_IRON,
+        } else if (cast.slice == null) p.getServerWorld().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ITEM_ARMOR_EQUIP_IRON,
                 SoundCategory.PLAYERS, 1.0f, 0.7f);
         sendAnim(p, skill.ordinal(), skill.duration);
         sendCooldown(p, skill, duration);
@@ -221,7 +226,7 @@ public final class Skills {
         Active a = removeCast(id);
         ServerPlayerEntity p = server.getPlayerManager().getPlayer(id);
         if (a != null && p != null) {
-            if (a.test!=null) StrengthTest.release(p);
+            if (a.test!=null || a.slice!=null) StrengthTest.release(p);
             if (a.pendingDaze && p.isAlive()) Spirit.daze(p);
             sendAnim(p, -1, 0);
         }
@@ -238,6 +243,10 @@ public final class Skills {
             // Control effects still prevent activation. Once committed, finish the cleaver sequence.
             if (a == null || p == null || !p.isAlive() || p.isSpectator()
                     || (a.test == null && (SkillEffects.isDazed(p) || ModEffects.isFrozen(p) || ModEffects.isStunned(p)))) {
+                end(server, id);
+                continue;
+            }
+            if (a.slice != null && !a.slice.tick(p, now - a.start)) {
                 end(server, id);
                 continue;
             }
@@ -276,6 +285,11 @@ public final class Skills {
         buf.writeVarInt(actor.getId());
         buf.writeVarInt(ordinal);
         buf.writeVarInt(remaining);
+        if (ordinal==Skill.SEVERANCE.ordinal()) {
+            var target=active(actor).slice.target;
+            buf.writeVarInt(target.getId());
+            buf.writeDouble(target.getX()).writeDouble(target.getY()).writeDouble(target.getZ());
+        }
         if(ordinal==Skill.STRENGTH_TEST.ordinal()) {
             buf.writeVarInt(active(actor).test.targetId());
             var point=active(actor).test.aim();

@@ -9,7 +9,8 @@ public enum Skill {
      * (1.8 с): 10 урона, 6 Тремора, «Провокация тремора». −5 СД при использовании, КД 25 с.
      */
     BLOCK_TREMOR("block_tremor", 500, 80, 0xD03A3A, -5),
-    STRENGTH_TEST("strength_test", 500, TestSequence.LENGTH, 0xEA263E, -40);
+    STRENGTH_TEST("strength_test", 500, TestSequence.LENGTH, 0xEA263E, -40),
+    SEVERANCE("severance", 500, SeveranceSequence.LENGTH, 0xC65A1D, 5);
 
     public final String id;
     /** Перезарядка, тики (считается от начала навыка). */

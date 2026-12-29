@@ -48,12 +48,16 @@ final class StrengthFx {
             if (steps.size()>3) s=steps.removeFirst();
             var p=client.player;
             if (s==null || p==null || s.world!=client.world || p.getId()!=s.actor || !p.isAlive()) return;
-            if (p.squaredDistanceTo(s.end)>64 || SkillClient.testAge(p.getId())<0) {
+            if (p.squaredDistanceTo(s.end)>64 || SkillClient.cinematicAge(p.getId())<0) {
                 steps.clear();
                 return;
             }
             p.setPosition(s.end);
             p.setYaw(p.getYaw()+net.minecraft.util.math.MathHelper.wrapDegrees(s.yaw-p.getYaw()));
+            if(SkillClient.sliceAge(p.getId())>=0) {
+                SkillView.cutYaw=s.yaw;
+                p.setHeadYaw(p.getYaw());
+            }
             p.setPitch(s.pitch);
         });
         ClientPlayNetworking.registerGlobalReceiver(StrengthTest.FX,(client,handler,b,sender)->{

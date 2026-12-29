@@ -1,5 +1,6 @@
 package com.lesha_top1972.basedefense.client.weapon;
 
+import com.lesha_top1972.basedefense.client.skill.SkillClient;
 import com.lesha_top1972.basedefense.client.weapon.fp.FpAnim;
 import com.lesha_top1972.basedefense.client.skill.SkillRig;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
@@ -154,6 +155,7 @@ public final class KatanaClient {
         net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register(KatanaHud::render);
         ClientTickEvents.END_CLIENT_TICK.register(KatanaClient::tick);
         KatanaWorldFx.init();
+        SeveranceFx.init();
     }
 
     static FpAnim anim() {
@@ -209,6 +211,7 @@ public final class KatanaClient {
         if (p == null || !KatanaCombat.holding(p) || p.isSpectator()) {
             return false;
         }
+        if (SkillClient.sliceAge(p.getId())>=0) return true;
         if (!p.isUsingItem() && !specialRunning && !chargingLocal) {
             pressTick = ticks;
         }
@@ -376,6 +379,13 @@ public final class KatanaClient {
             equipPending = true;
         }
         held = holding;
+        if (SkillClient.sliceAge(p.getId())>=0) {
+            buffered=drawn=chargingLocal=equipPending=false;
+            action=null;
+            pressTick=dash2At=-1;
+            state(p.getId()).clip=-1;
+            return;
+        }
         // --- серия: заранее нажатый удар ---
         if (buffered) {
             if (!holding) {
@@ -704,16 +714,19 @@ public final class KatanaClient {
                 st.clip==3 && now-st.start<5?0:Math.max(0,st.charge-dt/3);
         st.model=pm;
         st.weight=switch(KatanaCombat.variant(pl)) {case REFINED -> -.65f; case ANCIENT -> 1; default -> 0;};
-        float[] v=pose(st,now);
+        float cut=SkillClient.sliceAge(pl.getId());
+        float[] v=cut>=0?SeveranceMotion.pose(cut):pose(st,now);
         float age=now-st.start;
         boolean grounded=pl.isOnGround() && !pl.hasVehicle() && !pl.isSwimming() && !pl.isFallFlying();
         float delta=MinecraftClient.getInstance().getTickDelta();
         float speed=pl.limbAnimator.getSpeed(delta);
         float plant=grounded?Math.max(st.charge,KatanaMotion.support(st.clip,age,st.incomingSupport))*(1-st.block):0;
+        if(cut>=0) plant=KatanaMotion.smooth(cut/4)*KatanaMotion.smooth((85-cut)/3);
         var step=KatanaMotion.step(v[10],plant,speed,grounded?v[12]:0,pl.isInSneakingPose());
         float stride=step.angle(),drop=step.drop();
         float ready=st.chargeStart<0?0:KatanaMotion.smooth((now-st.chargeStart-5)/19);
         st.opening=Math.max(ready*.94f,st.clip==3?1-KatanaMotion.smooth(age/.65f):0)+(st.clip==0?KatanaMotion.pulse(age,.7f,1.35f,1.7f):0);
+        if(cut>=0) st.opening=SeveranceMotion.opening(cut);
         float hipY=(model.rightLeg.pivotY+model.leftLeg.pivotY)*.5f+drop;
         float hipZ=(model.rightLeg.pivotZ+model.leftLeg.pivotZ)*.5f;
         // Vanilla already lowers the hip pivot while crouching. Do not stack a
@@ -738,6 +751,10 @@ public final class KatanaClient {
         model.body.yaw=twist;
         model.body.roll=bank;
         model.head.setPivot(neck.x,neck.y,neck.z);
+        if(cut>=0) {
+            model.head.pitch=model.head.pitch*(1-plant)+plant*(lean*.32f-.045f);
+            model.head.yaw=twist*.24f*plant;
+        }
         model.hat.copyTransform(model.head);
         model.leftLeg.pivotY+=drop;
         model.rightLeg.pivotY+=drop;
@@ -751,7 +768,7 @@ public final class KatanaClient {
             model.rightLeg.yaw=.075f*plant;
         }
         float base=10*MathHelper.sin(stride);
-        st.arms.stance(pm,pl,plant,hipY,hipZ,-base,base-.36f*reach,reach,10*step.roll());
+        st.arms.stance(pm,pl,plant,hipY,hipZ,cut>=0?-base*.68f:-base,base-.36f*reach,reach,10*step.roll());
         pm.jacket.copyTransform(model.body);
         pm.leftPants.copyTransform(model.leftLeg);
         pm.rightPants.copyTransform(model.rightLeg);

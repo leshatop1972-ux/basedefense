@@ -89,6 +89,10 @@ final class CounterStep {
     }
 
     static Vec3d sweep(net.minecraft.world.World world, net.minecraft.entity.player.PlayerEntity player, Vec3d start, Vec3d step) {
+        return sweep(world,player,start,step,null);
+    }
+
+    static Vec3d sweep(net.minecraft.world.World world, net.minecraft.entity.player.PlayerEntity player, Vec3d start, Vec3d step, LivingEntity through) {
         int count = (int)Math.ceil(step.length() / .1);
         Vec3d last = start;
         Box origin = player.getBoundingBox().stretch(0,start.y-player.getY(),0);
@@ -110,7 +114,7 @@ final class CounterStep {
                 }
             }
             if (unsafe || !world.isSpaceEmpty(player,swept)
-                    || !world.getOtherEntities(player,swept,e -> e instanceof LivingEntity && e.isAlive()
+                    || !world.getOtherEntities(player,swept,e -> e != through && e instanceof LivingEntity && e.isAlive()
                             && !e.isSpectator() && !e.getBoundingBox().intersects(player.getBoundingBox())).isEmpty()) break;
             Box sole = new Box(next.x-.09,next.y-.06,next.z-.09,next.x+.09,next.y,next.z+.09);
             if (!world.getBlockCollisions(player,sole).iterator().hasNext()) break;

@@ -20,7 +20,7 @@ public final class CombatScreen extends Screen {
     private static final int INK=0xff111419, BASE=0xff1c2026, RULE=0xff41464c,
             PAPER=0xfff1eee5, MUTED=0xffb4bbc1, GOLD=0xffffbc63, RED=0xffff806a;
     private static final String[] RANK={"—","I","II","III","IV"};
-    private static final String[] NAMES={"Блок","Блок-Тремор","Проверка на прочность"};
+    private static final String[] NAMES={"Блок","Блок-Тремор","Проверка на прочность","Разрезание"};
     private static final Identifier MARKS = new Identifier("basedefense","textures/fx/status_marks.png");
     private static final String PROVOKE="Провокация тремора расходует 10 Тремора, оглушает на 6 с и наносит 1 урона за каждую единицу Тремора-ожога.";
     private record Book(UUID token, Hand hand, String key, Skill first, Skill second) {}
@@ -94,7 +94,7 @@ public final class CombatScreen extends Screen {
     }
     private static int rank(Skill skill) { return SkillClient.levels[skill.ordinal()]; }
     private static int tint(Skill skill) {
-        return switch(skill) { case BLOCK -> GOLD; case BLOCK_TREMOR -> RED; case STRENGTH_TEST -> 0xffff9448; };
+        return switch(skill) { case BLOCK -> GOLD; case BLOCK_TREMOR -> RED; case STRENGTH_TEST -> 0xffff9448; case SEVERANCE -> 0xffe47a35; };
     }
     private static void icon(DrawContext d,Skill skill,int x,int y,int size) {
         d.drawTexture(new Identifier("basedefense","textures/gui/skill/"+skill.id+".png"),
@@ -183,7 +183,7 @@ public final class CombatScreen extends Screen {
         } else {
             label(d,slot<3?"БОЕВЫЕ НАВЫКИ":"ПАССИВНЫЕ НАВЫКИ",24,46,GOLD);
             right(d,"СЛОТ "+(slot+1),230,46,MUTED);
-            int y=71;
+            int y=65;
             for (Skill skill:Skill.values()) {
                 if (!listed(skill)) continue;
                 boolean hover=over(22,y,212,44);
@@ -194,9 +194,9 @@ public final class CombatScreen extends Screen {
                 label(d,NAMES[skill.ordinal()],71,y+10,PAPER);
                 int pos=java.util.Arrays.asList(SkillClient.SLOTS).indexOf(skill.id);
                 label(d,"Ур. "+RANK[rank(skill)]+(pos<0?"":"    В слоте "+(pos+1)),71,y+25,tint(skill));
-                y+=50;
+                y+=47;
             }
-            if (y==71) center(d,"Нет изученных навыков",128,139,MUTED);
+            if (y==65) center(d,"Нет изученных навыков",128,139,MUTED);
             label(d,"<   Назад",24,263,over(20,252,95,28)?GOLD:PAPER);
         }
         if (focus!=null) card(d,focus,252,33,-1);
@@ -220,7 +220,7 @@ public final class CombatScreen extends Screen {
         d.fill(x,y,x+CARD,y+2,color);
         icon(d,skill,x+6,y+6,54);
         label(d,NAMES[skill.ordinal()],x+67,y+11,PAPER);
-        label(d,skill==Skill.STRENGTH_TEST?"АТАКА  /  СЕРИЯ":skill==Skill.BLOCK?"ЗАЩИТА":"ЗАЩИТА  /  ОТВЕТ",x+67,y+27,color);
+        label(d,(skill==Skill.STRENGTH_TEST || skill==Skill.SEVERANCE)?"АТАКА  /  СЕРИЯ":skill==Skill.BLOCK?"ЗАЩИТА":"ЗАЩИТА  /  ОТВЕТ",x+67,y+27,color);
         right(d,RANK[level],x+CARD-10,y+27,PAPER);
         label(d,"КД "+skill.cooldown/20+" с     СД "+skill.spiritOnUse,x+67,y+44,MUTED);
         label(d,"ОСОБЕННОСТИ",x+10,y+71,color);
@@ -234,6 +234,20 @@ public final class CombatScreen extends Screen {
             case BLOCK_TREMOR -> {
                 label(d,"АТАКИ  /  БАЗОВЫЙ УРОН",x+10,y+108,color);
                 row(d,x,y+121,1,10,PAPER,COUNTER_TREMOR,PROVOCATION);
+            }
+            case SEVERANCE -> {
+                label(d,"Любая катана",x+10,y+85,PAPER);
+                label(d,"ПРОХОДЫ  /  БАЗОВЫЙ УРОН",x+10,y+108,color);
+                for (int i=0;i<2;i++) {
+                    int top=y+121+16*i;
+                    d.fill(x+8,top,x+224,top+15,INK);
+                    label(d,"0"+(i+1),x+12,top+4,MUTED);
+                    label(d,"5 × 3",x+35,top+4,GOLD);
+                    if (i==1) {
+                        label(d,"+1 Уязвимость",x+78,top+4,PAPER);
+                        if(over(x+75,top,145,15)) hint="Получаемый урон увеличен на 10%.";
+                    }
+                }
             }
             case STRENGTH_TEST -> {
                 label(d,"+2% урона за ед. Внутренней силы",x+10,y+84,PAPER);
@@ -330,11 +344,11 @@ public final class CombatScreen extends Screen {
             }
         } else if (button==0) {
             if (over(20,252,95,28)) { slot=-1; focus=null; return true; }
-            int top=71;
+            int top=65;
             for (Skill skill:Skill.values()) {
                 if (!listed(skill)) continue;
                 if (over(22,top,212,44)) { focus=skill; return true; }
-                top+=50;
+                top+=47;
             }
             if (focus!=null && over(260,254,216,23)) equip(slot,focus.id);
         }

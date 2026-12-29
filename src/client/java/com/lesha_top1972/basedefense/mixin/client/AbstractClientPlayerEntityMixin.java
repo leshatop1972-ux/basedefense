@@ -21,7 +21,7 @@ public abstract class AbstractClientPlayerEntityMixin {
     private void basedefense$frozenFov(CallbackInfoReturnable<Float> cir) {
         AbstractClientPlayerEntity self = (AbstractClientPlayerEntity) (Object) this;
         // Bracing sets movement speed to zero. Keep the lens matched to the framing calculation.
-        if (self == MinecraftClient.getInstance().player && SkillClient.testAge(self.getId()) >= 0) {
+        if (self == MinecraftClient.getInstance().player && SkillClient.cinematicAge(self.getId()) >= 0) {
             cir.setReturnValue(1.0f);
             return;
         }

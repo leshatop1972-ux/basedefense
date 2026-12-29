@@ -1,4 +1,13 @@
 {
+  "skill.basedefense.severance": "Разрезание",
+  "skill.basedefense.severance.weapon": "Возьми катану в основную руку",
+  "skill.basedefense.severance.stance": "Встань на твёрдую поверхность и заверши текущее действие",
+  "skill.basedefense.severance.target": "Наведи прицел на противника в пределах 6 блоков",
+  "skill.basedefense.severance.path": "Недостаточно места для прохода сквозь цель",
+  "subtitles.basedefense.severance.draw": "Клинок выходит из ножен",
+  "subtitles.basedefense.severance.pass": "Свист рассекаемого воздуха",
+  "subtitles.basedefense.severance.slice": "Резкий разруб",
+  "subtitles.basedefense.severance.split": "Звон завершающего удара",
   "item.basedefense.hammer": "Молот",
   "item.basedefense.hammer.combo": "ЛКМ · Удар наискось → подхват → разворот → обвал",
   "item.basedefense.hammer.damage": "Урон · %s / %s / %s / %s",
