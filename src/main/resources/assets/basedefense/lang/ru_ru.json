@@ -1,4 +1,8 @@
 {
+  "skill.basedefense.severance.stop.stance": "Разрезание, тик %s — Изменилась стойка или мир",
+  "skill.basedefense.severance.stop.weapon": "Разрезание, тик %s — Смена или использование оружия",
+  "skill.basedefense.severance.stop.target": "Разрезание, тик %s — Цель вне видимости или дальности",
+  "skill.basedefense.severance.stop.path": "Разрезание, тик %s — Нет опоры или свободного пути",
   "skill.basedefense.severance": "Разрезание",
   "skill.basedefense.severance.weapon": "Возьми катану в основную руку",
   "skill.basedefense.severance.stance": "Встань на твёрдую поверхность и заверши текущее действие",

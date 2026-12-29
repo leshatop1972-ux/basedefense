@@ -116,12 +116,16 @@ final class CounterStep {
             if (unsafe || !world.isSpaceEmpty(player,swept)
                     || !world.getOtherEntities(player,swept,e -> e != through && e instanceof LivingEntity && e.isAlive()
                             && !e.isSpectator() && !e.getBoundingBox().intersects(player.getBoundingBox())).isEmpty()) break;
-            Box sole = new Box(next.x-.09,next.y-.06,next.z-.09,next.x+.09,next.y,next.z+.09);
-            if (!world.getBlockCollisions(player,sole).iterator().hasNext()) break;
+            if (!supported(world,player,next)) break;
             previous = body;
             last = next;
         }
         return last;
+    }
+
+    static boolean supported(net.minecraft.world.World world, net.minecraft.entity.player.PlayerEntity player, Vec3d pos) {
+        Box sole = new Box(pos.x-.09,pos.y-.06,pos.z-.09,pos.x+.09,pos.y,pos.z+.09);
+        return world.getBlockCollisions(player,sole).iterator().hasNext();
     }
 
     private static boolean dangerous(BlockState s) {

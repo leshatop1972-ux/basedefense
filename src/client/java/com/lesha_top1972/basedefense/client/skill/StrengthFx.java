@@ -3,6 +3,7 @@ package com.lesha_top1972.basedefense.client.skill;
 import com.lesha_top1972.basedefense.Basedefense;
 import com.lesha_top1972.basedefense.client.weapon.fp.FpFx;
 import com.lesha_top1972.basedefense.skill.StrengthTest;
+import com.lesha_top1972.basedefense.skill.SeveranceSequence;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
@@ -48,13 +49,15 @@ final class StrengthFx {
             if (steps.size()>3) s=steps.removeFirst();
             var p=client.player;
             if (s==null || p==null || s.world!=client.world || p.getId()!=s.actor || !p.isAlive()) return;
-            if (p.squaredDistanceTo(s.end)>64 || SkillClient.cinematicAge(p.getId())<0) {
+            boolean slice=SkillClient.sliceAge(p.getId())>=0;
+            double limit=slice?SeveranceSequence.MAX_PASS+.1:8;
+            if (p.squaredDistanceTo(s.end)>limit*limit || SkillClient.cinematicAge(p.getId())<0) {
                 steps.clear();
                 return;
             }
             p.setPosition(s.end);
             p.setYaw(p.getYaw()+net.minecraft.util.math.MathHelper.wrapDegrees(s.yaw-p.getYaw()));
-            if(SkillClient.sliceAge(p.getId())>=0) {
+            if(slice) {
                 SkillView.cutYaw=s.yaw;
                 p.setHeadYaw(p.getYaw());
             }

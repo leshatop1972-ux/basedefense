@@ -1,4 +1,8 @@
 {
+  "skill.basedefense.severance.stop.stance": "Severance, tick %s — Stance or world changed",
+  "skill.basedefense.severance.stop.weapon": "Severance, tick %s — Weapon changed or in use",
+  "skill.basedefense.severance.stop.target": "Severance, tick %s — Target out of sight or range",
+  "skill.basedefense.severance.stop.path": "Severance, tick %s — Missing footing or blocked path",
   "skill.basedefense.severance": "Severance",
   "skill.basedefense.severance.weapon": "Hold a katana in your main hand",
   "skill.basedefense.severance.stance": "Finish your action and stand on solid ground",

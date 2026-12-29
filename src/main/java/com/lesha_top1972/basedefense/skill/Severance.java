@@ -21,7 +21,7 @@ public final class Severance {
     private final ItemStack blade;
     private final int slot;
     private final SkillTimeline.Cursor hits=TIMELINE.start();
-    private Vec3d direction,launch;
+    private Vec3d direction;
     boolean striking;
     private static final float[] PITCH={.86f,1.12f,.98f,1.23f,.79f,1.01f,.89f,1.18f,1.32f,.96f};
 
@@ -57,7 +57,7 @@ public final class Severance {
         }
         if (choice==null) return fail(p,"target");
         Severance cast=new Severance(p,choice);
-        if (cast.route(p)==null) return fail(p,"path");
+        if (cast.route(p,false)==null) return fail(p,"path");
         StrengthTest.plant(p,"basedefense:severance");
         p.setVelocity(Vec3d.ZERO);
         p.velocityModified=true;
@@ -70,43 +70,48 @@ public final class Severance {
         return new Vec3d(d.x,0,d.z).normalize();
     }
 
-    // Sweep to the far side before committing. Only the selected victim is permeable.
-    private Vec3d route(ServerPlayerEntity p) {
-        Vec3d pos=p.getPos(), d=target.getPos().subtract(pos);
-        double distance=d.horizontalLength();
-        if (distance<.08 || distance>7 || !p.isOnGround() || p.isTouchingWater()) return null;
-        Vec3d step=axis(p).multiply(distance+1.65+target.getWidth()*.72);
-        if (step.length()>9.5) return null;
-        Vec3d safe=CounterStep.sweep(world,p,pos,step,target);
-        return safe.squaredDistanceTo(pos.add(step))<1e-6?safe:null;
+    // Vanilla may clear onGround for a tick after movement. Check the actual
+    // floor at launch and along the full swept path, including the landing.
+    private Pass route(ServerPlayerEntity p,boolean returning) {
+        Vec3d pos=p.getPos();
+        if (p.isTouchingWater() || !CounterStep.supported(world,p,pos)) return null;
+        Pass pass=plan(pos,target.getPos(),target.getWidth(),returning ? direction.negate() : direction);
+        if (pass==null) return null;
+        Vec3d safe=CounterStep.sweep(world,p,pos,pass.step(),target);
+        return safe.squaredDistanceTo(pos.add(pass.step()))<1e-6?pass:null;
+    }
+
+    private boolean cancel(ServerPlayerEntity p,int age,String reason) {
+        p.sendMessage(Text.translatable("skill.basedefense.severance.stop."+reason,age),true);
+        return false;
     }
 
     boolean tick(ServerPlayerEntity p,int age) {
-        if (p.getServerWorld()!=world || !StrengthTest.mobile(p) || p.getMainHandStack()!=blade
-                || p.getInventory().selectedSlot!=slot || !KatanaCombat.holding(p) || p.isUsingItem()) return false;
+        if (p.getServerWorld()!=world || !StrengthTest.mobile(p)) return cancel(p,age,"stance");
+        if (p.getMainHandStack()!=blade || p.getInventory().selectedSlot!=slot
+                || !KatanaCombat.holding(p) || p.isUsingItem()) return cancel(p,age,"weapon");
         if (age>TIMELINE.hit(2*COUNT-1)) return true;
+        if (!target.isAlive()) return false;
         if (target.getWorld()!=world || !StrengthTest.eligible(p,target) || p.squaredDistanceTo(target)>64
-                || Math.abs(p.getY()-target.getY())>1.6) return false;
-        int phase=age-(age>=RETURN?RETURN:FIRST);
-        if (age<FIRST) direction=axis(p);
-        if (phase==0 || phase==1) {
-            Vec3d end=route(p);
-            if (end==null) return false;
-            Vec3d dir=axis(p);
-            if (phase==0) {
-                launch=p.getPos();
-                double gap=target.getPos().subtract(launch).horizontalLength()-.55-target.getWidth()*.72;
-                end=launch.add(dir.multiply(Math.max(0,gap*.54)));
-                sound(launch,ModSounds.PASS,1.35f,age==FIRST?1.05f:.87f);
-            } else if (dir.dotProduct(direction)<.35 || p.squaredDistanceTo(end)>63) return false;
-            direction=dir;
-            // The checked segment is straight even on a diagonal. Vanilla move resolves axes separately.
+                || Math.abs(p.getY()-target.getY())>1.6) return cancel(p,age,"target");
+        if (age<FIRST && target.getPos().subtract(p.getPos()).horizontalLengthSquared()>=.0064)
+            direction=axis(p);
+        if (age==FIRST || age==RETURN)
+            sound(p.getPos(),ModSounds.PASS,1.35f,age==FIRST?1.05f:.87f);
+        if (crosses(age)) {
+            // One checked move and its first cut in the same tick. No mid-pass
+            // position where a moving target or a client packet can invalidate it.
+            Vec3d launch=p.getPos();
+            Pass pass=route(p,age>=RETURN);
+            if (pass==null) return cancel(p,age,"path");
+            direction=pass.axis();
+            Vec3d end=launch.add(pass.step());
             p.setPosition(end);
             p.setVelocity(Vec3d.ZERO);
             p.setOnGround(true);
             face(p);
             StrengthTest.syncStride(p);
-            if (phase==1) mark(p,launch,end,age<RETURN?-1:-2);
+            mark(p,launch,end,age<RETURN?-1:-2);
         } else face(p);
         int i=hits.poll(age);
         if (i>=0) {
