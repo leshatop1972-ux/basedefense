@@ -72,18 +72,27 @@ public final class FpFx {
 
     /** Звезда‑блик в точке p лицом к камере (в пространстве камеры): размер s, яркость g. */
     public void star(VertexConsumer vc, MatrixStack matrices, Vector3f p, float s, float g, float r0, float g0, float b0) {
+        starGeometry(p,s,g,r0,g0,b0,(a,b,c,d,off,lit)->quad(vc,matrices,a,b,c,d,off,lit,off,lit));
+    }
+
+    @FunctionalInterface
+    public interface Ray {
+        void quad(Vector3f a,Vector3f b,Vector3f c,Vector3f d,float[] off,float[] lit);
+    }
+
+    public static void starGeometry(Vector3f p,float s,float g,float r0,float g0,float b0,Ray out) {
         float[] hot = {r0 * g, g0 * g, b0 * g};
         float[] off = {0f, 0f, 0f};
         float[][] rays = {{1f, 0f, 0.10f}, {0f, 1f, 0.10f}, {0.7f, 0.7f, 0.05f}, {0.7f, -0.7f, 0.05f}};
         for (float[] ray : rays) {
             Vector3f uu = new Vector3f(ray[0], ray[1], 0f).mul(s);
             Vector3f vv = new Vector3f(-ray[1], ray[0], 0f).mul(s * ray[2]);
-            quad(vc, matrices, new Vector3f(p).sub(uu), new Vector3f(p).sub(vv), new Vector3f(p).add(uu), new Vector3f(p).add(vv),
-                    off, hot, off, hot);
+            out.quad(new Vector3f(p).sub(uu), new Vector3f(p).sub(vv), new Vector3f(p).add(uu), new Vector3f(p).add(vv),
+                    off, hot);
         }
         float h = s * 0.35f;
         float[] halo = {r0 * g * 0.5f, g0 * g * 0.5f, b0 * g * 0.5f};
-        quad(vc, matrices, new Vector3f(p).add(-h, -h, 0f), new Vector3f(p).add(h, -h, 0f), new Vector3f(p).add(h, h, 0f),
-                new Vector3f(p).add(-h, h, 0f), off, halo, off, halo);
+        out.quad(new Vector3f(p).add(-h, -h, 0f), new Vector3f(p).add(h, -h, 0f), new Vector3f(p).add(h, h, 0f),
+                new Vector3f(p).add(-h, h, 0f), off, halo);
     }
 }

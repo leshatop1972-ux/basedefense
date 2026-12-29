@@ -20,7 +20,7 @@ def ribbon(frame, samples):
                     yield (prev[0].lerp(prev[1],f),a.lerp(b,f),b,prev[1]),color,opacity*fade
         prev = (a,b)
 
-def bake(folder, count, samples):
+def bake(folder, frames, samples):
     mat = bpy.data.materials.new("Copper · impact")
     mat.use_nodes = True
     tree = mat.node_tree
@@ -36,11 +36,20 @@ def bake(folder, count, samples):
     tree.links.new(transparent.outputs[0],mix.inputs[1])
     tree.links.new(emission.outputs[0],mix.inputs[2])
     tree.links.new(mix.outputs[0],output.inputs[0])
+    additive=mat.copy()
+    additive.name="Light · guard"
+    nodes=additive.node_tree
+    add=nodes.nodes.new("ShaderNodeAddShader")
+    for i,kind in enumerate(("BSDF_TRANSPARENT","EMISSION")):
+        source=next(n for n in nodes.nodes if n.type==kind)
+        nodes.links.new(source.outputs[0],add.inputs[i])
+    target=next(n for n in nodes.nodes if n.type=="OUTPUT_MATERIAL")
+    nodes.links.new(add.outputs[0],target.inputs[0])
     collection = bpy.data.collections.new("Impacts")
     bpy.context.scene.collection.children.link(collection)
     palette = {}
     with (folder/"impact.bin").open("rb") as src:
-        for frame in range(count):
+        for frame,row in enumerate(frames):
             n, = struct.unpack(">I",src.read(4))
             points, colors = [], []
             for a,r,g,b,x,y,z in struct.iter_unpack(">4B3f",src.read(n*64)):
@@ -52,12 +61,21 @@ def bake(folder, count, samples):
                 color = Color(tuple((rgb>>k & 255)/255 for k in (16,8,0))).from_srgb_to_scene_linear()
                 points.extend(quad)
                 colors.extend((*color,opacity)*4)
+            first_light=len(points)//4
+            star=row.get("star",[])
+            for j in range(0,len(star),6):
+                points.append(star[j:j+3])
+                colors.extend((*star[j+3:j+6],1.))
             n = len(points)//4
             if not n:
                 continue
             mesh = bpy.data.meshes.new("Impact")
             mesh.from_pydata(points,[],[(i,i+1,i+2,i+3) for i in range(0,n*4,4)])
             mesh.materials.append(mat)
+            if star:
+                mesh.materials.append(additive)
+                for j in range(first_light,n):
+                    mesh.polygons[j].material_index=1
             pigment = mesh.color_attributes.new(name="Pigment",type="BYTE_COLOR",domain="CORNER")
             pigment.data.foreach_set("color",colors)
             obj = bpy.data.objects.new(f"Impact {frame}",mesh)

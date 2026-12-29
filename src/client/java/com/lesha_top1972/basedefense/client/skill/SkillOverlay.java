@@ -25,6 +25,14 @@ final class SkillOverlay {
         HudRenderCallback.EVENT.register(SkillOverlay::render);
     }
 
+    private static void shade(DrawContext ctx,int w,int h,CombatShade fx){
+        if((fx.rim()>>>24)>0){
+            ctx.fillGradient(0,0,w,h/fx.divisor(),fx.rim(),fx.inner());
+            ctx.fillGradient(0,h*(fx.divisor()-1)/fx.divisor(),w,h,fx.inner(),fx.rim());
+        }
+        if((fx.tint()>>>24)>0)ctx.fill(0,0,w,h,fx.tint());
+    }
+
     private static void render(DrawContext ctx, float tickDelta) {
         MinecraftClient c = MinecraftClient.getInstance();
         if (c.player == null || c.options.hudHidden) {
@@ -35,31 +43,10 @@ final class SkillOverlay {
         float time = c.player.age + tickDelta;
         float slice=SkillClient.sliceAge(c.player.getId());
         if(slice>=0 && c.currentScreen==null && c.getCameraEntity()==c.player){
-            float strength=Math.min(1,MotionStudio.cameraStrength());
-            float draw=TigerCamera.ease(slice/15)-TigerCamera.ease((slice-16)/5);
-            float rush=0;
-            for(int hit:new int[]{17,48,72}){
-                float d=slice-hit;
-                rush+=TigerCamera.ease((d+3)/3)-TigerCamera.ease(d/5);
-            }
-            float hold=TigerCamera.ease(slice/12)-TigerCamera.ease((slice-73)/8);
-            int edge=((int)((58*hold+84*rush+48*draw)*strength)<<24)|0x1e0906;
-            ctx.fillGradient(0,0,w,h/3,edge,0x00230902);
-            ctx.fillGradient(0,h*2/3,w,h,0x00230902,edge);
-            if(rush>0)ctx.fill(0,0,w,h,((int)(47*rush*strength)<<24)|0x210904);
+            shade(ctx,w,h,CombatShade.severance(slice,Math.min(1,MotionStudio.cameraStrength())));
         }
         float age=SkillClient.testAge(c.player.getId());
-        if (age>=0 && c.currentScreen==null) {
-            for (int i:new int[]{0,3,4}) {
-                float d=age-com.lesha_top1972.basedefense.skill.TestSequence.hit(i);
-                if (d<0 || d>=2.6f) continue;
-                float k=(1-d/2.6f)*(i==4?1:.62f);
-                int edge=((int)(153*k)<<24)|0x340207;
-                ctx.fillGradient(0,0,w,h/4,edge,0x00110000);
-                ctx.fillGradient(0,h*3/4,w,h,0x00110000,edge);
-                ctx.fill(0,0,w,h,((int)(45*k)<<24)|0x240614);
-            }
-        }
+        if(age>=0 && c.currentScreen==null)shade(ctx,w,h,CombatShade.strength(age));
         StatusEffectInstance daze = c.player.getStatusEffect(SkillEffects.DAZE);
         if (daze != null) {
             float fade = MathHelper.clamp((daze.getDuration() - tickDelta) / 10f, 0f, 1f);

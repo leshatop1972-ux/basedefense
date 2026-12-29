@@ -1,5 +1,7 @@
 """Regression checks for Blender exports, quad streams, sound and view measurements."""
 import argparse
+from array import array
+import sys
 import csv
 import json
 import math
@@ -19,6 +21,49 @@ def visibility(rows,windows):
         low=min(sample,key=lambda row:float(row["Action"]))
         print(f"{label} [{start}–{end}]", *(round(100*x) for x in averages),
               f'  минимум Action {float(low["Action"]):.0%} на кадре {low["frame"]}')
+
+def check_sound(mix,hits,tiger):
+    # Dry mono stress test. No distance, head rotation, device gain or game limiter.
+    assert mix.getsampwidth()==2
+    samples=array("h",mix.readframes(mix.getnframes()))
+    if sys.byteorder!="little":
+        samples.byteswap()
+    def peak(offsets):
+        n=len(samples)
+        data=array("h",[0])*max(offsets)+samples+array("h",[0])*max(offsets)
+        start=max(offsets)
+        return max(abs(sum(data[i-d] for d in offsets)) for i in range(start,start+n+max(offsets)))/32768
+    single=peak([0])
+    assert 0<single<1
+    levels=[single,2*single,peak([0,2205,5072]),peak([0,2205,4410,6615])]
+    print("Пик сухого микса (дБFS), один / два синхронно / три и четыре со сдвигом",
+          *(round(20*math.log10(x),2) for x in levels))
+    accents=[]
+    for f in hits:
+        i=f*735
+        block=samples[i:i+5100]
+        assert len(block)==5100 and max(map(abs,block))>300
+        accents.append(sum(x*x for x in block))
+    if not tiger:
+        assert max(levels)<1, "severance overlap"
+        assert accents[-1]>max(accents[:-1]), "lost final accent"
+
+def check_shade(frames,hits,tiger):
+    for row in frames:
+        divisor,alpha,rim,inner,wash,tint=row["shade"]
+        assert divisor==(4 if tiger else 3)
+        assert 0<=alpha<=255 and 0<=wash<=47
+        assert all(0<=x<=0xffffff for x in (rim,inner,tint))
+    def level(f):return frames[f]["shade"][4]
+    assert level(0)==level(-1)==0
+    for i in ((0,3,4) if tiger else (0,5,9)):
+        f=hits[i]
+        assert level(f)>level(f-1) and level(f)>level(f+1)
+    if tiger:
+        assert level(hits[1])==level(hits[2])==0
+    else:
+        assert frames[45]["shade"][1]>0 and level(69)==0
+        assert len(frames[45]["star"])==120 and all("star" not in f for f in frames[51:])
 
 def check(skill):
     out = root/skill
@@ -52,6 +97,7 @@ def check(skill):
             assert z<take["target"] and yaw==180
         if i in (0,255):
             assert math.dist(row["katana"],row["saya"])<1e-5
+    check_shade(frames,hits,tiger)
     counts = []
     with (out/"impact.bin").open("rb") as file:
         for _ in frames:
@@ -76,6 +122,7 @@ def check(skill):
     with wave.open(str(out/"mix.wav")) as mix:
         assert mix.getframerate()==44100 and mix.getnchannels()==1
         assert mix.getnframes()/44100>(len(frames)-1)/60
+        check_sound(mix,hits,tiger)
     with (out/"visibility.csv").open() as f:
         measures=list(csv.DictReader(f))
     assert len(measures)==len(frames)

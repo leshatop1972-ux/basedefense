@@ -31,6 +31,7 @@ final class Strength {
                 float weight=TestMotion.weight(t);
                 var step=KatanaMotion.step(v[10],weight,0,v[11],false);
                 float roll=Math.max(-.23f,Math.min(.23f,sample.roll()));
+                data.put("shade",com.lesha_top1972.basedefense.client.skill.CombatShade.strength(t).channels());
                 data.put("body",poseAt(rig.neck(),rig.chest().getNormalizedRotation(new Quaternionf())));
                 data.put("head",poseAt(rig.neck(),new Quaternionf().rotateX(sample.pitch()+score.at(Score.Lane.HEAD,t)*DEG)));
                 data.put("cleaver",poseAt(rig.grip(),rig.orientation()));

@@ -91,7 +91,7 @@ def main():
         label += ("_clean" if opts.clean else "") + ("_bare" if opts.unarmored else "")
         render = OUT/("stills" if selected else "frames")/label
         render.mkdir(parents=True,exist_ok=True)
-        expr = f'import bpy;s=bpy.context.scene;s.render.resolution_percentage={opts.percent};s.camera=bpy.data.objects["{opts.render}"];bpy.data.collections["Impacts"].hide_render={opts.clean}'
+        expr = f'import bpy;s=bpy.context.scene;s.render.resolution_percentage={opts.percent};s.camera=bpy.data.objects["{opts.render}"];bpy.data.collections["Impacts"].hide_render={opts.clean};s.render.use_compositing={not opts.clean and opts.render=="Action"}'
         action = ["-f",",".join(map(str,selected))] if selected else ["-a"]
         run(opts.blender,"-b",OUT/(opts.skill+".blend"),"-t",4,"--python-exit-code",1,
             "--python-expr",expr,"-o",render/"frame####","-F","PNG",*action)

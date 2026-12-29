@@ -271,10 +271,12 @@ cams = [bpy.data.objects[n] for n in ("Action","Side","Reverse","Overhead")]
 # The cleaver starts with three 24-quad bands before its bevel.
 bevel = fittings[model_id][288:] if strength else fittings[model_id][:192]
 samples = measure(scene,folder,parts[model_id],bevel,boxes,cams,trail)
-bake(folder,len(frames),samples)
+bake(folder,frames,samples)
+from shade import install
+install(scene,frames)
 
 if (folder/"mix.wav").exists():
-    strip = scene.sequence_editor_create().sequences.new_sound("Severance",str(folder/"mix.wav"),1,0)
+    strip = scene.sequence_editor_create().sequences.new_sound(take["skill"],str(folder/"mix.wav"),1,0)
     strip.sound.pack()
 scene.frame_set(0)
 bpy.ops.wm.save_as_mainfile(filepath=str(folder/(take["skill"]+".blend")),compress=True)

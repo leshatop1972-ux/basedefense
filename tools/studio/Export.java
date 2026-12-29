@@ -1,6 +1,7 @@
 package com.lesha_top1972.basedefense.client.weapon;
 
 import com.google.gson.Gson;
+import com.lesha_top1972.basedefense.client.weapon.fp.FpFx;
 import com.lesha_top1972.basedefense.client.skill.StageAccess;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Quaternionf;
@@ -45,10 +46,26 @@ public final class Export {
         Map<String,Object> data=new LinkedHashMap<>();
         data.put("root",new double[]{pos.x,pos.z,yaw});
         data.put("camera",StageAccess.camera(t,pos,position(t-3),foe,side,yaw));
+        data.put("shade",com.lesha_top1972.basedefense.client.skill.CombatShade.severance(t,1).channels());
         data.put("body",poseAt(r.neck(),r.torso().getNormalizedRotation(new Quaternionf())));
         data.put("head",poseAt(r.neck(),new Quaternionf().rotateY((twist*.32f+glance*.83f)*plant)
                 .rotateX(plant*(lean*.32f-.045f))));
         data.put("katana",poseAt(r.sword(),r.rotation()));
+        // Guard star uses an additive pass in the game. The blade is drawn before yaw turns.
+        float opening=SeveranceMotion.opening(t);
+        if(opening>.02f){
+            var center=r.rotation().transform(new Vector3f(0,2.44f*SCALE,0)).add(r.sword()).div(16);
+            List<Float> light=new ArrayList<>(120);
+            FpFx.starGeometry(center,.16f+.36f*pulse(t,11,15,17),opening,1,.5f,.12f,
+                    (a,b,c,d,dark,hot)->{
+                        int index=0;
+                        for(var point:new Vector3f[]{a,b,c,d}){
+                            float[] col=(index++%2==0)?dark:hot;
+                            Collections.addAll(light,point.x,(float)pos.z-point.z,1.501f-point.y,col[0],col[1],col[2]);
+                        }
+                    });
+            data.put("star",light);
+        }
         data.put("saya",poseAt(r.saya(),r.sheath()));
         float roll=v[12]*v[6]*.003f;
         data.put("right",StageAccess.arm(r.torso(),r.right(),r.handR(),-1,roll));
