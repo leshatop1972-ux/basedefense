@@ -93,13 +93,16 @@ final class TigerCamera {
             if(d>0 && d<4)kick+=(float)Math.sin(2.9*d)*(1-ease(d/4))*(i+2)*.42f;
         }
         float lift=ease((t-31)/11)*(1-ease((t-47)/10));
-        float yaw=axis+side*(74+strength*(13*lift-11*coil+6*release+kick-22*ease((t-49)/13)+15*ease((t-65)/11)))+avoid;
-        float pitch=8+strength*(-11*lift+4*coil-4*release+kick*1.8f);
+        float finish=ease((t-49)/11)*(1-ease((t-65)/12));
+        float backswing=ease((t-25)/12)*(1-ease((t-39)/10));
+        float farSide=side>0?ease((t-9)/7)*(1-ease((t-18)/8))+finish:0;
+        float yaw=axis+side*(74+strength*(10*lift+19*backswing-8*coil+6*release+kick-17*finish))+avoid;
+        float pitch=8+strength*(-11*lift+3*coil-4*release+kick*2.2f-9*finish+15*backswing+20*farSide);
         var center=mix(actor,foe,.48+strength*(.085*release-.10*coil)).add(lag.multiply(.34))
                 .add(0,1.03+Math.max(0,height-2)*.29+strength*(.23*lift+.036*kick),0);
         double h=tangent*.82,w=h*aspect,y=Math.toRadians(yaw),p=Math.toRadians(pitch);
         double fit=Math.max(fit(actor,2.42,.92,center,y,p,w,h),fit(foe,height,width*.5+.23,center,y,p,w,h));
-        return new Frame(center,yaw,pitch,(float)Math.max(fit,3.62+strength*(.81*release-.65*coil)));
+        return new Frame(center,yaw,pitch,(float)Math.max(fit,3.48+strength*(.88*release-.76*coil)));
     }
     static Frame rift(float t,float axis,int side,float avoid,Vec3d actor,Vec3d foe,
                       Vec3d lag,double height,double width,double tangent,double aspect,float strength) {

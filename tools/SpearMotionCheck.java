@@ -38,7 +38,10 @@ public final class SpearMotionCheck {
     static void check(boolean b,String s){if(!b)throw new AssertionError(s);}
     public static void main(String[] args){
         checkCamera();
-        check(damage(2.999)==5 && damage(3)==6.5 && damage(4.5)==6.5 && damage(4.501)==0,"tip range");
+        for(double d:new double[]{0,2.9999,3,3.6,4.5,4.5001,Double.POSITIVE_INFINITY}){
+            check((SpearView.tint(d)==0xffffcc50)==(damage(d)==9),"yellow cross matches damage");
+        }
+        check(damage(2.999)==5 && damage(3)==9 && damage(4.5)==9 && damage(4.501)==0,"tip range");
         check(next(0,10)==1 && next(1,11)==2 && next(2,22)==0 && next(1,23)==0,"chain");
         check(!validClip(-1) && !validClip(6),"reject invalid animation");
         for(int i=0;i<6;i++){

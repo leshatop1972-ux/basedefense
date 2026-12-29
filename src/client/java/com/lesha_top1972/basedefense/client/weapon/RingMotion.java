@@ -13,7 +13,20 @@ final class RingMotion {
         float d=offset(t);
         // Dwell against the plate. Keep the incoming arc fast and the contact exact.
         float hold=(t<54?.72f:.89f)*(1-smooth(Math.abs(d)/(d<0?1.4f:t<54?3:4.5f)));
-        return sample(SCORE,t-d*hold);
+        float[] v=sample(SCORE,t-d*hold);
+        // Each transfer leads with the hips. Hold the contact keys intact.
+        float pull=pulse(t,1,10,18),drag=pulse(t,20,24,32);
+        float scoop=pulse(t,31,39,44),rise=pulse(t,44,48,54);
+        float chamber=pulse(t,49,57,63.7f),drive=pulse(t,64,68,77);
+        v[PIVOT]+=12*pull-9*drag+6*scoop+9*rise+17*chamber;
+        v[LOOK]+=-11*pull+7*drag-6*scoop-8*rise-13*chamber;
+        v[BANK]+=-6*pull+6*drag+7*scoop-4*rise-7*chamber+5*drive;
+        v[PITCH]+=7*pull+4*drag+6*scoop-4*rise+9*chamber+5*drive;
+        v[ELEVATION]+=10*pull+6*rise+15*chamber+4*drive;
+        v[HIP]+=1.25f*pull+.9f*scoop+1.7f*chamber-.66f*drive;
+        v[STANCE]+=.21f*pull+.17f*chamber;
+        v[HEEL]+=.37f*rise+.43f*drive;
+        return v;
     }
     private static final float[][] SCORE={
         READY,

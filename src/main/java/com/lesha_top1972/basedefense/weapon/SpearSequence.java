@@ -30,7 +30,11 @@ public final class SpearSequence {
         return id==clip(0,true)?DIAGONAL:SERIES[id%SERIES.length];
     }
     public static int next(int i,int age){return age>WINDOW?0:(i+1)%SERIES.length;}
+    public static boolean tipRange(double distance){
+        return distance>=3 && distance<=REACH;
+    }
     public static float damage(double distance){
-        return distance<0 || distance>REACH?0:distance>=3?6.5f:5;
+        if(!Double.isFinite(distance) || distance<0 || distance>REACH)return 0;
+        return tipRange(distance)?9:5;
     }
 }

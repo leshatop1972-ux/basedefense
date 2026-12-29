@@ -32,16 +32,20 @@ public final class HammerRender {
         var b=st.frame.body();
         boolean ring=st.input.stage()==RingMotion.TRACK;
         float d=ring?RingMotion.offset(st.ageAtRender):st.stage<0?-100:st.ageAtRender-beat(st.stage).hit;
-        float glint=pulse(d,st.stage==3?-8:-3,-.2f,3.4f);
+        float glint=pulse(d,ring?-9:st.stage==3?-8:-3,-.2f,3.4f);
         m.push();
         m.translate(b.butt().x,b.butt().y,b.butt().z);
         m.multiply(b.rotation());
         var iron=buffers.getBuffer(RenderLayer.getEntityCutoutNoCull(WHITE));
-        HammerMesh.draw(m.peek(),iron,light,overlay,st.stage==1?-glint:glint,distant);
+        HammerMesh.draw(m.peek(),iron,light,overlay,(ring?RingMotion.beatIndex(st.ageAtRender):st.stage)==1?-glint:glint,distant);
         m.pop();
         float delta=MinecraftClient.getInstance().getTickDelta();
         if(!distant){
             binding(m,iron,light,overlay,st,p.age+delta);
+        }
+        if(ring && !distant && d>-11 && d<3){
+            var brush=new SeveranceFx.RenderBrush(m,buffers.getBuffer(RenderLayer.getEntityTranslucentEmissive(WHITE)));
+            brush.charge(b,st.ageAtRender);
         }
         if(d>=-3.7f && d<5.3f && range<48*48)wake(m,buffers,st,d,delta,distant);
         m.pop();
@@ -117,8 +121,8 @@ public final class HammerRender {
         boolean peen=beat(stage).backswing();
         float intensity=pulse(d,stage==2?-3.7f:stage==3?-2.55f:-2.35f,-.23f,stage==3?5.3f:3.8f);
         if(intensity<.02f)return;
-        var ink=new Ink(m.peek(),buffers.getBuffer(RenderLayer.getEntityTranslucent(WHITE)));
-        float span=(stage==2?2.6f:stage==3?3.12f:2.03f)+Math.min(1.95f,Math.max(0,d));
+        var ink=new Ink(m.peek(),buffers.getBuffer(ring?RenderLayer.getEntityTranslucentEmissive(WHITE):RenderLayer.getEntityTranslucent(WHITE)));
+        float span=(ring?3.22f:stage==2?2.6f:stage==3?3.12f:2.03f)+Math.min(1.95f,Math.max(0,d));
         int segments=distant?8:stage==2?23:16;
         float ago=1-delta;
         // Discard previous positions after a teleport or a new tracking session.
@@ -144,7 +148,11 @@ public final class HammerRender {
             if(opacity>.025f){
                 float h=opacity*(1-smooth(u-1f/segments)),k=opacity*(1-smooth(u));
                 if(ring){
-                    float spread=(1-u)*(stage==2?1.14f:.61f);
+                    float spread=(1-u)*(stage==2?1.54f:.94f);
+                    // The returning peen is edge-on at the bottom of the scoop.
+                    // A second ribbon across the cheek keeps its path legible.
+                    ink.band(last.at(0,1.2f),last.at(0,-1.2f),next.at(0,-1.2f),next.at(0,1.2f),
+                            0xadebff,0x5c30d4,h*.62f,k*.62f);
                     ink.band(last.at(1,0),last.at(-1,0),next.at(-1,0),next.at(1,0),
                             0x995dff,0x201344,h*.84f,k*.84f);
                     ink.band(last.at(1.09f,0),last.at(.88f,0),next.at(.88f,0),next.at(1.09f,0),

@@ -199,7 +199,7 @@ public final class SpearView {
     }
     static int tint(double d){
         return !Double.isFinite(d) || d>SpearSequence.REACH?0xfff6f6ef:
-                SpearSequence.damage(d)>5?0xffffcc50:0xff65e1ee;
+                SpearSequence.tipRange(d)?0xffffcc50:0xff65e1ee;
     }
     private static void draw(DrawContext g,float delta){
         var c=MinecraftClient.getInstance();

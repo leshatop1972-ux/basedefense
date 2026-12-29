@@ -27,6 +27,60 @@ interface RingArt extends ImpactArt {
             prev=q;inner=back;outer=lip;
         }
     }
+    // Local model pixels. Two thin conducting bands tighten around the head.
+    // The flecks converge before the swing and stay visible even on a miss.
+    default void charge(HammerMotion.Body b,float time){
+        int beat=RingMotion.beatIndex(time);
+        double d=RingMotion.offset(time),start=beat==2?11:9;
+        if(d<=-start || d>=3)return;
+        double f=min(1,(d+start)/(start-1)),k=f*min(1,(3-d)/3);
+        int sign=beat==1?-1:1;
+        int edge=(max(1,(int)(247*k))<<24)|0xecfcff;
+        int blue=(max(1,(int)(211*k))<<24)|0x6e8aff;
+        for(int j=0;j<=beat;j++){
+            double x=sign*(7-j*4.1),rad=6.6+(1-f)*(2.5+j);
+            Vec3d prev=null,lip=null;
+            for(int n=0;n<=26;n++){
+                double a=n*.2417+time*.31+j*1.73;
+                double y=cos(a)*rad,z=sin(a)*rad;
+                Vec3d p=local(b,x,y,z),q=local(b,x+.47+.23*k,y,z);
+                if(n>0 && n%9!=0)gradient(prev,p,q,lip,blue,blue,edge,edge);
+                prev=p;lip=q;
+            }
+        }
+        for(int n=0;n<7+beat*4;n++){
+            double a=n*2.4+time*.17,u=(time*.15+n*.617)%1;
+            double r=6.3+(1-u)*(9-4*f);
+            double x=sign*(6.5-10*(1-u));
+            Vec3d p=local(b,x,r*cos(a),r*sin(a));
+            Vec3d tail=local(b,x-sign*3,(r+3)*cos(a-.18),(r+3)*sin(a-.18));
+            Vec3d w=new Vec3d(b.face().x,b.face().y,b.face().z).multiply(.46*k);
+            gradient(tail,p.add(w),local(b,x+sign,r*.88*cos(a),r*.88*sin(a)),p.subtract(w),
+                    0x012733ae,blue,edge,edge);
+        }
+    }
+    private static Vec3d local(HammerMotion.Body b,double x,double y,double z){
+        var p=b.point((float)x,HammerMotion.EYE+(float)y,(float)z);
+        return new Vec3d(p.x,p.y,p.z);
+    }
+    // Fast white facets inside a slower, ragged violet fan. A second front is
+    // delayed on the last blow, leaving the first instant of contact readable.
+    private void spall(Vec3d p,Vec3d axis,Vec3d up,Vec3d side,double t,int beat){
+        for(int j=0;j<12+beat*6;j++){
+            double f=(t-(j%3)*.39)/(8+j%6+beat);
+            if(f<0 || f>=1)continue;
+            double a=2.4*j+.4*beat,scale=(.75+.21*beat)*(1+.24*sin(j*13.8));
+            var radial=up.multiply(cos(a)).add(side.multiply(sin(a)));
+            var dir=radial.add(axis.multiply((j%4==0?-.67:.65)+.5*sin(3.1*j))).normalize();
+            var q=p.add(dir.multiply((.23+1.85*(1-pow(1-f,3)))*scale)).add(0,-.62*f*f,0);
+            var w=axis.multiply(.115*scale*(1-f));
+            var end=q.add(dir.multiply((.86+.25*cos(j))*(1-f)*scale));
+            var root=q.subtract(dir.multiply(.52*(1-f)));
+            int alpha=max(1,(int)(250*(1-f*f)))<<24;
+            gradient(root,q.add(w),end,q.subtract(w),0x01292487,alpha|0x31166f,alpha|0x8260ff,alpha|0x441abc);
+            gradient(root,q,end,q.add(w.multiply(.38)),0x0188aeff,alpha|0xffffff,alpha|0x71caff,alpha|0xc98bff);
+        }
+    }
     default void clang(Vec3d p,Vec3d forward,int i,double t){
         if(t<0 || t>=18)return;
         var up=new Vec3d(0,1,0);
@@ -34,8 +88,17 @@ interface RingArt extends ImpactArt {
         double slope=i==0?-.29:i==1?.43:.07;
         var axis=forward.add(up.multiply(slope)).normalize();
         var rise=side.crossProduct(axis);
-        double power=.79+.19*i;
-        double fade=max(0,1-t/(i==2?10:7));
+        double power=.89+.19*i;
+        double fade=max(0,1-t/(i==2?13:9));
+        spall(p,axis,rise,side,t,i);
+        threads(ICE,p,axis,rise,side,1.43+.54*i,t/9,3+i);
+        if(i==0)sickle(VIOLET,p,forward,up,side,1.12,.30,t,10,2.1);
+        if(i==1)sickle(ICE,p,forward,up,side,1.34,.32,t,11,3.75);
+        if(i==2){
+            bell(p.add(axis.multiply(.27*t)),axis,rise,side,(t-2)/14,1.39,4);
+            threads(VIOLET,p,axis.multiply(-1),rise,side,2.83,(t-1)/11,8);
+            stroke(ICE,p.add(axis.multiply(.78)),axis,rise,side,2.38,.06,.26*fade,fade,1,6);
+        }
         var core=p.subtract(axis.multiply(.89*power));
         // A pinched, double-edged violet line hangs behind the hammer after contact.
         stroke(VIOLET,core,axis,rise,side,1.94*power,.04,.27*power*fade,fade,1,17+i);
@@ -62,7 +125,7 @@ interface RingArt extends ImpactArt {
             var q=p.add(ray.multiply(power*(.13+.21*(j%3)+1.5*progress*(2-progress)))).add(0,-.006*t*t,0);
             var w=axis.multiply(.079*(1-progress));
             var tail=q.subtract(ray.multiply((.32+.08*(j%4))*(1-progress)));
-            int alpha=(int)(250*(1-progress))<<24;
+            int alpha=max(1,(int)(250*(1-progress)))<<24;
             gradient(tail,q.add(w),q.add(ray.multiply(.09)),q.subtract(w),
                     0x01ef3740,alpha|0xff672b,alpha|0xfff7d1,alpha|0xffb646);
         }

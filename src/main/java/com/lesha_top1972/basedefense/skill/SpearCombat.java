@@ -131,6 +131,9 @@ public final class SpearCombat {
                 e->e.isAlive() && !e.isSpectator() && !e.isInvulnerable() && !BloodSwordCombat.excluded(p,e));
         if(candidates.isEmpty())return;
         Map<LivingEntity,Double> hits=new HashMap<>();
+        // Preserve nearest-body ordering. For a target under the reticle, use that exact
+        // ray for the tip bonus, even if the sweep grazes a nearer corner of the box.
+        Map<LivingEntity,Double> center=new HashMap<>();
         // Trace the blade fan against real block shapes. Both openers stop at the nearest body, the final cut pierces in a line.
         for(int angle=-arc;angle<=arc;angle+=3){
             Vec3d end=eye.add(Vec3d.fromPolar(p.getPitch(),p.getYaw()+angle).normalize().multiply(REACH+1e-6));
@@ -139,14 +142,18 @@ public final class SpearCombat {
             for(var e:candidates){
                 var box=e.getBoundingBox();
                 var contact=box.contains(eye)?eye:box.raycast(eye,stop).orElse(null);
-                if(contact!=null)hits.merge(e,Math.min(REACH,eye.distanceTo(contact)),Math::min);
+                if(contact!=null){
+                    double distance=Math.min(REACH,eye.distanceTo(contact));
+                    hits.merge(e,distance,Math::min);
+                    if(angle==0)center.put(e,distance);
+                }
             }
         }
         boolean landed=false,tip=false;
         for(var hit:hits.entrySet().stream().sorted(Map.Entry.comparingByValue()).toList()){
             var e=hit.getKey();
             if(!e.isAlive() || !c.valid(p))continue;
-            double d=hit.getValue();
+            double d=center.getOrDefault(e,hit.getValue());
             float amount=damage(d)+EnchantmentHelper.getAttackDamage(c.stack,e.getGroup());
             // Let the follow-up connect only inside our own previous damage window.
             int now=p.getServer().getTicks();
@@ -161,8 +168,8 @@ public final class SpearCombat {
                 int fire=EnchantmentHelper.getFireAspect(p);
                 if(fire>0)e.setOnFireFor(4*fire);
                 EnchantmentHelper.onTargetDamaged(p,e);
-                landed=true;tip|=d>=3;
-                world.spawnParticles(ParticleTypes.CRIT,e.getX(),e.getBodyY(.58),e.getZ(),d>=3?8:3,.13,.16,.13,.07);
+                landed=true;tip|=tipRange(d);
+                world.spawnParticles(ParticleTypes.CRIT,e.getX(),e.getBodyY(.58),e.getZ(),tipRange(d)?8:3,.13,.16,.13,.07);
             }
             if(c.stage==0)break;
         }

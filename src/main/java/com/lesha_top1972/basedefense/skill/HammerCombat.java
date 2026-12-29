@@ -153,6 +153,7 @@ public final class HammerCombat {
             boolean iron=e.getArmor()>0;
             var point=contact(p,e,entry.getValue(),beat);
             if(!e.damage(p.getDamageSources().playerAttack(p),beat.damage))continue;
+            if(beat.finisher() && e.isAlive())SkillEffects.addTremor(e,2);
             if(!chain.landed)impact(p,chain,point,iron?-1:0,Direction.UP,false);
             else if(splinters++<4)world.spawnParticles(net.minecraft.particle.ParticleTypes.CRIT,
                     point.x,point.y,point.z,5,.14,.12,.14,.09);

@@ -20,6 +20,12 @@ final class RingStage {
         }
         return new Vec3d(0,0,z);
     }
+    private static void chargeVertex(List<Float> glow,HammerMotion.Frame frame,Vec3d pos,Vec3d v,int color){
+        var p=frame.inPlayer(new org.joml.Vector3f((float)v.x,(float)v.y,(float)v.z)).div(16);
+        float k=(color>>>24)/65025f;
+        Collections.addAll(glow,p.x,(float)pos.z-p.z,1.5f-p.y,
+                ((color>>16)&255)*k,((color>>8)&255)*k,(color&255)*k);
+    }
     static void export(Path out,double gap,boolean armor,int side,int sub)throws Exception{
         var mesh=new ArrayList<double[]>();
         for(var f:HammerMesh.studioFaces())for(var p:List.of(f.a(),f.b(),f.c(),f.d()))
@@ -51,6 +57,13 @@ final class RingStage {
                 row.put("left",StageAccess.arm(r.chest(),r.left(),r.rear(),1,-roll*.6f,.09f+elbow*.67f));
                 row.put("legs",new float[]{frame.hip(),frame.legs().angle(),frame.legs().roll(),frame.plant()});
                 row.put("heel",frame.keys()[HammerTracks.HEEL]);
+                List<Float> glow=new ArrayList<>();
+                RingArt windup=(a,b,c,d,ca,cb,cc,cd)->{
+                    chargeVertex(glow,frame,pos,a,ca);chargeVertex(glow,frame,pos,b,cb);
+                    chargeVertex(glow,frame,pos,c,cc);chargeVertex(glow,frame,pos,d,cd);
+                };
+                windup.charge(r,t);
+                if(!glow.isEmpty())row.put("star",glow);
                 frames.add(row);
                 for(int i=0;i<3;i++)brush.clang(foe.add(0,i==0?.97:i==1?1.47:1.15,-.3),new Vec3d(0,0,1),i,t-RING.hit(i));
                 stream.flushFrame();

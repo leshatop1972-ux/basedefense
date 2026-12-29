@@ -132,7 +132,7 @@ final class SeveranceFx {
         else brush.drawGuard(new Vec3d(point.x,point.y,point.z),age);
     }
 
-    private record RenderBrush(MatrixStack matrices,VertexConsumer vertices) implements Brush, RingArt {
+    record RenderBrush(MatrixStack matrices,VertexConsumer vertices) implements Brush, RingArt {
         void vertex(Vec3d p,int rgb,int alpha){
             var e=matrices.peek();
             vertices.vertex(e.getPositionMatrix(),(float)p.x,(float)p.y,(float)p.z)

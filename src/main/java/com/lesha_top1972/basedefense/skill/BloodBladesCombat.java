@@ -172,6 +172,7 @@ public final class BloodBladesCombat {
             var e=entry.getKey();
             if(!e.isAlive() || !chain.matches(p))continue;
             if(!e.damage(p.getDamageSources().playerAttack(p),DAMAGE))continue;
+            if(e.isAlive())ModEffects.addBleed(e,p);
             landed=true;
             var at=entry.getValue();
             cut(p,p,at,chain.stage);
