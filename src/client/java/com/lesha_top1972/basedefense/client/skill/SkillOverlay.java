@@ -45,6 +45,8 @@ final class SkillOverlay {
         if(slice>=0 && c.currentScreen==null && c.getCameraEntity()==c.player){
             shade(ctx,w,h,SkillClient.rift(c.player.getId())?CombatShade.rift(slice,Math.min(1,MotionStudio.cameraStrength())):CombatShade.severance(slice,Math.min(1,MotionStudio.cameraStrength())));
         }
+        float ring=SkillClient.ringAge(c.player.getId());
+        if(ring>=0 && c.currentScreen==null && c.getCameraEntity()==c.player)shade(ctx,w,h,CombatShade.ring(ring));
         float age=SkillClient.testAge(c.player.getId());
         if(age>=0 && c.currentScreen==null)shade(ctx,w,h,CombatShade.strength(age));
         StatusEffectInstance daze = c.player.getStatusEffect(SkillEffects.DAZE);

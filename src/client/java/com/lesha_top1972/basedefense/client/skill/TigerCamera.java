@@ -83,6 +83,24 @@ final class TigerCamera {
         return offset.multiply(Math.min(.48,.72/Math.max(.001,offset.length())));
     }
 
+    static Frame ring(float t,float axis,int side,float avoid,Vec3d actor,Vec3d foe,Vec3d lag,
+                      double height,double width,double tangent,double aspect,float strength){
+        float coil=0,release=0,kick=0;
+        for(int i=0;i<3;i++){
+            float d=t-com.lesha_top1972.basedefense.skill.SkillTimeline.RING.hit(i);
+            coil+=ease((d+12)/8)*(1-ease((d+3)/4));
+            release+=(i==2?1.52f:1)*ease((d+.35f)/3)*(1-ease((d-4)/(i==2?12:7)));
+            if(d>0 && d<4)kick+=(float)Math.sin(2.9*d)*(1-ease(d/4))*(i+2)*.42f;
+        }
+        float lift=ease((t-31)/11)*(1-ease((t-47)/10));
+        float yaw=axis+side*(74+strength*(13*lift-11*coil+6*release+kick-22*ease((t-49)/13)+15*ease((t-65)/11)))+avoid;
+        float pitch=8+strength*(-11*lift+4*coil-4*release+kick*1.8f);
+        var center=mix(actor,foe,.48+strength*(.085*release-.10*coil)).add(lag.multiply(.34))
+                .add(0,1.03+Math.max(0,height-2)*.29+strength*(.23*lift+.036*kick),0);
+        double h=tangent*.82,w=h*aspect,y=Math.toRadians(yaw),p=Math.toRadians(pitch);
+        double fit=Math.max(fit(actor,2.42,.92,center,y,p,w,h),fit(foe,height,width*.5+.23,center,y,p,w,h));
+        return new Frame(center,yaw,pitch,(float)Math.max(fit,3.62+strength*(.81*release-.65*coil)));
+    }
     static Frame rift(float t,float axis,int side,float avoid,Vec3d actor,Vec3d foe,
                       Vec3d lag,double height,double width,double tangent,double aspect,float strength) {
         float load=ease(t/18)-ease((t-18)/4), burst=ease((t-18)/5)-ease((t-23)/14);

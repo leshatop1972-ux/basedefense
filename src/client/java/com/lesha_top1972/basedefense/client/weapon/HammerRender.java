@@ -30,7 +30,8 @@ public final class HammerRender {
         double range=p.squaredDistanceTo(MinecraftClient.getInstance().gameRenderer.getCamera().getPos());
         boolean distant=range>24*24;
         var b=st.frame.body();
-        float d=st.stage<0?-100:st.ageAtRender-beat(st.stage).hit;
+        boolean ring=st.input.stage()==RingMotion.TRACK;
+        float d=ring?RingMotion.offset(st.ageAtRender):st.stage<0?-100:st.ageAtRender-beat(st.stage).hit;
         float glint=pulse(d,st.stage==3?-8:-3,-.2f,3.4f);
         m.push();
         m.translate(b.butt().x,b.butt().y,b.butt().z);
@@ -55,7 +56,7 @@ public final class HammerRender {
         var anchor=b.point(0,.9f,1.44f);
         var start=anchor;
         var lag=new Vector3f();
-        if(st.stage>=0){
+        if(st.input.stage()!=-1){
             var old=st.input.frame(Math.max(0,st.ageAtRender-1.45f));
             lag.set(old.inPlayer(old.body().point(0,.9f,1.44f))).sub(frame.inPlayer(anchor))
                     .rotateY(-frame.pivot()*DEG);
@@ -111,7 +112,8 @@ public final class HammerRender {
     }
 
     private static void wake(MatrixStack m,VertexConsumerProvider buffers,HammerClient.State st,float d,float delta,boolean distant){
-        int stage=st.stage;
+        boolean ring=st.input.stage()==RingMotion.TRACK;
+        int stage=ring?RingMotion.beatIndex(st.ageAtRender):st.stage;
         boolean peen=beat(stage).backswing();
         float intensity=pulse(d,stage==2?-3.7f:stage==3?-2.55f:-2.35f,-.23f,stage==3?5.3f:3.8f);
         if(intensity<.02f)return;
@@ -138,9 +140,22 @@ public final class HammerRender {
             shift.y+=16*(frame.lift()-past.lift());
             var next=Rim.of(past.body(),peen,angle*DEG,shift);
             float speed=last.center.distance(next.center)*segments/span;
-            float opacity=intensity*smooth((speed-1.6f)/11f);
+            float opacity=intensity*smooth((speed-1.6f)/(ring?6f:11f));
             if(opacity>.025f){
                 float h=opacity*(1-smooth(u-1f/segments)),k=opacity*(1-smooth(u));
+                if(ring){
+                    float spread=(1-u)*(stage==2?1.14f:.61f);
+                    ink.band(last.at(1,0),last.at(-1,0),next.at(-1,0),next.at(1,0),
+                            0x995dff,0x201344,h*.84f,k*.84f);
+                    ink.band(last.at(1.09f,0),last.at(.88f,0),next.at(.88f,0),next.at(1.09f,0),
+                            0xfbf4ff,0x719fff,h,k);
+                    ink.band(last.at(1+spread,0),last.at(1,0),next.at(1,0),next.at(1+spread,0),
+                            0x423eb2,0xb767ff,h*.58f,k*.58f);
+                    ink.band(last.at(-.77f,0),last.at(-.92f,0),next.at(-.92f,0),next.at(-.77f,0),
+                            0x9adfff,0x5943bc,h,k);
+                    last=next;
+                    continue;
+                }
                 // Plate pressure, dark leading edge, two broken burnished borders.
                 ink.band(last.at(1,0),last.at(-1,0),next.at(-1,0),next.at(1,0),
                         0xff932c,0x481732,h*.62f,k*.62f);

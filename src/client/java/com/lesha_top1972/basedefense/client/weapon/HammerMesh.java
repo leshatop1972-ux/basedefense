@@ -298,6 +298,7 @@ final class HammerMesh {
     }
     private static final Face[] IRON=new Forge().build();
     private static final Face[] DISTANT=new Forge().silhouette();
+    static Face[] studioFaces(){return IRON.clone();}
     static int facets(){return IRON.length;}
     static int distantFacets(){return DISTANT.length;}
     static void draw(MatrixStack.Entry transform,VertexConsumer sink,int light,int overlay,float heat){

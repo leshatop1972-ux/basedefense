@@ -103,7 +103,15 @@ public final class HammerClient {
                 && !p.isSwimming() && !p.isFallFlying() && !p.isSleeping() && !p.hasVehicle() && !SkillRig.usesHands(p);
     }
     public static void face(AbstractClientPlayerEntity p,MatrixStack m,float yaw,float delta){
-        if(!poses(p) || SkillClient.casting(p.getId()))return;
+        if(!poses(p))return;
+        float ring=SkillClient.ringAge(p.getId());
+        if(ring>=0){
+            float[] v=RingMotion.at(ring);
+            m.translate(0,v[LIFT],0);
+            m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-v[PIVOT]));
+            return;
+        }
+        if(SkillClient.casting(p.getId()))return;
         var st=state(p);
         float diff=MathHelper.wrapDegrees(yaw-MathHelper.lerpAngleDegrees(delta,p.prevHeadYaw,p.headYaw));
         if(st!=null && st.stage>=0){
@@ -119,9 +127,10 @@ public final class HammerClient {
         float delta=MinecraftClient.getInstance().getTickDelta();
         float speed=Math.min(1,p.limbAnimator.getSpeed(delta));
         float cycle=p.limbAnimator.getPos(delta)*.6662f;
-        st.ageAtRender=st.age();
-        st.input=new HammerMotion.Input(st.stage,st.entry,st.entryWeight,MathHelper.clamp(p.getPitch(delta),-33,36),
-                speed,cycle,p.isSprinting()?1:0,p.age+delta,p.getEquippedStack(EquipmentSlot.CHEST).isEmpty()?0:.6f,
+        float ring=SkillClient.ringAge(p.getId());
+        st.ageAtRender=ring>=0?ring:st.age();
+        st.input=new HammerMotion.Input(ring>=0?RingMotion.TRACK:st.stage,st.entry,st.entryWeight,MathHelper.clamp(p.getPitch(delta),-33,36),
+                ring>=0?0:speed,cycle,p.isSprinting()?1:0,p.age+delta,p.getEquippedStack(EquipmentSlot.CHEST).isEmpty()?0:.6f,
                 p.isOnGround(),p.isInSneakingPose(),(pm.leftLeg.pivotY+pm.rightLeg.pivotY)*.5f,
                 (pm.leftLeg.pivotZ+pm.rightLeg.pivotZ)*.5f,st.contact,(ticks-st.equipped+delta)/6);
         var frame=st.frame=st.input.frame(st.ageAtRender);

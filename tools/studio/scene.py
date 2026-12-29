@@ -100,15 +100,18 @@ for side in (-1,1):
 
 # Read the same ordered quads and normalized atlas UVs as FpMesh.
 model_id = "cleaver" if strength else "katana"
-mesh_data = json.loads((assets/"mesh"/(model_id+".json")).read_text())
-atlas = material(model_id+" atlas",(.72,.73,.79))
-atlas.use_nodes = True
-texture = atlas.node_tree.nodes.new("ShaderNodeTexImage")
-texture.image = bpy.data.images.load(str(assets/"textures/entity/weapon"/(model_id+".png")))
-texture.image.pack()
-texture.interpolation = "Closest"
-atlas.node_tree.links.new(texture.outputs["Color"],atlas.node_tree.nodes.get("Principled BSDF").inputs["Base Color"])
-
+ring = take["skill"]=="metal_ring"
+if ring:
+    model_id = "hammer"
+else:
+    mesh_data = json.loads((assets/"mesh"/(model_id+".json")).read_text())
+    atlas = material(model_id+" atlas",(.72,.73,.79))
+    atlas.use_nodes = True
+    texture = atlas.node_tree.nodes.new("ShaderNodeTexImage")
+    texture.image = bpy.data.images.load(str(assets/"textures/entity/weapon"/(model_id+".png")))
+    texture.image.pack()
+    texture.interpolation = "Closest"
+    atlas.node_tree.links.new(texture.outputs["Color"],atlas.node_tree.nodes.get("Principled BSDF").inputs["Base Color"])
 if strength:
     # Crimson heat curve on the packed in-game emission mask.
     glow = atlas.node_tree.nodes.new("ShaderNodeTexImage")
@@ -145,6 +148,10 @@ def details(name,obj):
     add(name+" fittings",obj,mesh)
 
 def weapon(name):
+    if ring:
+        obj = add(name,actor)
+        details(name,obj)
+        return obj
     a = mesh_data["parts"][name]
     assert len(a)%32 == 0
     if name=="cleaver":
@@ -170,7 +177,7 @@ if strength:
     drum.parent = parts["cleaver"]
     drum.scale = (1,1,1)
     drum.location = frames[0]["drum"]
-else:
+elif not ring:
     parts["saya"] = weapon("saya")
 limbs = {}
 for label in ("right","left"):
@@ -229,7 +236,7 @@ for i,data in enumerate(frames):
         power.default_value = max(.22,data["heat"])
         power.keyframe_insert("default_value",frame=i)
     dx,distance,yaw = data["root"]
-    key(actor,i,(dx,distance,1.5),Q((0,0,1),radians(yaw)) @ Q((1,0,0),radians(-90)))
+    key(actor,i,(dx,distance,1.5+data.get("lift",0)),Q((0,0,1),radians(yaw)) @ Q((1,0,0),radians(-90)))
     for name,obj in parts.items():
         p = data[name]
         key(obj,i,p[:3],Q(p[3:]))
@@ -258,19 +265,21 @@ add("Sun",None,sun).rotation_quaternion = V((-.5,.5,-1)).to_track_quat("-Z","Y")
 for j,f in enumerate(take["hits"]):
     scene.timeline_markers.new("Cut %02d"%(j+1),frame=f)
 for j,f in enumerate(take["hits"]):
-    if strength or j in (0,5):
-        launch = (15 if j in (1,2) else 18) if strength else 3
+    if ring or strength or j in (0,5):
+        launch = (15 if j in (1,2) else 18) if strength else 21 if ring else 3
         scene.timeline_markers.new(f"Dash {j+1}",frame=63 if take["skill"]=="space_rift" else f-launch)
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from blade_metrics import measure
 from impact import bake
-trail = None if strength else json.loads((assets/"fpanim/katana.json").read_text())["trail"]
+trail = None if strength or ring else json.loads((assets/"fpanim/katana.json").read_text())["trail"]
 boxes = [ob for ob in scene.objects if ob.type=="MESH" and ob.parent in (body,head)]
 boxes += [ob for pair in limbs.values() for ob in pair[:2]]
 cams = [bpy.data.objects[n] for n in ("Action","Side","Reverse","Overhead")]
 # The cleaver starts with three 24-quad bands before its bevel.
 bevel = fittings[model_id][288:] if strength else fittings[model_id][:192]
+if ring:
+    bevel = [p for p in fittings[model_id] if p[1]>25 and abs(p[0])>7][:256]
 samples = measure(scene,folder,parts[model_id],bevel,boxes,cams,trail)
 bake(folder,frames,samples,take["skill"]=="space_rift")
 from shade import install

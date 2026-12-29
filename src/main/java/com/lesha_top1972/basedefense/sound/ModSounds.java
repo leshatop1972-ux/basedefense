@@ -164,6 +164,10 @@ public final class ModSounds {
     public static final SoundEvent SPEAR_SWEEP = register("item.spear.sweep");
     public static final SoundEvent SPEAR_DRIVE = register("item.spear.drive");
     public static final SoundEvent SPEAR_HIT = register("item.spear.hit");
+    public static final SoundEvent RING_SWING = register("skill.metal_ring.swing");
+    public static final SoundEvent RING_ONE = register("skill.metal_ring.one");
+    public static final SoundEvent RING_TWO = register("skill.metal_ring.two");
+    public static final SoundEvent RING_THREE = register("skill.metal_ring.three");
     public static final SoundEvent RIFT_SEAT = register("skill.space_rift.seat");
     public static final SoundEvent RIFT_DRAW = register("skill.space_rift.draw");
     public static final SoundEvent RIFT_PASS = register("skill.space_rift.pass");

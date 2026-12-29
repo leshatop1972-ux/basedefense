@@ -1,4 +1,28 @@
 {
+  "skill.metal_ring.swing": {
+    "sounds": [
+      "basedefense:skill/metal_ring/swing"
+    ],
+    "subtitle": "subtitles.basedefense.metal_ring.swing"
+  },
+  "skill.metal_ring.one": {
+    "sounds": [
+      "basedefense:skill/metal_ring/one"
+    ],
+    "subtitle": "subtitles.basedefense.metal_ring.one"
+  },
+  "skill.metal_ring.two": {
+    "sounds": [
+      "basedefense:skill/metal_ring/two"
+    ],
+    "subtitle": "subtitles.basedefense.metal_ring.two"
+  },
+  "skill.metal_ring.three": {
+    "sounds": [
+      "basedefense:skill/metal_ring/three"
+    ],
+    "subtitle": "subtitles.basedefense.metal_ring.three"
+  },
   "skill.space_rift.seat": {"sounds": ["basedefense:skill/space_rift/seat"], "subtitle": "subtitles.basedefense.space_rift.seat"},
   "skill.space_rift.draw": {"sounds": ["basedefense:skill/space_rift/draw"], "subtitle": "subtitles.basedefense.space_rift.draw"},
   "skill.space_rift.pass": {"sounds": ["basedefense:skill/space_rift/pass"], "subtitle": "subtitles.basedefense.space_rift.pass"},

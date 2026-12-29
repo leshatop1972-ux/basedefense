@@ -88,6 +88,10 @@ public final class Export {
         return data;
     }
     public static void main(String[] args)throws Exception{
+        if(args[4].equals("metal_ring")){
+            RingStage.export(Path.of(args[0]),Double.parseDouble(args[1]),Boolean.parseBoolean(args[2]),Integer.parseInt(args[3]),SUB);
+            return;
+        }
         Fittings.write(Path.of(args[0]).resolveSibling("fittings.json"),args[4].equals("strength"));
         if(args[4].equals("strength")){
             Strength.export(Path.of(args[0]),Double.parseDouble(args[1]),Boolean.parseBoolean(args[2]),

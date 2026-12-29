@@ -40,6 +40,11 @@ def mix(take):
             cues.append((f-(15 if i in (1,2) else 18),"drive" if i==3 else "cut",[1,1.26,1.09,1,.82][i],1))
             cues.append((f,"break" if i==4 else "hit",[1.1,1.1,1.1,.76,.82][i],1))
         folder = "skill/strength_test"
+    elif take["skill"]=="metal_ring":
+        folder="skill/metal_ring"
+        cues=[(0,"grip",.83,.36)]
+        for i,f in enumerate(h):
+            cues.extend([(f-21,"swing",1.06 if i==1 else 1,.58),(f,("one","two","three")[i],1,.76)])
     elif take["skill"]=="space_rift":
         folder="skill/space_rift"
         cues=[(0,"draw",1,.88),(63,"pass",1,1),(135,"seat",1,.98),(h[0],"break",1,1)]
@@ -52,7 +57,7 @@ def mix(take):
         cues += [(f,n,p,1 if n=="split" else .87) for f,n,p in zip(h,names,pitches)]
     inputs,fx = [],[]
     for i,(frame,name,pitch,volume) in enumerate(cues):
-        inputs.extend(["-i",assets/("item/cleaver" if name=="ignite" else folder)/(name+".ogg")])
+        inputs.extend(["-i",assets/("item/hammer" if name=="grip" else "item/cleaver" if name=="ignite" else folder)/(name+".ogg")])
         samples = round(frame*44100/take["fps"])
         fx.append(f"[{i}:a]asetrate={round(44100*pitch)},aresample=44100,volume={volume},adelay={samples}S[a{i}]")
     fx.append("".join(f"[a{i}]" for i in range(len(cues)))+f"amix=inputs={len(cues)}:normalize=0[out]")
@@ -61,7 +66,7 @@ def mix(take):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     global OUT
-    parser.add_argument("--skill",choices=["severance","strength","space_rift"],default="severance")
+    parser.add_argument("--skill",choices=["severance","strength","space_rift","metal_ring"],default="severance")
     parser.add_argument("--light",choices=["studio","day","night"],default="studio",
                         help="Neutral floor, bright test platform or low blue ambient light")
     parser.add_argument("--moving",action="store_true",help="Approaching target in strength or space_rift")
@@ -76,9 +81,9 @@ def main():
     parser.add_argument("--clean",action="store_true",help="Hide impact meshes for the optional movie")
     parser.add_argument("--direction",choices=["live","base","arc","fracture"],default="live")
     opts = parser.parse_args()
-    if opts.direction!="live" and opts.skill=="strength":
+    if opts.direction!="live" and opts.skill in ("strength","metal_ring"):
         parser.error("These directions require a katana")
-    if opts.moving and opts.skill=="severance":
+    if opts.moving and opts.skill in ("severance","metal_ring"):
         parser.error("--moving requires --skill strength or space_rift")
     OUT = ROOT/"build/studio"/opts.skill
     if opts.direction!="live":OUT=OUT/"takes"/opts.direction

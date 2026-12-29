@@ -84,8 +84,9 @@ final class HammerMotion {
         Frame frame(float age){return frame(age,aim);}
         Frame frame(float age,float sampledAim){
             float t=time(stage,age,contact);
-            float w=weight(stage,t,carry);
-            var v=keys(stage,t,entry);
+            boolean ring=stage==RingMotion.TRACK;
+            float w=ring?smooth(t/4)*smooth((86-t)/6):weight(stage,t,carry);
+            var v=ring?RingMotion.at(t):keys(stage,t,entry);
             float walk=speed*(1-w);
             float breath=(float)Math.sin(idlePhase*.13f);
             float swing=(float)Math.sin(cycle),heel=(float)Math.cos(2*cycle);

@@ -1,4 +1,12 @@
 {
+  "skill.basedefense.metal_ring": "Metallic Ring",
+  "skill.basedefense.metal_ring.weapon": "Hold a two-handed hammer",
+  "skill.basedefense.metal_ring.stance": "Plant your feet first",
+  "skill.basedefense.metal_ring.target": "Aim at a visible target within 5 blocks",
+  "subtitles.basedefense.metal_ring.swing": "Hammer rushes",
+  "subtitles.basedefense.metal_ring.one": "Hammer rings",
+  "subtitles.basedefense.metal_ring.two": "Metal chimes",
+  "subtitles.basedefense.metal_ring.three": "Hammer thunders",
   "skill.basedefense.space_rift": "Space Rift",
   "effect.basedefense.forgotten_memories": "Forgotten Memories",
   "skill.basedefense.space_rift.stop.stance": "Space Rift, tick %s — Stance or world changed",

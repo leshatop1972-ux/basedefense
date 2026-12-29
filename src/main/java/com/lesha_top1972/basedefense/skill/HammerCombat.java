@@ -32,6 +32,10 @@ public final class HammerCombat {
     private static final Map<ServerPlayerEntity,Chain> CHAINS=new HashMap<>();
     public static final Identifier IMPACT=new Identifier(Basedefense.MOD_ID,"hammer_impact");
     public static boolean holding(PlayerEntity p){return p.getMainHandStack().getItem() instanceof HammerItem;}
+    static boolean swinging(ServerPlayerEntity p){
+        var chain=CHAINS.get(p);
+        return chain!=null && chain.clock.age(p.getServer().getTicks())<chain.clock.current().length;
+    }
     private static boolean ready(ServerPlayerEntity p){
         return holding(p) && p.isAlive() && !p.isSpectator() && !p.isSleeping() && !p.isUsingItem()
                 && !p.isSwimming() && !p.isFallFlying() && !p.hasVehicle() && !Skills.busy(p)

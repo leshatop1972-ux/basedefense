@@ -282,7 +282,7 @@ public final class StrengthTest {
         if (from.distanceTo(end)>.025) mark(p,from.add(0,.92,0),end.add(0,.92,0),stage);
     }
 
-    private void face(ServerPlayerEntity p, LivingEntity e) {
+    static void face(ServerPlayerEntity p, LivingEntity e) {
         Vec3d d=e.getPos().subtract(p.getPos());
         if(d.horizontalLengthSquared()<.001)return;
         float yaw=(float)Math.toDegrees(Math.atan2(-d.x,d.z));

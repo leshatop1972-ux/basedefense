@@ -76,6 +76,16 @@ final class SeveranceFx {
     }
 
     static void init(){
+        ClientPlayNetworking.registerGlobalReceiver(com.lesha_top1972.basedefense.skill.MetalRing.FX,(client,handler,b,sender)->{
+            int index=b.readByte();
+            Vec3d at=point(b),axis=Vec3d.fromPolar(0,b.readFloat());
+            client.execute(()->{
+                if(client.getNetworkHandler()!=handler || client.world==null || index<0 || index>2)return;
+                bind(client.world);
+                if(marks.size()>=48)marks.removeFirst();
+                marks.add(new Mark(11+index,axis,at,0,KatanaClient.now(),0));
+            });
+        });
         ClientPlayNetworking.registerGlobalReceiver(Severance.FX,(client,handler,b,sender)->{
             int actor=b.readInt(), stage=b.readByte();
             float height=b.readFloat();
@@ -100,6 +110,11 @@ final class SeveranceFx {
         for(var it=marks.iterator();it.hasNext();){
             Mark m=it.next();
             double t=Math.max(0,now-m.birth);
+            if(m.stage>=11){
+                if(t>=18)it.remove();
+                else if(eye.squaredDistanceTo(m.b)<=48*48)brush.clang(m.b.subtract(eye),m.a,m.stage-11,t);
+                continue;
+            }
             if(t>=Brush.life(m.stage)){it.remove();continue;}
             if(eye.squaredDistanceTo(m.b)<=48*48)brush.draw(m,eye,t);
         }
@@ -117,7 +132,7 @@ final class SeveranceFx {
         else brush.drawGuard(new Vec3d(point.x,point.y,point.z),age);
     }
 
-    private record RenderBrush(MatrixStack matrices,VertexConsumer vertices) implements Brush {
+    private record RenderBrush(MatrixStack matrices,VertexConsumer vertices) implements Brush, RingArt {
         void vertex(Vec3d p,int rgb,int alpha){
             var e=matrices.peek();
             vertices.vertex(e.getPositionMatrix(),(float)p.x,(float)p.y,(float)p.z)

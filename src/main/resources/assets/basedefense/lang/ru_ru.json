@@ -1,4 +1,12 @@
 {
+  "skill.basedefense.metal_ring": "Металлический звон",
+  "skill.basedefense.metal_ring.weapon": "Нужен двуручный молот",
+  "skill.basedefense.metal_ring.stance": "Нужна устойчивая стойка",
+  "skill.basedefense.metal_ring.target": "Нужна видимая цель в пределах 5 блоков",
+  "subtitles.basedefense.metal_ring.swing": "Гул замаха",
+  "subtitles.basedefense.metal_ring.one": "Молот звенит",
+  "subtitles.basedefense.metal_ring.two": "Высокий звон металла",
+  "subtitles.basedefense.metal_ring.three": "Грохочет тяжёлый удар",
   "skill.basedefense.space_rift": "Разлом пространства",
   "effect.basedefense.forgotten_memories": "Забытые воспоминания",
   "skill.basedefense.space_rift.stop.stance": "Разлом пространства, тик %s — Изменилась стойка или мир",

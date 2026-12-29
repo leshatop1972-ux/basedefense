@@ -11,7 +11,8 @@ public enum Skill {
     BLOCK_TREMOR("block_tremor", 500, 80, 0xD03A3A, -5),
     STRENGTH_TEST("strength_test", 500, TestSequence.LENGTH, 0xEA263E, -40),
     SEVERANCE("severance", 500, SeveranceSequence.LENGTH, 0xC65A1D, 5),
-    SPACE_RIFT("space_rift", 500, SeveranceSequence.RIFT_LENGTH, 0x3979ED, 15);
+    SPACE_RIFT("space_rift", 500, SeveranceSequence.RIFT_LENGTH, 0x3979ED, 15),
+    METAL_RING("metal_ring", 500, SkillTimeline.RING.duration(), 0x3979ED, 0);
 
     public final String id;
     /** Перезарядка, тики (считается от начала навыка). */
@@ -33,7 +34,7 @@ public enum Skill {
 
     /** Уже начатая серия сохраняет опору и продолжается при получении удара. */
     public boolean holdsStance() {
-        return this == STRENGTH_TEST || this == SEVERANCE || this == SPACE_RIFT;
+        return this == STRENGTH_TEST || this == SEVERANCE || this == SPACE_RIFT || this == METAL_RING;
     }
 
     public boolean passive() { return false; }

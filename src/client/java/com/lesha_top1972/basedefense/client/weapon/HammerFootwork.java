@@ -27,6 +27,13 @@ final class HammerFootwork {
         float lead=0,trail=0,brace=0,roll=0,frontToe=0;
         // Knees rise at different times. A foot slides only during its lifted step.
         switch(stage){
+            case RingMotion.TRACK -> {
+                lead=pulse(t,11,16,19)+.57f*pulse(t,44,47,51)+pulse(t,57,61,63.6f);
+                trail=pulse(t,30,35,39)+.58f*pulse(t,49,52,56);
+                brace=pulse(t,15,20,26)-pulse(t,38,44,49)+pulse(t,60,64,74);
+                roll=pulse(t,17,22,29)-pulse(t,41,46,52)+pulse(t,61,66,75);
+                frontToe=-.16f*lead;
+            }
             case 0 -> {
                 lead=pulse(t,1.5f,4.2f,6.35f);
                 brace=pulse(t,4.5f,6.6f,10.7f);
@@ -71,7 +78,7 @@ final class HammerFootwork {
     static void apply(HammerClient.State st,PlayerEntityModel<?> model,AbstractClientPlayerEntity p){
         var frame=st.frame;
         float t=HammerMotion.time(st.stage,st.ageAtRender,st.contact);
-        var feet=solve(frame,st.stage,t);
+        var feet=solve(frame,st.input.stage(),t);
         // Dyes, trims and glint stay on vanilla limb axes when either armour slot
         // covers the joint. Blend to the walking gait rather than freezing a stride.
         boolean skin=frame.plant()>.001f && !p.isInSneakingPose()
