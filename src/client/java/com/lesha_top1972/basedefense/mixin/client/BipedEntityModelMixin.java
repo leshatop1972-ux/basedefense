@@ -1,7 +1,6 @@
 package com.lesha_top1972.basedefense.mixin.client;
 import com.lesha_top1972.basedefense.client.weapon.SpearClient;
 
-import com.lesha_top1972.basedefense.client.artifact.ArtifactClient;
 import com.lesha_top1972.basedefense.client.weapon.BloodSwordClient;
 import com.lesha_top1972.basedefense.client.weapon.CleaverClient;
 import com.lesha_top1972.basedefense.client.weapon.KatanaClient;
@@ -22,7 +21,6 @@ public abstract class BipedEntityModelMixin {
         BloodSwordClient.applyModel((BipedEntityModel<?>) (Object) this, entity);
         CleaverClient.applyModel((BipedEntityModel<?>) (Object) this, entity);
         KatanaClient.applyModel((BipedEntityModel<?>) (Object) this, entity);
-        ArtifactClient.applyModel((BipedEntityModel<?>) (Object) this, entity);
         com.lesha_top1972.basedefense.client.skill.SkillRig.applyModel((BipedEntityModel<?>) (Object) this, entity);
         SpearClient.pose((BipedEntityModel<?>) (Object) this, entity);
         com.lesha_top1972.basedefense.client.weapon.HammerClient.pose((BipedEntityModel<?>) (Object) this, entity);

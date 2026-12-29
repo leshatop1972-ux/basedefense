@@ -59,15 +59,10 @@ public abstract class LivingEntityCombatMixin implements ShieldBlocker {
     @ModifyVariable(method = "damage", at = @At("HEAD"), argsOnly = true)
     private float basedefense$modifyDamage(float amount, DamageSource source, float original) {
         LivingEntity self = (LivingEntity) (Object) this;
-        if (!self.getWorld().isClient) {
-            // ярость и кольца жадности (удар игрока по мобу)
-            amount = com.lesha_top1972.basedefense.artifact.ArtifactPowers.modifyOutgoing(self, source, amount);
-        }
         if (source.getAttacker() instanceof LivingEntity attacker && attacker.hasStatusEffect(ModEffects.SNEAKY_RAT)) {
             amount *= 0.8f;                                      // «Подлая крыса»: −20% урона
         }
         if (source.getAttacker() instanceof LivingEntity attacker) {
-            amount *= com.lesha_top1972.basedefense.director.WaveManager.damageMul(attacker);   // усиление волн по акту
             // все мобы мода бьют на 25% слабее; не боссы (и не мелкие жуки,
             // им урон снижен в самом мобе) — ещё на 10%
             net.minecraft.util.Identifier type = net.minecraft.registry.Registries.ENTITY_TYPE.getId(attacker.getType());
@@ -129,29 +124,14 @@ public abstract class LivingEntityCombatMixin implements ShieldBlocker {
             float dealt = this.basedefense$hpBefore - (self.getHealth() + self.getAbsorptionAmount());
             if (dealt > 0) com.lesha_top1972.basedefense.skill.SkillBook.combat(self, source);
             NabatHooks.onDamaged(self, source, dealt);
-            com.lesha_top1972.basedefense.artifact.ArtifactPowers.onAnyDamage(self, dealt);   // святой плащ
-            com.lesha_top1972.basedefense.artifact.Artifacts.onDamaged(self, source, dealt);
         }
     }
 
-    /** Моб, оглушённый амулетом памяти, не наносит урона. */
     @Inject(method = "damage", at = @At("HEAD"), cancellable = true)
     private void basedefense$stunnedAttacker(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
         LivingEntity self = (LivingEntity) (Object) this;
         if (!self.getWorld().isClient
-                && (com.lesha_top1972.basedefense.artifact.ArtifactPowers.isStunned(source.getAttacker())
-                || com.lesha_top1972.basedefense.skill.SkillHooks.attackerDazed(source.getAttacker()))) {
-            cir.setReturnValue(false);
-        }
-    }
-
-    /** Амулет чистоты II: на время способности негативные эффекты не накладываются. */
-    @Inject(method = "canHaveStatusEffect", at = @At("HEAD"), cancellable = true)
-    private void basedefense$purityImmune(net.minecraft.entity.effect.StatusEffectInstance effect,
-                                         CallbackInfoReturnable<Boolean> cir) {
-        LivingEntity self = (LivingEntity) (Object) this;
-        if (!self.getWorld().isClient
-                && com.lesha_top1972.basedefense.artifact.ArtifactPowers.blocksEffect(self, effect)) {
+                && com.lesha_top1972.basedefense.skill.SkillHooks.attackerDazed(source.getAttacker())) {
             cir.setReturnValue(false);
         }
     }

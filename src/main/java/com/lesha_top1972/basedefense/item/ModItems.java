@@ -36,61 +36,6 @@ public final class ModItems {
     public static final Item HAMMER = register("hammer", new com.lesha_top1972.basedefense.weapon.HammerItem());
     public static final Item TIGER_CARTRIDGE = register("tiger_cartridge", new Item(new Item.Settings()));
 
-    /** Артефакт «Амулет рывка»: R — рывок на 4 блока, перезарядка 2 с. */
-    public static final Item DASH_AMULET = register("dash_amulet",
-            new com.lesha_top1972.basedefense.artifact.ArtifactItem(new Item.Settings().rarity(Rarity.RARE),
-                    "item.basedefense.dash_amulet.tip"));
-
-    /** Артефакт «Амулет взлёта»: Y — подброс на 3.5 блока, 3 раза подряд, потом перезарядка 6 с. */
-    public static final Item LEAP_AMULET = register("leap_amulet",
-            new com.lesha_top1972.basedefense.artifact.ArtifactItem(new Item.Settings().rarity(Rarity.RARE),
-                    "item.basedefense.leap_amulet.tip"));
-
-    /** Амулеты вампиризма I–III: лечение за убийство (4/6/8), у III ещё 1 HP за попадание. Не складываются. */
-    public static final Item VAMPIRE_AMULET_1 = amulet("vampire_amulet_1", Rarity.UNCOMMON);
-    public static final Item VAMPIRE_AMULET_2 = amulet("vampire_amulet_2", Rarity.RARE);
-    public static final Item VAMPIRE_AMULET_3 = amulet("vampire_amulet_3", Rarity.EPIC);
-
-    /** Амулеты скорости I–III: +8/+16/+25% к скорости. Не складываются. */
-    public static final Item SPEED_AMULET_1 = amulet("speed_amulet_1", Rarity.UNCOMMON);
-    public static final Item SPEED_AMULET_2 = amulet("speed_amulet_2", Rarity.RARE);
-    public static final Item SPEED_AMULET_3 = amulet("speed_amulet_3", Rarity.EPIC);
-
-    /** Амулеты жизни I–III: +5/+9/+13 HP. Складываются. */
-    public static final Item LIFE_AMULET_1 = amulet("life_amulet_1", Rarity.UNCOMMON);
-    public static final Item LIFE_AMULET_2 = amulet("life_amulet_2", Rarity.RARE);
-    public static final Item LIFE_AMULET_3 = amulet("life_amulet_3", Rarity.EPIC);
-
-    /** Вторая партия артефактов (см. ArtifactPowers). */
-    public static final Item MEMORY_AMULET = amulet("memory_amulet", Rarity.RARE);
-    public static final Item ETERNITY_AMULET = amulet("eternity_amulet", Rarity.EPIC);
-    public static final Item GREED_AMULET = amulet("greed_amulet", Rarity.RARE);
-    public static final Item FURY_AMULET = amulet("fury_amulet", Rarity.RARE);
-    public static final Item PURITY_AMULET_1 = amulet("purity_amulet_1", Rarity.RARE);
-    public static final Item PURITY_AMULET_2 = amulet("purity_amulet_2", Rarity.EPIC);
-    public static final Item GREED_RING_1 = amulet("greed_ring_1", Rarity.RARE);
-    public static final Item GREED_RING_2 = amulet("greed_ring_2", Rarity.EPIC);
-
-    /** Третья партия: дробитель, меч богов, плащи (см. ArtifactPowers). */
-    public static final Item CRUSHER = amulet("crusher", Rarity.RARE);
-    public static final Item GOD_SWORD = amulet("god_sword", Rarity.EPIC);
-    public static final Item ICE_CLOAK = amulet("ice_cloak", Rarity.RARE);
-    public static final Item HOLY_CLOAK = amulet("holy_cloak", Rarity.EPIC);
-
-    /** Пустой кулон: делает кузнец (3 железа, 1 золото, 5 редстоуна, 3 минуты); нужен для стола амулетов. */
-    public static final Item EMPTY_PENDANT = register("empty_pendant", new Item(new Item.Settings().maxCount(16)));
-
-    /** Амулеты уворота I–III: 7/10/13% не получить урон от атаки моба. Складываются (максимум 50%). */
-    public static final Item DODGE_AMULET_1 = amulet("dodge_amulet_1", Rarity.UNCOMMON);
-    public static final Item DODGE_AMULET_2 = amulet("dodge_amulet_2", Rarity.RARE);
-    public static final Item DODGE_AMULET_3 = amulet("dodge_amulet_3", Rarity.EPIC);
-
-    /** Плащ вампиризма: 25% шанс — союзники в 25 блоках лечатся на 25% нанесённого урона. */
-    public static final Item VAMPIRE_CLOAK = amulet("vampire_cloak", Rarity.EPIC);
-
-    /** Амулет мудрости: удар тратит 1/4 уровня опыта — Скорость I на 5 с и +1 HP. */
-    public static final Item WISDOM_AMULET = amulet("wisdom_amulet", Rarity.RARE);
-
     /** Яйца призыва врагов. */
     public static final Item IRON_ZOMBIE_SPAWN_EGG = register("iron_zombie_spawn_egg",
             new SpawnEggItem(ModEntities.IRON_ZOMBIE, 0x6B6F78, 0x8A1E1E, new Item.Settings()));
@@ -143,11 +88,6 @@ public final class ModItems {
     private ModItems() {
     }
 
-    private static Item amulet(String name, Rarity rarity) {
-        return register(name, new com.lesha_top1972.basedefense.artifact.ArtifactItem(
-                new Item.Settings().rarity(rarity), "item.basedefense." + name + ".tip"));
-    }
-
     private static Item register(String name, Item item) {
         return Registry.register(Registries.ITEM, new Identifier(Basedefense.MOD_ID, name), item);
     }
@@ -157,8 +97,6 @@ public final class ModItems {
     public static final Item RUBY_BOOK = register("ruby_skill_book", new com.lesha_top1972.basedefense.skill.SkillBook(15, 25, 60));
 
     public static void init() {
-        ItemGroupEvents.modifyEntriesEvent(ItemGroups.TOOLS).register(entries -> {
-        });
         ItemGroupEvents.modifyEntriesEvent(ItemGroups.COMBAT).register(entries -> {
             entries.add(BRONZE_BOOK);
             entries.add(GOLD_BOOK);
@@ -172,35 +110,6 @@ public final class ModItems {
             entries.add(BLOOD_BLADES);
             entries.add(HAMMER);
             entries.add(TIGER_CARTRIDGE);
-            entries.add(DASH_AMULET);
-            entries.add(LEAP_AMULET);
-            entries.add(VAMPIRE_AMULET_1);
-            entries.add(VAMPIRE_AMULET_2);
-            entries.add(VAMPIRE_AMULET_3);
-            entries.add(SPEED_AMULET_1);
-            entries.add(SPEED_AMULET_2);
-            entries.add(SPEED_AMULET_3);
-            entries.add(LIFE_AMULET_1);
-            entries.add(LIFE_AMULET_2);
-            entries.add(LIFE_AMULET_3);
-            entries.add(DODGE_AMULET_1);
-            entries.add(DODGE_AMULET_2);
-            entries.add(DODGE_AMULET_3);
-            entries.add(VAMPIRE_CLOAK);
-            entries.add(WISDOM_AMULET);
-            entries.add(MEMORY_AMULET);
-            entries.add(ETERNITY_AMULET);
-            entries.add(GREED_AMULET);
-            entries.add(FURY_AMULET);
-            entries.add(PURITY_AMULET_1);
-            entries.add(PURITY_AMULET_2);
-            entries.add(GREED_RING_1);
-            entries.add(GREED_RING_2);
-            entries.add(CRUSHER);
-            entries.add(GOD_SWORD);
-            entries.add(ICE_CLOAK);
-            entries.add(HOLY_CLOAK);
-            entries.add(EMPTY_PENDANT);
         });
         ItemGroupEvents.modifyEntriesEvent(ItemGroups.SPAWN_EGGS).register(entries -> {
             entries.add(IRON_ZOMBIE_SPAWN_EGG);

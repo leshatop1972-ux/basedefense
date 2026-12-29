@@ -1,7 +1,6 @@
 package com.lesha_top1972.basedefense.block;
 
 import com.lesha_top1972.basedefense.Basedefense;
-import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.fabricmc.fabric.api.object.builder.v1.block.FabricBlockSettings;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
@@ -9,8 +8,6 @@ import net.minecraft.block.MapColor;
 import net.minecraft.sound.BlockSoundGroup;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemGroups;
-import net.minecraft.item.Items;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.util.Identifier;
@@ -28,10 +25,6 @@ public final class ModBlocks {
             .copyOf(Blocks.STONE).mapColor(MapColor.TERRACOTTA_ORANGE).strength(1.5f, 6.0f)
             .sounds(BlockSoundGroup.AMETHYST_BLOCK).luminance(s -> 4).dropsNothing()));
 
-    /** Стол амулетов: ПКМ — меню, из двух амулетов и пустого кулона за 8 минут делает новый амулет. */
-    public static final Block AMULET_TABLE = register("amulet_table", new AmuletTableBlock(
-            FabricBlockSettings.copyOf(Blocks.SMITHING_TABLE).strength(2.5f, 6.0f).nonOpaque().luminance(s -> 5)));
-
     private ModBlocks() {
     }
 
@@ -42,8 +35,6 @@ public final class ModBlocks {
     }
 
     public static void init() {
-        // Вкладка «Функциональные блоки» — после верстака
-        ItemGroupEvents.modifyEntriesEvent(ItemGroups.FUNCTIONAL).register(entries -> entries.addAfter(
-                Items.CRAFTING_TABLE, AMULET_TABLE));
+        // Загрузка класса регистрирует блоки.
     }
 }

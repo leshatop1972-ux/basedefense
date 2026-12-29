@@ -30,20 +30,15 @@ import com.lesha_top1972.basedefense.client.effect.FreezeOverlay;
 import com.lesha_top1972.basedefense.client.entity.enemy.lancer.LancerZoneRenderer;
 import com.lesha_top1972.basedefense.client.effect.RatOverlay;
 import com.lesha_top1972.basedefense.entity.ModEntities;
-import com.lesha_top1972.basedefense.screen.ModScreenHandlers;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
-import net.minecraft.client.gui.screen.ingame.HandledScreens;
 
 public class BasedefenseClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
         com.lesha_top1972.basedefense.client.chemistry.ChemistryClient.init();
-        // Меню: стол амулетов
-        HandledScreens.register(ModScreenHandlers.AMULET_TABLE,
-                com.lesha_top1972.basedefense.client.screen.AmuletTableScreen::new);
 
         // Враги: модели и анимации из Blockbench (assets/basedefense/geo и animations)
         EntityModelLayerRegistry.registerModelLayer(IronZombieRenderer.LAYER, () -> BedrockModelLoader.load("iron_zombie"));
@@ -132,11 +127,9 @@ public class BasedefenseClient implements ClientModInitializer {
         com.lesha_top1972.basedefense.client.weapon.SpearClient.init();
         com.lesha_top1972.basedefense.client.weapon.BloodBladesClient.init();
         com.lesha_top1972.basedefense.client.weapon.HammerClient.init();
-        // артефакты: вкладка с 5 слотами в инвентаре, рывок на R
-        com.lesha_top1972.basedefense.client.artifact.ArtifactClient.init();
         com.lesha_top1972.basedefense.client.fx.FxClient.init();   // кольца, лучи, линии — одним пакетом
         BossEffectsHud.init();         // эффекты боссов под их полоской здоровья
-        com.lesha_top1972.basedefense.client.director.DirectorClient.init();   // «Режиссёр мира»: вкладка «Летопись», утренняя заставка
+        com.lesha_top1972.basedefense.client.fog.FogVisuals.init();
         com.lesha_top1972.basedefense.client.skill.SkillClient.init();   // навыки: клавиши, СД на экране, позы
         StunOverlay.init();            // «Оглушение»: дымка (I) или сильное затемнение (II)
         SpikesOverlay.init();          // «Шипы»: вспышка осколков, когда шипы ранили игрока

@@ -5,7 +5,6 @@ import com.lesha_top1972.basedefense.weapon.BloodSwordCombat;
 import com.lesha_top1972.basedefense.effect.ModEffects;
 import com.lesha_top1972.basedefense.entity.ModEntities;
 import com.lesha_top1972.basedefense.item.ModItems;
-import com.lesha_top1972.basedefense.screen.ModScreenHandlers;
 import com.lesha_top1972.basedefense.sound.ModSounds;
 import com.lesha_top1972.basedefense.entity.enemy.nabat.NabatNoise;
 import net.fabricmc.api.ModInitializer;
@@ -23,12 +22,10 @@ public class Basedefense implements ModInitializer {
         ModEntities.init();
         com.lesha_top1972.basedefense.entity.enemy.thunder_tiger.TigerArena.init();   // арена «Громового тигра»
         ModBlocks.init();
-        com.lesha_top1972.basedefense.block.ModBlockEntities.init();
         ModItems.init();
         com.lesha_top1972.basedefense.chemistry.Chemistry.init();
-        ModScreenHandlers.init();
-        com.lesha_top1972.basedefense.artifact.Artifacts.init();   // слоты артефактов, амулет рывка
-        com.lesha_top1972.basedefense.director.Director.init();   // «Режиссёр мира»: дни, акты, шкала, события
+        LegacyCleanup.init();
+        com.lesha_top1972.basedefense.fog.EternalFog.init();
         BloodSwordCombat.init();       // «Кровавый разруб» меча кровожада
         com.lesha_top1972.basedefense.weapon.KatanaCombat.init();
         com.lesha_top1972.basedefense.weapon.KatanaPower.init();   // катана: серия, блок, «Иссэн»; древняя сила

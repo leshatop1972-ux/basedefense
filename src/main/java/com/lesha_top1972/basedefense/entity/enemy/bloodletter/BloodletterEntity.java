@@ -560,12 +560,6 @@ public class BloodletterEntity extends HostileEntity implements BloodKin {
                 this.fight(t);
             } else if (m.build != null) {
                 this.siege(m.build);
-            } else if (m.getCommandTags().contains(com.lesha_top1972.basedefense.director.WaveManager.TAG)) {
-                // моб волны без цели — идёт к Базе (своя цель MOVE у него всегда занята)
-                if (--this.pathDelay <= 0) {
-                    this.pathDelay = 40;
-                    com.lesha_top1972.basedefense.director.WaveMarchGoal.step(m, 1.0);
-                }
             } else {
                 m.getNavigation().stop();
             }

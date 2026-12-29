@@ -4,20 +4,13 @@
   "package": "com.lesha_top1972.basedefense.mixin",
   "compatibilityLevel": "JAVA_17",
   "mixins": [
-    "MobEntityAccessor",
     "EntityImpulseMixin",
     "StrideMixin",
     "LivingEntityMixin",
     "MobEntityMixin",
     "LivingEntityCombatMixin",
-    "PlayerEntityArtifactsMixin",
-    "PlayerEntityDirectorMixin",
-    "DimensionTypeMixin",
-    "BiomeMixin",
     "CropBlockMixin",
-    "AbstractBlockDropsMixin",
-    "PlayerScreenHandlerMixin",
-    "ScreenHandlerAccessor"
+    "AbstractBlockDropsMixin"
   ],
   "injectors": {
     "defaultRequire": 1
