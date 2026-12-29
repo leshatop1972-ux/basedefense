@@ -1,4 +1,7 @@
 {
+  "skill.space_rift.draw": {"sounds": ["basedefense:skill/space_rift/draw"], "subtitle": "subtitles.basedefense.space_rift.draw"},
+  "skill.space_rift.pass": {"sounds": ["basedefense:skill/space_rift/pass"], "subtitle": "subtitles.basedefense.space_rift.pass"},
+  "skill.space_rift.break": {"sounds": ["basedefense:skill/space_rift/break"], "subtitle": "subtitles.basedefense.space_rift.break"},
   "skill.severance.draw": {"sounds": ["basedefense:skill/severance/draw"], "subtitle": "subtitles.basedefense.severance.draw"},
   "skill.severance.pass": {"sounds": ["basedefense:skill/severance/pass"], "subtitle": "subtitles.basedefense.severance.pass"},
   "skill.severance.slice": {"sounds": ["basedefense:skill/severance/slice"], "subtitle": "subtitles.basedefense.severance.slice"},

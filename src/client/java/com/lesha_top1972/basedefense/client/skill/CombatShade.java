@@ -6,6 +6,12 @@ import static com.lesha_top1972.basedefense.client.skill.TigerCamera.ease;
 /** ARGB at the rim, transparent inner stop and full-frame tint, in draw order. */
 public record CombatShade(int divisor,int rim,int inner,int tint) {
     private static final int[] RUSH={17,48,72}, HEAVY={0,3,4};
+    public static CombatShade rift(float t,float strength){
+        float draw=ease(t/14)-ease((t-17)/10);
+        float split=ease((t-15)/2)-ease((t-17)/5);
+        return new CombatShade(3,((int)((105*draw+89*split)*strength)<<24)|0x060b2a,
+                0x00061538,((int)((12*draw+35*split)*strength)<<24)|0x03062a);
+    }
     public static CombatShade severance(float age,float strength){
         float draw=ease(age/15)-ease((age-16)/5);
         float rush=0;

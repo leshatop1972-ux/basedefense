@@ -18,10 +18,11 @@ public final class StageAccess {
                 a.side.x,a.side.y,a.side.z,a.foreSide.x,a.foreSide.y,a.foreSide.z};
     }
 
-    public static double[] camera(float t,Vec3d actor,Vec3d past,Vec3d foe,int side,float yaw){
-        var f=TigerCamera.severance(t,0,side,0,actor,foe,TigerCamera.lag(actor,foe,past.add(foe).multiply(.5)),
+    public static double[] camera(float t,Vec3d actor,Vec3d past,Vec3d foe,int side,float yaw,boolean rift){
+        var f=rift?TigerCamera.rift(t,0,side,0,actor,foe,TigerCamera.lag(actor,foe,past.add(foe).multiply(.5)),
+                1.8,.6,Math.tan(Math.toRadians(35)),16./9,1):TigerCamera.severance(t,0,side,0,actor,foe,TigerCamera.lag(actor,foe,past.add(foe).multiply(.5)),
                 1.8,.6,Math.tan(Math.toRadians(35)),16./9,1);
-        var view=TigerCamera.transition(f,t,actor.add(0,1.62,0),yaw,0,1.15f,true);
+        var view=TigerCamera.transition(f,t,actor.add(0,1.62,0),yaw,0,1.15f,true,rift?41:85);
         var p=view.pivot();
         return new double[]{p.x,p.z,p.y,view.yaw(),view.pitch(),view.distance()};
     }

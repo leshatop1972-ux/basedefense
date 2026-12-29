@@ -83,6 +83,23 @@ final class TigerCamera {
         return offset.multiply(Math.min(.48,.72/Math.max(.001,offset.length())));
     }
 
+    static Frame rift(float t,float axis,int side,float avoid,Vec3d actor,Vec3d foe,
+                      Vec3d lag,double height,double width,double tangent,double aspect,float strength) {
+        float load=ease(t/14)-ease((t-14)/3), burst=ease((t-14)/4)-ease((t-18)/10);
+        float coast=ease((t-18)/13);
+        float kick=t<17?0:(float)Math.sin(3.1*(t-17))*(1-ease((t-17)/3));
+        // From the far shoulder look along the trailing side before the blade
+        // passes behind the chest. Keep both actors in frame during the cross.
+        float flank=side>0?ease((t-14)/4)*(36+17*coast):0;
+        float yaw=axis+side*(80+strength*(-22*load+10*burst+22*coast-flank))+avoid;
+        float pitch=6+strength*(6*load-8*burst-5*coast+2*kick);
+        Vec3d center=mix(actor,foe,.5+strength*(.06*burst-.12*load-.10*coast))
+                .add(lag.multiply(.40*strength)).add(0,1.02+Math.max(0,height-2)*.27+.06*kick*strength,0);
+        double h=tangent*.81,w=h*aspect,y=Math.toRadians(yaw),p=Math.toRadians(pitch);
+        double fit=Math.max(fit(actor,2.15,.78,center,y,p,w,h),fit(foe,height,width*.5+.25,center,y,p,w,h));
+        return new Frame(center,yaw,pitch,(float)Math.max(fit,4.28+strength*(1.48*burst-.68*load-.62*coast+.11*kick)));
+    }
+
     static Frame severance(float t,float axis,int side,float avoid,Vec3d actor,Vec3d foe,
                            Vec3d lag,double height,double width,double tangent,double aspect,float strength) {
         float back=ease((t-40)/12);
@@ -113,7 +130,11 @@ final class TigerCamera {
     }
 
     static Frame transition(Frame frame,float t,Vec3d eye,float yaw,float pitch,float distance,boolean slice) {
-        float weight=ease(t/(slice?9:13))*(slice?ease((85-t)/7):ease((TestSequence.LENGTH-t)/16));
+        return transition(frame,t,eye,yaw,pitch,distance,slice,85);
+    }
+
+    static Frame transition(Frame frame,float t,Vec3d eye,float yaw,float pitch,float distance,boolean slice,int length) {
+        float weight=ease(t/(slice?9:13))*(slice?ease((length-t)/7):ease((TestSequence.LENGTH-t)/16));
         if(weight>=1)return frame;
         float angle=(float)Math.IEEEremainder(frame.yaw-yaw,360);
         return new Frame(mix(eye,frame.pivot,weight),yaw+angle*weight,

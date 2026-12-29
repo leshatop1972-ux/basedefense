@@ -20,12 +20,15 @@ public final class Severance {
     private final ServerWorld world;
     private final ItemStack blade;
     private final int slot;
-    private final SkillTimeline.Cursor hits=TIMELINE.start();
+    private final SkillTimeline.Cursor hits;
+    private final boolean rift;
     private Vec3d direction;
     boolean striking;
     private static final float[] PITCH={.86f,1.12f,.98f,1.23f,.79f,1.01f,.89f,1.18f,1.32f,.96f};
 
-    private Severance(ServerPlayerEntity p,LivingEntity e) {
+    private Severance(ServerPlayerEntity p,LivingEntity e,boolean rift) {
+        this.rift=rift;
+        hits=(rift?RIFT:TIMELINE).start();
         target=e;
         world=p.getServerWorld();
         blade=p.getMainHandStack();
@@ -38,7 +41,7 @@ public final class Severance {
         return null;
     }
 
-    static Severance start(ServerPlayerEntity p) {
+    static Severance start(ServerPlayerEntity p,boolean rift) {
         if (!KatanaCombat.holding(p)) return fail(p,"weapon");
         if (!KatanaCombat.canDraw(p) || !StrengthTest.mobile(p) || !p.isOnGround() || p.isTouchingWater())
             return fail(p,"stance");
@@ -56,12 +59,12 @@ public final class Severance {
             if (score<best) {best=score;choice=e;}
         }
         if (choice==null) return fail(p,"target");
-        Severance cast=new Severance(p,choice);
+        Severance cast=new Severance(p,choice,rift);
         if (cast.route(p,false)==null) return fail(p,"path");
         StrengthTest.plant(p,"basedefense:severance");
         p.setVelocity(Vec3d.ZERO);
         p.velocityModified=true;
-        cast.sound(p.getPos(),ModSounds.DRAW,.88f,1);
+        cast.sound(p.getPos(),rift?ModSounds.RIFT_DRAW:ModSounds.DRAW,.88f,1);
         return cast;
     }
 
@@ -82,7 +85,7 @@ public final class Severance {
     }
 
     private boolean cancel(ServerPlayerEntity p,int age,String reason) {
-        p.sendMessage(Text.translatable("skill.basedefense.severance.stop."+reason,age),true);
+        p.sendMessage(Text.translatable("skill.basedefense."+(rift?"space_rift":"severance")+".stop."+reason,age),true);
         return false;
     }
 
@@ -90,14 +93,14 @@ public final class Severance {
         if (p.getServerWorld()!=world || !StrengthTest.mobile(p)) return cancel(p,age,"stance");
         if (p.getMainHandStack()!=blade || p.getInventory().selectedSlot!=slot
                 || !KatanaCombat.holding(p) || p.isUsingItem()) return cancel(p,age,"weapon");
-        if (age>TIMELINE.hit(2*COUNT-1)) return true;
+        if (age>(rift?RIFT_HIT:TIMELINE.hit(2*COUNT-1))) return true;
         if (!target.isAlive()) return false;
         if (target.getWorld()!=world || !StrengthTest.eligible(p,target) || p.squaredDistanceTo(target)>64
                 || Math.abs(p.getY()-target.getY())>1.6) return cancel(p,age,"target");
         if (age<FIRST && target.getPos().subtract(p.getPos()).horizontalLengthSquared()>=.0064)
             direction=axis(p);
         if (age==FIRST || age==RETURN)
-            sound(p.getPos(),age==FIRST?ModSounds.PASS:ModSounds.CUT_REVERSE,1.35f,age==FIRST?1.05f:.87f);
+            sound(p.getPos(),rift?ModSounds.RIFT_PASS:age==FIRST?ModSounds.PASS:ModSounds.CUT_REVERSE,1.35f,rift?1:age==FIRST?1.05f:.87f);
         if (crosses(age)) {
             // One checked move and its first cut in the same tick. No mid-pass
             // position where a moving target or a client packet can invalidate it.
@@ -111,7 +114,7 @@ public final class Severance {
             p.setOnGround(true);
             face(p);
             StrengthTest.syncStride(p);
-            mark(p,launch,end,age<RETURN?-1:-2);
+            mark(p,launch,end,rift?-3:age<RETURN?-1:-2);
         } else face(p);
         int i=hits.poll(age);
         if (i>=0) {
@@ -122,11 +125,17 @@ public final class Severance {
             boolean landed;
             striking=true;
             try {
-                landed=target.damage(world.getDamageSources().playerAttack(p),DAMAGE);
+                landed=target.damage(world.getDamageSources().playerAttack(p),rift?RIFT_DAMAGE:DAMAGE);
             } finally {
                 striking=false;
             }
             if (landed) {
+                if (rift) {
+                    if (target.isAlive()) SkillEffects.add(target,SkillEffects.BINDING,1);
+                    mark(p,direction,center,10);
+                    sound(center,ModSounds.RIFT_BREAK,1.45f,1);
+                    return true;
+                }
                 boolean last=i==2*COUNT-1;
                 if (!last && target.isAlive()) target.setVelocity(previous.lerp(target.getVelocity(),.14));
                 if (last && target.isAlive()) SkillEffects.add(target,SkillEffects.VULNERABLE,1);

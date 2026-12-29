@@ -175,6 +175,7 @@ public final class KatanaRender {
         }
         float slice=com.lesha_top1972.basedefense.client.skill.SkillClient.sliceAge(pl.getId());
         boolean cutting=slice>=0;
+        boolean rift=com.lesha_top1972.basedefense.client.skill.SkillClient.rift(pl.getId());
         int overlay = LivingEntityRenderer.getOverlay(entity, 0f);
         if (pl instanceof AbstractClientPlayerEntity player) {
             if((cutting || st.clip==3) && !player.isInvisible())
@@ -185,10 +186,10 @@ public final class KatanaRender {
         Look lk = look(stack);
         part(lk, "saya", st.saya.p, st.saya.q, sc, true, matrices, vcp, light, overlay, false);
         part(lk, "katana", st.katana.p, st.katana.q, sc, true, matrices, vcp, light, overlay, stack.hasGlint());
-        if((st.opening>.02f || cutting && SeveranceFx.Brush.accent(slice)) && !pl.isInvisible()) {
+        if((st.opening>.02f || cutting && !rift && SeveranceFx.Brush.accent(slice)) && !pl.isInvisible()) {
             Vector3f point=st.katana.q.transform(new Vector3f(0,2.44f*sc,0)).add(st.katana.p);
-            if(cutting) SeveranceFx.glint(matrices,vcp,point,slice);
-            float[] color=cutting?new float[]{1,.5f,.12f}:lk.charge();
+            if(cutting) SeveranceFx.glint(matrices,vcp,point,slice,rift);
+            float[] color=rift?new float[]{.19f,.86f,1}:cutting?new float[]{1,.5f,.12f}:lk.charge();
             lk.fx().star(lk.fx().buffer(vcp),matrices,point,cutting?.16f+.36f*KatanaMotion.pulse(slice,11,15,17):.145f,st.opening*(cutting?1:.68f),color[0],color[1],color[2]);
         }
         if(cutting) SeveranceFx.sample(pl,st,sc,slice);
@@ -206,7 +207,7 @@ public final class KatanaRender {
         if(fade<=.01f || st.model==null || player.squaredDistanceTo(player.prevX,player.prevY,player.prevZ)<.01) return;
         var model=st.model;
         var target=buffers.getBuffer(RenderLayer.getEntityTranslucent(player.getSkinTexture()));
-        var tint=new EchoVertices(target,(int)((copper?105:54)*fade),copper);
+        var tint=new EchoVertices(target,(int)((copper?105:54)*fade),copper && !com.lesha_top1972.basedefense.client.skill.SkillClient.rift(player.getId()));
         m.push();
         m.translate(0,0,.34f+.15f*age);
         boolean left=model.leftLeg.visible,right=model.rightLeg.visible;

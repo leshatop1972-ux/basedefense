@@ -127,6 +127,9 @@ public final class SkillView {
         Vec3d lag=TigerCamera.lag(actor,foe,history[3].lerp(history[2],delta));
         var window=c.getWindow();
         double aspect=window.getFramebufferWidth()/(double)Math.max(1,window.getFramebufferHeight());
+        if (SkillClient.rift(owner.getId()))
+            return TigerCamera.rift(t,axis,side,turn,actor,foe,lag,foeHeight,foeWidth,
+                    Math.tan(Math.toRadians(c.options.getFov().getValue()*.5)),Math.max(.4,aspect),MotionStudio.cameraStrength());
         if (SkillClient.sliceAge(owner.getId())>=0) {
             return TigerCamera.severance(t,axis,side,turn,actor,foe,lag,foeHeight,foeWidth,
                     Math.tan(Math.toRadians(c.options.getFov().getValue()*.5)),Math.max(.4,aspect),MotionStudio.cameraStrength());
@@ -148,7 +151,7 @@ public final class SkillView {
         var scene=compose(MinecraftClient.getInstance(),t,delta,previousAvoidance+(avoidance-previousAvoidance)*delta);
         boolean front=saved==Perspective.THIRD_PERSON_FRONT;
         var frame=TigerCamera.transition(scene,t,eye,actor.getYaw(delta)+(front?180:0),
-                actor.getPitch(delta)*(front?-1:1),saved.isFirstPerson()?1.15f:4,SkillClient.sliceAge(actor.getId())>=0);
+                actor.getPitch(delta)*(front?-1:1),saved.isFirstPerson()?1.15f:4,SkillClient.sliceAge(actor.getId())>=0,SkillClient.rift(actor.getId())?41:85);
         var ray=new RaycastContext(eye,frame.pivot(),RaycastContext.ShapeType.VISUAL,
                 RaycastContext.FluidHandling.NONE,actor);
         var hit=actor.getWorld().raycast(ray);

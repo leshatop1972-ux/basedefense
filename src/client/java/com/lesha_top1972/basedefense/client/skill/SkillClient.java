@@ -31,7 +31,7 @@ import java.util.Map;
 public final class SkillClient {
 
     /** Текущая СД и id навыков в ячейках (приходят с сервера). */
-    public static int spirit;
+    public static int spirit,memories;
     public static final String[] SLOTS = {"", "", "", "", ""};
     static final int[] levels = new int[Skill.values().length];
     static long lockedUntil;
@@ -95,10 +95,12 @@ public final class SkillClient {
             int[] ranks = new int[levels.length];
             for (int i = 0; i < ranks.length; i++) ranks[i] = buf.readUnsignedByte();
             int remaining = buf.readVarInt();
+            int stacks=buf.readVarInt();
             client.execute(() -> {
                 System.arraycopy(ranks, 0, levels, 0, ranks.length);
                 lockedUntil = ticks + remaining;
                 spirit = v;
+                memories=stacks;
                 System.arraycopy(s, 0, SLOTS, 0, s.length);
             });
         });
@@ -106,7 +108,7 @@ public final class SkillClient {
             int id = buf.readVarInt();
             int skill = buf.readVarInt();
             int duration = buf.readVarInt();
-            boolean aimed=skill==Skill.STRENGTH_TEST.ordinal() || skill==Skill.SEVERANCE.ordinal();
+            boolean aimed=skill==Skill.STRENGTH_TEST.ordinal() || skill==Skill.SEVERANCE.ordinal() || skill==Skill.SPACE_RIFT.ordinal();
             int foe=aimed?buf.readVarInt():-1;
             var aim=foe<0?null:new net.minecraft.util.math.Vec3d(buf.readDouble(),buf.readDouble(),buf.readDouble());
             client.execute(() -> {
@@ -169,7 +171,7 @@ public final class SkillClient {
             java.util.Arrays.fill(SLOTS, "");
             java.util.Arrays.fill(levels, 0);
             lockedUntil = 0;
-            spirit = 0;
+            spirit = memories = 0;
         });
         ClientTickEvents.START_CLIENT_TICK.register(SkillClient::lockInput);
         ClientTickEvents.END_CLIENT_TICK.register(SkillClient::tick);
@@ -251,9 +253,14 @@ public final class SkillClient {
         return a==null?MotionStudio.time():Math.max(0,now()-a.start);
     }
 
+    public static boolean rift(int id) {
+        Anim a=ANIMS.get(id);
+        return a!=null && a.skill==Skill.SPACE_RIFT.ordinal() && a.released<0 && now()<a.end;
+    }
+
     public static float sliceAge(int id) {
         Anim a=ANIMS.get(id);
-        return a!=null && a.skill==Skill.SEVERANCE.ordinal() && a.released<0 && now()<a.end ? age(id) : -1;
+        return rift(id) || a!=null && a.skill==Skill.SEVERANCE.ordinal() && a.released<0 && now()<a.end ? age(id) : -1;
     }
 
     public static float cinematicAge(int id) {

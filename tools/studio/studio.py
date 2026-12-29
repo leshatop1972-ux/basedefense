@@ -40,6 +40,9 @@ def mix(take):
             cues.append((f-(15 if i in (1,2) else 18),"drive" if i==3 else "cut",[1,1.26,1.09,1,.82][i],1))
             cues.append((f,"break" if i==4 else "hit",[1.1,1.1,1.1,.76,.82][i],1))
         folder = "skill/strength_test"
+    elif take["skill"]=="space_rift":
+        folder="skill/space_rift"
+        cues=[(0,"draw",1,.88),(h[0]-3,"pass",1,1),(h[0],"break",1,1)]
     else:
         folder = "skill/severance"
         cues = [(0,"draw",1,.88),(h[0]-3,"pass",1.05,1),(h[5]-3,"reverse",.87,1)]
@@ -58,7 +61,7 @@ def mix(take):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     global OUT
-    parser.add_argument("--skill",choices=["severance","strength"],default="severance")
+    parser.add_argument("--skill",choices=["severance","strength","space_rift"],default="severance")
     parser.add_argument("--light",choices=["studio","day","night"],default="studio",
                         help="Neutral floor, bright test platform or low blue ambient light")
     parser.add_argument("--moving",action="store_true",help="Moving target in strength")
@@ -73,8 +76,8 @@ def main():
     parser.add_argument("--clean",action="store_true",help="Hide impact meshes for the optional movie")
     parser.add_argument("--direction",choices=["live","base","arc","fracture"],default="live")
     opts = parser.parse_args()
-    if opts.direction!="live" and opts.skill!="severance":
-        parser.error("These directions require severance")
+    if opts.direction!="live" and opts.skill=="strength":
+        parser.error("These directions require a katana")
     if opts.moving and opts.skill!="strength":
         parser.error("--moving requires --skill strength")
     OUT = ROOT/"build/studio"/opts.skill

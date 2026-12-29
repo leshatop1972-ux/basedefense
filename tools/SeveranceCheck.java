@@ -13,11 +13,11 @@ public final class SeveranceCheck {
         if(!ok) throw new AssertionError(label);
     }
 
-    private static Rig inspect(float[] v,float armor,float age) {
-        var r=solve(v,12,0,v[7]*DEG,v[8]*DEG,v[9]*DEG,v[10],armor,0,SeveranceMotion.opening(age));
+    private static Rig inspect(float[] v,float armor,float opening) {
+        var r=solve(v,12,0,v[7]*DEG,v[8]*DEG,v[9]*DEG,v[10],armor,0,opening);
         check(r.sword().isFinite() && r.handL().isFinite() && r.handR().isFinite(),"invalid pose");
         check(Math.abs(r.rotation().lengthSquared()-1)<.001,"orientation");
-        if (v[11]==1 && SeveranceMotion.opening(age)==0) {
+        if (v[11]==1 && opening==0) {
             check(r.sword().distance(r.saya())<.001 && Math.abs(r.rotation().dot(r.sheath()))>.9999f,"seating");
         }
         if (v[12]==1) check(r.right().distance(r.handR())<9.9f,"right grip");
@@ -76,9 +76,22 @@ public final class SeveranceCheck {
         check(skill.cooldownTicks(false)==500 && skill.spiritOnUse==5 && skill.duration==timeline.duration(),"skill");
         for(float armor:new float[]{0,.62f}) for(int i=0;i<=8500;i++) {
             float t=i*.01f;
-            try { inspect(SeveranceMotion.pose(t),armor,t); }
+            try { inspect(SeveranceMotion.pose(t),armor,SeveranceMotion.opening(t)); }
             catch(AssertionError e){throw new AssertionError("tick "+t+" armor "+armor,e);}
         }
-        System.out.println("Severance contacts and poses OK");
+        var rift=SeveranceSequence.RIFT;
+        var single=rift.start();
+        check(rift.count()==1 && rift.hit(0)==17 && SeveranceSequence.RIFT_DAMAGE==30,"single cut");
+        check(Skill.SPACE_RIFT.holdsStance() && Skill.SPACE_RIFT.spiritOnUse==15
+                && Skill.SPACE_RIFT.cooldown==500 && Skill.SPACE_RIFT.duration==rift.duration(),"rift");
+        for(int i=0;i<=rift.duration();i++){
+            check(single.poll(i)==(i==17?0:-1) && single.poll(i)==-1,"duplicate rift hit");
+        }
+        for(float armor:new float[]{0,.62f}) for(int i=0;i<=rift.duration()*100;i++){
+            float t=i*.01f;
+            try { inspect(RiftMotion.pose(t,CutDirection.LIVE),armor,RiftMotion.opening(t)); }
+            catch(AssertionError e){throw new AssertionError("rift tick "+t+" armor "+armor,e);}
+        }
+        System.out.println("Severance and Space Rift contacts and poses OK");
     }
 }

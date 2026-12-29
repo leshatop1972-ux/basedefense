@@ -3,7 +3,7 @@ import struct
 import bpy
 from mathutils import Color
 
-def ribbon(frame, samples):
+def ribbon(frame, samples, blue):
     if not samples:
         return
     # 60 Hz history. Same active phases and taper as SeveranceFx.sample / blades.
@@ -15,12 +15,13 @@ def ribbon(frame, samples):
         a,b = samples[idx]
         if prev is not None and (prev[0]-a).length<=8:
             fade = (1-(frame-idx)/10.8)**1.6
-            for f,opacity,color in ((.18,.61,0x31130b),(.72,.87,0xd34e0e),(.953,1,0xffd18a)):
+            tones=(0x0c1541,0x186fff,0x99ffff) if blue else (0x31130b,0xd34e0e,0xffd18a)
+            for f,opacity,color in ((.18,.61,tones[0]),(.72,.87,tones[1]),(.953,1,tones[2])):
                 if opacity*fade*255>=4:
                     yield (prev[0].lerp(prev[1],f),a.lerp(b,f),b,prev[1]),color,opacity*fade
         prev = (a,b)
 
-def bake(folder, frames, samples):
+def bake(folder, frames, samples, blue=False):
     mat = bpy.data.materials.new("Copper · impact")
     mat.use_nodes = True
     tree = mat.node_tree
@@ -57,7 +58,7 @@ def bake(folder, frames, samples):
                 if (r,g,b) not in palette:
                     palette[r,g,b] = tuple(Color((r/255,g/255,b/255)).from_srgb_to_scene_linear())
                 colors.extend((*palette[r,g,b],a/255))
-            for quad,rgb,opacity in ribbon(frame,samples):
+            for quad,rgb,opacity in ribbon(frame,samples,blue):
                 color = Color(tuple((rgb>>k & 255)/255 for k in (16,8,0))).from_srgb_to_scene_linear()
                 points.extend(quad)
                 colors.extend((*color,opacity)*4)

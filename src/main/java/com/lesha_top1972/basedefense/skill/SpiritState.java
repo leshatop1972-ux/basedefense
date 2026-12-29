@@ -31,6 +31,8 @@ public final class SpiritState extends PersistentState {
         return next;
     }
 
+    // The effect amplifier is byte-sized on the wire. Keep the real count separately.
+    final Map<UUID, Integer> memories = new HashMap<>();
     public final Map<UUID, Integer> value = new HashMap<>();
     public final Map<UUID, String[]> loadout = new HashMap<>();
 
@@ -52,9 +54,11 @@ public final class SpiritState extends PersistentState {
         java.util.Set<UUID> ids = new java.util.HashSet<>(value.keySet());
         ids.addAll(loadout.keySet());
         ids.addAll(levels.keySet());
+        ids.addAll(memories.keySet());
         for (UUID id : ids) {
             NbtCompound c = new NbtCompound();
             c.putUuid("id", id);
+            if (memories.containsKey(id)) c.putInt("memories",memories.get(id));
             c.putInt("v", value.getOrDefault(id, 0));
             String[] s = slots(id);
             for (int i = 0; i < SLOTS; i++) {
@@ -76,6 +80,7 @@ public final class SpiritState extends PersistentState {
         for (int i = 0; i < list.size(); i++) {
             NbtCompound c = list.getCompound(i);
             UUID id = c.getUuid("id");
+            if (c.getInt("memories")>0) st.memories.put(id,c.getInt("memories"));
             st.value.put(id, c.getInt("v"));
             String[] slots = st.slots(id);
             if (!nbt.getBoolean("skillBooks")) {

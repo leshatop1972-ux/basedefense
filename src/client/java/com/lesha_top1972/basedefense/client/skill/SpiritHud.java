@@ -56,6 +56,11 @@ final class SpiritHud {
         // Сила духа — просто цифра справа от полоски еды
         int v = SkillClient.spirit;
         ctx.drawText(c.textRenderer, Integer.toString(v), x0 + 1, h - 38, color(v), true);
+        if (SkillClient.memories>0) {
+            ctx.drawTexture(new Identifier(Basedefense.MOD_ID,"textures/mob_effect/forgotten_memories.png"),
+                    x0+24,h-40,0,0,12,12,12,12);
+            ctx.drawText(c.textRenderer,Integer.toString(SkillClient.memories),x0+38,h-38,0xff8edfff,true);
+        }
         // ячейки навыков
         for (int i = 0; i < com.lesha_top1972.basedefense.skill.SpiritState.ACTIVE; i++) {
             int x = x0 + i * 20;

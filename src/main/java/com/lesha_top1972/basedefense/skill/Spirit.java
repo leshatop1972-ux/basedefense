@@ -45,6 +45,16 @@ public final class Spirit {
 
     public static void init() {
         SkillBook.init();
+        net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DEATH.register((entity,source)->{
+            if (entity instanceof ServerPlayerEntity p) {
+                var state=SpiritState.get(p.getServer());
+                if (state.memories.remove(p.getUuid())!=null) {
+                    state.markDirty();
+                    p.removeStatusEffect(SkillEffects.MEMORIES);
+                    sync(p);
+                }
+            }
+        });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> set(handler.player,get(handler.player)));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> DAZE_UNTIL.remove(handler.player.getUuid()));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
@@ -92,6 +102,18 @@ public final class Spirit {
         sync(p);
     }
 
+    static void remember(ServerPlayerEntity p) {
+        var state=SpiritState.get(p.getServer());
+        state.memories.merge(p.getUuid(),10,(old,n)->(int)Math.min(Integer.MAX_VALUE,(long)old+n));
+        state.markDirty();
+        restoreMarker(p,state);
+    }
+
+    private static void restoreMarker(ServerPlayerEntity p,SpiritState state) {
+        if (p.isAlive() && state.memories.containsKey(p.getUuid()) && !p.hasStatusEffect(SkillEffects.MEMORIES))
+            p.addStatusEffect(new StatusEffectInstance(SkillEffects.MEMORIES,-1,0,false,false,true));
+    }
+
     public static void sync(ServerPlayerEntity p) {
         PacketByteBuf buf = PacketByteBufs.create();
         buf.writeInt(SpiritState.get(p.getServer()).value.getOrDefault(p.getUuid(), 0));
@@ -101,11 +123,18 @@ public final class Spirit {
         var state = SpiritState.get(p.getServer());
         for (Skill skill : Skill.values()) buf.writeByte(state.level(p.getUuid(), skill));
         buf.writeVarInt(SkillBook.remaining(p));
+        buf.writeVarInt(state.memories.getOrDefault(p.getUuid(),0));
+        restoreMarker(p,state);
         ServerPlayNetworking.send(p, SYNC, buf);
     }
 
     private static void tick(MinecraftServer server) {
         int now = server.getTicks();
+        if (now%20==0) {
+            var saved=SpiritState.get(server);
+            if (!saved.memories.isEmpty())
+                for (var player:server.getPlayerManager().getPlayerList()) restoreMarker(player,saved);
+        }
         if (!DAZE_UNTIL.isEmpty()) {
             Iterator<Map.Entry<UUID, Integer>> it = DAZE_UNTIL.entrySet().iterator();
             while (it.hasNext()) {

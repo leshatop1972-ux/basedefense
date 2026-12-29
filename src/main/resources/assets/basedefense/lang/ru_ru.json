@@ -1,4 +1,13 @@
 {
+  "skill.basedefense.space_rift": "Разлом пространства",
+  "effect.basedefense.forgotten_memories": "Забытые воспоминания",
+  "skill.basedefense.space_rift.stop.stance": "Разлом пространства, тик %s — Изменилась стойка или мир",
+  "skill.basedefense.space_rift.stop.weapon": "Разлом пространства, тик %s — Смена или использование оружия",
+  "skill.basedefense.space_rift.stop.target": "Разлом пространства, тик %s — Цель вне видимости или дальности",
+  "skill.basedefense.space_rift.stop.path": "Разлом пространства, тик %s — Нет опоры или свободного пути",
+  "subtitles.basedefense.space_rift.draw": "Пространство сжимается",
+  "subtitles.basedefense.space_rift.pass": "Клинок рассекает воздух",
+  "subtitles.basedefense.space_rift.break": "Звенят осколки пространства",
   "skill.basedefense.severance.stop.stance": "Разрезание, тик %s — Изменилась стойка или мир",
   "skill.basedefense.severance.stop.weapon": "Разрезание, тик %s — Смена или использование оружия",
   "skill.basedefense.severance.stop.target": "Разрезание, тик %s — Цель вне видимости или дальности",

@@ -20,7 +20,7 @@ public final class CombatScreen extends Screen {
     private static final int INK=0xff111419, BASE=0xff1c2026, RULE=0xff41464c,
             PAPER=0xfff1eee5, MUTED=0xffb4bbc1, GOLD=0xffffbc63, RED=0xffff806a;
     private static final String[] RANK={"—","I","II","III","IV"};
-    private static final String[] NAMES={"Блок","Блок-Тремор","Проверка на прочность","Разрезание"};
+    private static final String[] NAMES={"Блок","Блок-Тремор","Проверка на прочность","Разрезание","Разлом пространства"};
     private static final Identifier MARKS = new Identifier("basedefense","textures/fx/status_marks.png");
     private static final String PROVOKE="Провокация тремора расходует 10 Тремора, оглушает на 6 с и наносит 1 урона за каждую единицу Тремора-ожога.";
     private record Book(UUID token, Hand hand, String key, Skill first, Skill second) {}
@@ -94,7 +94,7 @@ public final class CombatScreen extends Screen {
     }
     private static int rank(Skill skill) { return SkillClient.levels[skill.ordinal()]; }
     private static int tint(Skill skill) {
-        return switch(skill) { case BLOCK -> GOLD; case BLOCK_TREMOR -> RED; case STRENGTH_TEST -> 0xffff9448; case SEVERANCE -> 0xffe47a35; };
+        return switch(skill) { case BLOCK -> GOLD; case BLOCK_TREMOR -> RED; case STRENGTH_TEST -> 0xffff9448; case SEVERANCE -> 0xffe47a35; case SPACE_RIFT -> 0xff77caff; };
     }
     private static void icon(DrawContext d,Skill skill,int x,int y,int size) {
         d.drawTexture(new Identifier("basedefense","textures/gui/skill/"+skill.id+".png"),
@@ -186,15 +186,15 @@ public final class CombatScreen extends Screen {
             int y=65;
             for (Skill skill:Skill.values()) {
                 if (!listed(skill)) continue;
-                boolean hover=over(22,y,212,44);
+                boolean hover=over(22,y,212,35);
                 if (focus==null) focus=skill;
-                d.fill(22,y,234,y+44,hover?RULE:INK);
-                if (focus==skill) d.fill(22,y,24,y+44,tint(skill));
-                icon(d,skill,28,y+4,36);
-                label(d,NAMES[skill.ordinal()],71,y+10,PAPER);
+                d.fill(22,y,234,y+35,hover?RULE:INK);
+                if (focus==skill) d.fill(22,y,24,y+35,tint(skill));
+                icon(d,skill,28,y+3,29);
+                label(d,NAMES[skill.ordinal()],71,y+6,PAPER);
                 int pos=java.util.Arrays.asList(SkillClient.SLOTS).indexOf(skill.id);
-                label(d,"Ур. "+RANK[rank(skill)]+(pos<0?"":"    В слоте "+(pos+1)),71,y+25,tint(skill));
-                y+=47;
+                label(d,"Ур. "+RANK[rank(skill)]+(pos<0?"":"    В слоте "+(pos+1)),71,y+21,tint(skill));
+                y+=37;
             }
             if (y==65) center(d,"Нет изученных навыков",128,139,MUTED);
             label(d,"<   Назад",24,263,over(20,252,95,28)?GOLD:PAPER);
@@ -220,7 +220,7 @@ public final class CombatScreen extends Screen {
         d.fill(x,y,x+CARD,y+2,color);
         icon(d,skill,x+6,y+6,54);
         label(d,NAMES[skill.ordinal()],x+67,y+11,PAPER);
-        label(d,(skill==Skill.STRENGTH_TEST || skill==Skill.SEVERANCE)?"АТАКА  /  СЕРИЯ":skill==Skill.BLOCK?"ЗАЩИТА":"ЗАЩИТА  /  ОТВЕТ",x+67,y+27,color);
+        label(d,skill==Skill.SPACE_RIFT?"АТАКА":(skill==Skill.STRENGTH_TEST || skill==Skill.SEVERANCE)?"АТАКА  /  СЕРИЯ":skill==Skill.BLOCK?"ЗАЩИТА":"ЗАЩИТА  /  ОТВЕТ",x+67,y+27,color);
         right(d,RANK[level],x+CARD-10,y+27,PAPER);
         label(d,"КД "+skill.cooldown/20+" с     СД "+skill.spiritOnUse,x+67,y+44,MUTED);
         label(d,"ОСОБЕННОСТИ",x+10,y+71,color);
@@ -234,6 +234,17 @@ public final class CombatScreen extends Screen {
             case BLOCK_TREMOR -> {
                 label(d,"АТАКИ  /  БАЗОВЫЙ УРОН",x+10,y+108,color);
                 row(d,x,y+121,1,10,PAPER,COUNTER_TREMOR,PROVOCATION);
+            }
+            case SPACE_RIFT -> {
+                label(d,"Любая катана",x+10,y+85,PAPER);
+                label(d,"АТАКА  /  БАЗОВЫЙ УРОН",x+10,y+108,color);
+                d.fill(x+8,y+121,x+224,y+150,INK);
+                label(d,"01",x+12,y+125,MUTED);
+                label(d,"30",x+35,y+125,GOLD);
+                label(d,"+1 Связывание",x+60,y+125,PAPER);
+                label(d,"+10 Забытые воспоминания",x+60,y+138,color);
+                if (over(x+58,y+121,164,14)) hint="Цель теряет 10% скорости за единицу.";
+                if (over(x+58,y+135,164,15)) hint="Себе при использовании. Хранятся до смерти. Пока без действия.";
             }
             case SEVERANCE -> {
                 label(d,"Любая катана",x+10,y+85,PAPER);
@@ -347,8 +358,8 @@ public final class CombatScreen extends Screen {
             int top=65;
             for (Skill skill:Skill.values()) {
                 if (!listed(skill)) continue;
-                if (over(22,top,212,44)) { focus=skill; return true; }
-                top+=47;
+                if (over(22,top,212,35)) { focus=skill; return true; }
+                top+=37;
             }
             if (focus!=null && over(260,254,216,23)) equip(slot,focus.id);
         }

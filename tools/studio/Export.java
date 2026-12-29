@@ -17,6 +17,7 @@ public final class Export {
     private final Vec3d foe,first,second;
     private final boolean armor;
     private final int side;
+    private boolean rift;
     record Take(String skill,int fps,double target,boolean armor,float scale,List<Integer> hits,List<Map<String,Object>> frames){}
     private Export(double gap,boolean armor,int side){
         if(!Double.isFinite(gap)||gap<.7||gap>7||Math.abs(side)!=1)throw new IllegalArgumentException("distance or side");
@@ -29,34 +30,36 @@ public final class Export {
     }
     // One tick of visual interpolation per server move. No collision or network simulation.
     private Vec3d position(float t){
+        if(rift)return first.multiply(smooth(t-FIRST));
         return first.multiply(smooth(t-FIRST)).add(second.subtract(first).multiply(smooth(t-RETURN)));
     }
     static float[] poseAt(Vector3f p,Quaternionf q){
         return new float[]{p.x,p.y,p.z,q.w,q.x,q.y,q.z};
     }
     private Map<String,Object> frame(float t,CutDirection art){
-        float[] v=SeveranceMotion.pose(t,art);
-        float plant=smooth(t/4)*smooth((LENGTH-t)/3);
+        float[] v=rift?RiftMotion.pose(t,art):SeveranceMotion.pose(t,art);
+        float opening=rift?RiftMotion.opening(t):SeveranceMotion.opening(t);
+        float plant=smooth(t/4)*smooth(((rift?RIFT_LENGTH:LENGTH)-t)/3);
         var step=step(v[10]*1.22f,plant,0,v[12],false);
         float hip=12+step.drop(), lean=v[7]*DEG, twist=v[8]*DEG, bank=v[9]*DEG;
-        var r=solve(v,hip,0,lean,twist,bank,step.angle(),armor?.62f:0,0,SeveranceMotion.opening(t));
-        float glance=pulse(t,22,42,48)-pulse(t,53,69,80);
+        var r=solve(v,hip,0,lean,twist,bank,step.angle(),armor?.62f:0,0,opening);
+        float glance=rift?RiftMotion.glance(t):pulse(t,22,42,48)-pulse(t,53,69,80);
         float yaw=180*smooth(t-RETURN);
         Vec3d pos=position(t);
         Map<String,Object> data=new LinkedHashMap<>();
         data.put("root",new double[]{pos.x,pos.z,yaw});
-        data.put("camera",StageAccess.camera(t,pos,position(t-3),foe,side,yaw));
-        data.put("shade",com.lesha_top1972.basedefense.client.skill.CombatShade.severance(t,1).channels());
+        data.put("camera",StageAccess.camera(t,pos,position(t-3),foe,side,yaw,rift));
+        data.put("shade",rift?com.lesha_top1972.basedefense.client.skill.CombatShade.rift(t,1).channels():com.lesha_top1972.basedefense.client.skill.CombatShade.severance(t,1).channels());
         data.put("body",poseAt(r.neck(),r.torso().getNormalizedRotation(new Quaternionf())));
         data.put("head",poseAt(r.neck(),new Quaternionf().rotateY((twist*.32f+glance*.83f)*plant)
                 .rotateX(plant*(lean*.32f-.045f))));
         data.put("katana",poseAt(r.sword(),r.rotation()));
         // Guard star uses an additive pass in the game. The blade is drawn before yaw turns.
-        float opening=SeveranceMotion.opening(t);
+
         if(opening>.02f){
             var center=r.rotation().transform(new Vector3f(0,2.44f*SCALE,0)).add(r.sword()).div(16);
             List<Float> light=new ArrayList<>(120);
-            FpFx.starGeometry(center,.16f+.36f*pulse(t,11,15,17),opening,1,.5f,.12f,
+            FpFx.starGeometry(center,.16f+.36f*pulse(t,11,15,17),opening,rift?.19f:1,rift?.86f:.5f,rift?1:.12f,
                     (a,b,c,d,dark,hot)->{
                         int index=0;
                         for(var point:new Vector3f[]{a,b,c,d}){
@@ -88,13 +91,15 @@ public final class Export {
             default -> throw new IllegalArgumentException("direction");
         };
         var stage=new Export(Double.parseDouble(args[1]),Boolean.parseBoolean(args[2]),Integer.parseInt(args[3]));
+        stage.rift=args[4].equals("space_rift");
+        var sequence=stage.rift?RIFT:TIMELINE;
         List<Integer> hits=new ArrayList<>();
-        for(int i=0;i<TIMELINE.count();i++)hits.add(TIMELINE.hit(i)*SUB);
+        for(int i=0;i<sequence.count();i++)hits.add(sequence.hit(i)*SUB);
         List<Map<String,Object>> frames=new ArrayList<>();
-        for(int i=0;i<=LENGTH*SUB;i++)frames.add(stage.frame(i/(float)SUB,art));
-        new ImpactTrack(art).write(Path.of(args[0]).resolveSibling("impact.bin"),stage.foe,stage.first,stage.second,SUB,frames);
+        for(int i=0;i<=sequence.duration()*SUB;i++)frames.add(stage.frame(i/(float)SUB,art));
+        new ImpactTrack(art).write(Path.of(args[0]).resolveSibling("impact.bin"),stage.foe,stage.first,stage.second,SUB,stage.rift,frames);
         try(var w=Files.newBufferedWriter(Path.of(args[0]))){
-            new Gson().toJson(new Take("severance",SUB*20,stage.foe.z,stage.armor,SCALE,hits,frames),w);
+            new Gson().toJson(new Take(args[4],SUB*20,stage.foe.z,stage.armor,SCALE,hits,frames),w);
         }
     }
 }

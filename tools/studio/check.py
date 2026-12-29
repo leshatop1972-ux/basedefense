@@ -46,7 +46,7 @@ def check_sound(mix,hits,tiger):
         accents.append(sum(x*x for x in block))
     if not tiger:
         assert max(levels)<1, "severance overlap"
-        assert accents[-1]>max(accents[:-1]), "lost final accent"
+        if len(hits)>1: assert accents[-1]>max(accents[:-1]), "lost final accent"
 
 def check_shade(frames,hits,tiger):
     for row in frames:
@@ -56,13 +56,13 @@ def check_shade(frames,hits,tiger):
         assert all(0<=x<=0xffffff for x in (rim,inner,tint))
     def level(f):return frames[f]["shade"][4]
     assert level(0)==level(-1)==0
-    for i in ((0,3,4) if tiger else (0,5,9)):
+    for i in ((0,3,4) if tiger else (0,) if len(hits)==1 else (0,5,9)):
         f=hits[i]
         assert level(f)>level(f-1) and level(f)>level(f+1)
     if tiger:
         assert level(hits[1])==level(hits[2])==0
     else:
-        assert frames[45]["shade"][1]>0 and level(69)==0
+        assert frames[45]["shade"][1]>0 and level(81 if len(hits)==1 else 69)==0
         assert len(frames[45]["star"])==120 and all("star" not in f for f in frames[51:])
 
 def check(skill):
@@ -70,10 +70,11 @@ def check(skill):
     take = json.loads((out/"take.json").read_text())
     frames = take["frames"]
     tiger = skill=="strength"
+    rift = skill=="space_rift"
     hits = take["hits"]
     assert take["skill"]==skill and take["fps"]==60
-    assert len(frames)==(532 if tiger else 256)
-    assert hits==([144,186,222,312,441] if tiger else [51,69,87,105,123,144,162,180,198,216])
+    assert len(frames)==(532 if tiger else 124 if rift else 256)
+    assert hits==([144,186,222,312,441] if tiger else [51] if rift else [51,69,87,105,123,144,162,180,198,216])
     parts = ("body","head","cleaver") if tiger else ("body","head","katana","saya")
     for i,row in enumerate(frames):
         assert all(math.isfinite(x) for v in row.values() for x in (v if isinstance(v,list) else [v]))
@@ -87,6 +88,13 @@ def check(skill):
             if i in hits:
                 assert math.dist(row["foe"][:2],(x,z))<3.65
                 assert abs(row["foe"][2]-yaw-180)<.001
+            continue
+        if rift:
+            start=hits[0]
+            assert yaw==0
+            if i<=start-3: assert z==0
+            if i>=start: assert z==frames[start]["root"][1] and z>take["target"]
+            if i in (0,len(frames)-1): assert math.dist(row["katana"],row["saya"])<1e-5
             continue
         start,back = hits[::5]
         if i<=start-3:
@@ -108,13 +116,16 @@ def check(skill):
             assert len(buf)==n*64
             for color,*coords in struct.iter_unpack(">I3f",buf):
                 if not tiger and len(counts)<=start:
-                    assert 28<=len(counts)-1<=50 and abs(coords[1])<2.4
+                    assert (18 if rift else 28)<=len(counts)-1<=50 and abs(coords[1])<2.4
                 assert (tiger or color>>24) and all(abs(c)<50 for c in coords)
         assert not file.read(1)
     assert all(counts[i]>0 for i in hits)
     if tiger:
         assert counts[hits[-1]+36]>0 and not any(counts[hits[-1]+45:])
         assert frames[hits[1]]["root"][0]<frames[hits[2]]["root"][0]
+    elif rift:
+        assert not any(counts[:18]) and 0<counts[36]<counts[start]
+        assert counts[start+54]>0 and not any(counts[start+63:])
     else:
         # Guard flash dies before contact. Final debris outlives the stance.
         assert not any(counts[:28]) and 0<counts[45]<counts[start]
@@ -129,7 +140,7 @@ def check(skill):
     for i,row in enumerate(measures):
         assert int(row["frame"])==i and math.isfinite(float(row["tip_speed"]))
         assert all(0<=float(row[k])<=1 for k in ("Action","Side","Reverse","Overhead"))
-    windows=([(f"Удар {j+1}",f-5,f+5) for j,f in enumerate(hits)] if tiger else [
+    windows=([(f"Удар {j+1}",f-5,f+5) for j,f in enumerate(hits)] if tiger else [("Разлом",48,56),("Выход",57,90)] if rift else [
         ("Рывок",start-3,start+4),("Верхняя стойка",hits[1],hits[4]),
         ("Возврат",back-3,back+7),("Боковая стойка",hits[6],hits[9])])
     visibility(measures,windows)
@@ -141,7 +152,7 @@ def check(skill):
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--skill",choices=["severance","strength","all"],default="severance")
+    parser.add_argument("--skill",choices=["severance","strength","space_rift","all"],default="severance")
     args=parser.parse_args()
-    for skill in (["severance","strength"] if args.skill=="all" else [args.skill]):
+    for skill in (["severance","strength","space_rift"] if args.skill=="all" else [args.skill]):
         check(skill)

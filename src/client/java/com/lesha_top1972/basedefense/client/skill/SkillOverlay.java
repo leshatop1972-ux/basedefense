@@ -43,7 +43,7 @@ final class SkillOverlay {
         float time = c.player.age + tickDelta;
         float slice=SkillClient.sliceAge(c.player.getId());
         if(slice>=0 && c.currentScreen==null && c.getCameraEntity()==c.player){
-            shade(ctx,w,h,CombatShade.severance(slice,Math.min(1,MotionStudio.cameraStrength())));
+            shade(ctx,w,h,SkillClient.rift(c.player.getId())?CombatShade.rift(slice,Math.min(1,MotionStudio.cameraStrength())):CombatShade.severance(slice,Math.min(1,MotionStudio.cameraStrength())));
         }
         float age=SkillClient.testAge(c.player.getId());
         if(age>=0 && c.currentScreen==null)shade(ctx,w,h,CombatShade.strength(age));

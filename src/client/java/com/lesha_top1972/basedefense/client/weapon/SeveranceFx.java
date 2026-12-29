@@ -24,7 +24,7 @@ final class SeveranceFx {
     record Mark(int stage,Vec3d a,Vec3d b,float height,float birth,int seed) {}
     private static Vec3d point(PacketByteBuf b){return new Vec3d(b.readDouble(),b.readDouble(),b.readDouble());}
 
-    private record Edge(float time,Vec3d heel,Vec3d tip) {}
+    private record Edge(float time,Vec3d heel,Vec3d tip,boolean blue) {}
     private static final HashMap<Integer,ArrayDeque<Edge>> ribbons=new HashMap<>();
     private static void bind(ClientWorld w){
         if(world!=w){marks.clear();ribbons.clear();world=w;}
@@ -47,7 +47,7 @@ final class SeveranceFx {
         Vec3d heel=worldPoint(state,anim.trailBase,sc,origin,angle);
         Vec3d tip=worldPoint(state,anim.trailTip,sc,origin,angle);
         if(prev!=null && (now-prev.time>1.75 || prev.heel.squaredDistanceTo(heel)>64))path.clear();
-        path.addLast(new Edge(now,heel,tip));
+        path.addLast(new Edge(now,heel,tip,com.lesha_top1972.basedefense.client.skill.SkillClient.rift(p.getId())));
     }
 
     private static Vec3d worldPoint(KatanaClient.State st,float[] point,float sc,Vec3d origin,float angle){
@@ -65,9 +65,9 @@ final class SeveranceFx {
                 Vec3d a=edge.heel.subtract(eye),b=edge.tip.subtract(eye);
                 if(base!=null){
                     double f=Math.pow(1-(now-edge.time)/3.6,1.6);
-                    brush.quad(base.lerp(tip,.18),a.lerp(b,.18),b,tip,.61*f,0x31130b);
-                    brush.quad(base.lerp(tip,.72),a.lerp(b,.72),b,tip,.87*f,0xd34e0e);
-                    brush.quad(base.lerp(tip,.953),a.lerp(b,.953),b,tip,f,0xffd18a);
+                    brush.quad(base.lerp(tip,.18),a.lerp(b,.18),b,tip,.61*f,edge.blue?0x0c1541:0x31130b);
+                    brush.quad(base.lerp(tip,.72),a.lerp(b,.72),b,tip,.87*f,edge.blue?0x186fff:0xd34e0e);
+                    brush.quad(base.lerp(tip,.953),a.lerp(b,.953),b,tip,f,edge.blue?0x99ffff:0xffd18a);
                 }
                 base=a;tip=b;
             }
@@ -80,7 +80,7 @@ final class SeveranceFx {
             float height=b.readFloat();
             Vec3d from=point(b),to=point(b);
             client.execute(()->{
-                if(client.getNetworkHandler()!=handler || client.world==null || stage< -2 || stage>9)return;
+                if(client.getNetworkHandler()!=handler || client.world==null || stage< -3 || stage>10)return;
                 bind(client.world);
                 if(marks.size()>=48)marks.removeFirst();
                 marks.add(new Mark(stage,from,to,height,KatanaClient.now(),actor*31+stage));
@@ -104,10 +104,11 @@ final class SeveranceFx {
         }
     }
 
-    static void glint(MatrixStack matrices,VertexConsumerProvider buffers,Vector3f point,float age){
-        if(!Brush.accent(age))return;
+    static void glint(MatrixStack matrices,VertexConsumerProvider buffers,Vector3f point,float age,boolean rift){
+        if(!rift && !Brush.accent(age))return;
         var brush=new RenderBrush(matrices,buffers.getBuffer(RenderLayer.getEntityTranslucentEmissive(WHITE)));
-        brush.drawGuard(new Vec3d(point.x,point.y,point.z),age);
+        if(rift)brush.gather(new Vec3d(point.x,point.y,point.z),age);
+        else brush.drawGuard(new Vec3d(point.x,point.y,point.z),age);
     }
 
     private record RenderBrush(MatrixStack matrices,VertexConsumer vertices) implements Brush {
@@ -131,7 +132,7 @@ final class SeveranceFx {
     }
 
     /** Both the live renderer and offline studio consume these exact world-space quads. */
-    interface Brush extends ImpactArt {
+    interface Brush extends RiftArt {
         default CutDirection direction(){return CutDirection.LIVE;}
         Ink COPPER=new Ink(0x130c11,0x812607,0xff740d,0xfff5b9);
         Ink WHITE_HEAT=new Ink(0x10090d,0xa43309,0xffae32,0xfffefa);
@@ -159,8 +160,10 @@ final class SeveranceFx {
             }
         }
 
-        static double life(int stage){return stage==9?22:stage<0?11:13;}
+        static double life(int stage){return stage==-3?15:stage==10?21:stage==9?22:stage<0?11:13;}
         default void draw(Mark m,Vec3d eye,double t){
+            if(m.stage==-3){seam(m.a.subtract(eye),m.b.subtract(eye),t,direction());return;}
+            if(m.stage==10){shatter(m.b.subtract(eye),m.a,t,m.height,m.seed,direction());return;}
             boolean dash=m.stage<0,end=m.stage==9;
             double life=life(m.stage);
             Vec3d dir=dash?m.b.subtract(m.a).normalize():m.a;

@@ -271,7 +271,7 @@ cams = [bpy.data.objects[n] for n in ("Action","Side","Reverse","Overhead")]
 # The cleaver starts with three 24-quad bands before its bevel.
 bevel = fittings[model_id][288:] if strength else fittings[model_id][:192]
 samples = measure(scene,folder,parts[model_id],bevel,boxes,cams,trail)
-bake(folder,frames,samples)
+bake(folder,frames,samples,take["skill"]=="space_rift")
 from shade import install
 install(scene,frames)
 

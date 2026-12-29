@@ -159,8 +159,8 @@ public final class Skills {
             return;
         }
         Active cast = new Active(skill, now, now + skill.duration);
-        if (skill == Skill.SEVERANCE) {
-            cast.slice = Severance.start(p);
+        if (skill == Skill.SEVERANCE || skill == Skill.SPACE_RIFT) {
+            cast.slice = Severance.start(p,skill == Skill.SPACE_RIFT);
             if (cast.slice == null) return;
         }
         if (skill == Skill.STRENGTH_TEST) {
@@ -170,6 +170,7 @@ public final class Skills {
         int duration = skill.cooldownTicks(FAST_CD.contains(p.getUuid()));
         cds.put(skill, now + duration);
         ACTIVE.put(p.getUuid(), cast);
+        if (skill == Skill.SPACE_RIFT) Spirit.remember(p);
         if (skill.spiritOnUse != 0) {
             cast.pendingDaze=skill.spiritOnUse<0 && Spirit.get(p)+skill.spiritOnUse<Spirit.DAZE_BELOW;
             Spirit.add(p, skill.spiritOnUse);
@@ -285,7 +286,7 @@ public final class Skills {
         buf.writeVarInt(actor.getId());
         buf.writeVarInt(ordinal);
         buf.writeVarInt(remaining);
-        if (ordinal==Skill.SEVERANCE.ordinal()) {
+        if (ordinal==Skill.SEVERANCE.ordinal() || ordinal==Skill.SPACE_RIFT.ordinal()) {
             var target=active(actor).slice.target;
             buf.writeVarInt(target.getId());
             buf.writeDouble(target.getX()).writeDouble(target.getY()).writeDouble(target.getZ());

@@ -29,6 +29,9 @@ public final class SkillEffects {
     public static final int DURATION = 500;
     public static final int MAX_STACKS = 10;
 
+    public static final StatusEffect MEMORIES = reg("forgotten_memories",
+            new MarkerEffect(StatusEffectCategory.NEUTRAL, 0x498FFF));
+
     /** +10% наносимого урона за стак. */
     public static final StatusEffect DAMAGE_UP = reg("damage_up", new Fx(StatusEffectCategory.BENEFICIAL, 0xE0553A));
     /** Скорость −15%, быстрее голод, лечение −30% (за стак). Лёгкая тёмная дымка на экране. */
@@ -93,6 +96,8 @@ public final class SkillEffects {
 
     /** Сколько стаков эффекта на сущности (0 — нет). */
     public static int stacks(LivingEntity e, StatusEffect effect) {
+        if (effect==MEMORIES && e instanceof net.minecraft.server.network.ServerPlayerEntity p)
+            return SpiritState.get(p.getServer()).memories.getOrDefault(p.getUuid(),0);
         StatusEffectInstance cur = e.getStatusEffect(effect);
         return cur == null ? 0 : cur.getAmplifier() + 1;
     }

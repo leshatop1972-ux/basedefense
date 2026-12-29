@@ -1,4 +1,13 @@
 {
+  "skill.basedefense.space_rift": "Space Rift",
+  "effect.basedefense.forgotten_memories": "Forgotten Memories",
+  "skill.basedefense.space_rift.stop.stance": "Space Rift, tick %s — Stance or world changed",
+  "skill.basedefense.space_rift.stop.weapon": "Space Rift, tick %s — Weapon changed or in use",
+  "skill.basedefense.space_rift.stop.target": "Space Rift, tick %s — Target out of sight or range",
+  "skill.basedefense.space_rift.stop.path": "Space Rift, tick %s — Missing footing or blocked path",
+  "subtitles.basedefense.space_rift.draw": "Space contracts",
+  "subtitles.basedefense.space_rift.pass": "Blade cuts the air",
+  "subtitles.basedefense.space_rift.break": "Space shatters",
   "skill.basedefense.severance.stop.stance": "Severance, tick %s — Stance or world changed",
   "skill.basedefense.severance.stop.weapon": "Severance, tick %s — Weapon changed or in use",
   "skill.basedefense.severance.stop.target": "Severance, tick %s — Target out of sight or range",
