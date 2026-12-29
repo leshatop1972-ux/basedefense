@@ -22,6 +22,7 @@ public final class Severance {
     private final int slot;
     private final SkillTimeline.Cursor hits=TIMELINE.start();
     private Vec3d direction,launch;
+    boolean striking;
     private static final float[] PITCH={.86f,1.12f,.98f,1.23f,.79f,1.01f,.89f,1.18f,1.32f,.96f};
 
     private Severance(ServerPlayerEntity p,LivingEntity e) {
@@ -113,7 +114,14 @@ public final class Severance {
             int before=target.timeUntilRegen;
             target.timeUntilRegen=0;
             Vec3d previous=target.getVelocity();
-            if (target.damage(world.getDamageSources().playerAttack(p),DAMAGE)) {
+            boolean landed;
+            striking=true;
+            try {
+                landed=target.damage(world.getDamageSources().playerAttack(p),DAMAGE);
+            } finally {
+                striking=false;
+            }
+            if (landed) {
                 boolean last=i==2*COUNT-1;
                 if (!last && target.isAlive()) target.setVelocity(previous.lerp(target.getVelocity(),.14));
                 if (last && target.isAlive()) SkillEffects.add(target,SkillEffects.VULNERABLE,1);

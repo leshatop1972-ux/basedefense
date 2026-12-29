@@ -48,11 +48,13 @@ public final class SkillHooks {
         return s > 0 ? amount * Math.max(0f, 1f - OPPRESSION_HEAL * s) : amount;
     }
 
-    /** Оглушение запрещает урон, кроме удара уже начатой «Проверки на прочность». */
+    /** Оглушение запрещает урон, кроме самого попадания уже начатой устойчивой серии. */
     public static boolean attackerDazed(Entity attacker) {
         if (!(attacker instanceof LivingEntity le) || !SkillEffects.isDazed(le)) return false;
         // Only the committed strike and its tremor burst can resolve through a new daze.
         Skills.Active cast = Skills.active(attacker);
-        return cast == null || cast.test == null || !cast.test.striking;
+        if (cast == null) return true;
+        if (cast.slice != null) return !cast.slice.striking;
+        return cast.test == null || !cast.test.striking;
     }
 }

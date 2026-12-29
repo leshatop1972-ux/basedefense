@@ -71,7 +71,9 @@ public final class SkillClient {
         StrengthTest.setLocalBrace(player -> {
             if (player != MinecraftClient.getInstance().player) return false;
             Anim a = ANIMS.get(player.getId());
-            return a != null && a.skill == Skill.STRENGTH_TEST.ordinal() && a.released < 0 && ticks < a.end;
+            if (a == null || a.released >= 0 || ticks >= a.end) return false;
+            Skill skill = Skill.byOrdinal(a.skill);
+            return skill != null && skill.holdsStance();
         });
         CombatScreen.initNetwork();
         SkillRig.init();

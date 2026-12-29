@@ -240,9 +240,9 @@ public final class Skills {
         for (UUID id : new ArrayList<>(ACTIVE.keySet())) {
             Active a = ACTIVE.get(id);
             ServerPlayerEntity p = server.getPlayerManager().getPlayer(id);
-            // Control effects still prevent activation. Once committed, finish the cleaver sequence.
+            // Control effects still prevent activation. Once committed, finish the braced sequence.
             if (a == null || p == null || !p.isAlive() || p.isSpectator()
-                    || (a.test == null && (SkillEffects.isDazed(p) || ModEffects.isFrozen(p) || ModEffects.isStunned(p)))) {
+                    || (!a.skill.holdsStance() && (SkillEffects.isDazed(p) || ModEffects.isFrozen(p) || ModEffects.isStunned(p)))) {
                 end(server, id);
                 continue;
             }

@@ -1,6 +1,9 @@
 package com.lesha_top1972.basedefense.client.weapon;
 
 import org.joml.Vector3f;
+import com.lesha_top1972.basedefense.skill.Skill;
+import com.lesha_top1972.basedefense.skill.TestSequence;
+import net.minecraft.util.math.Vec3d;
 import static com.lesha_top1972.basedefense.client.weapon.KatanaMotion.*;
 
 /** Headless centreline tests in model coordinates. Does not approximate custom armour meshes. */
@@ -42,7 +45,15 @@ public final class SeveranceCheck {
             while((hit=cursor.poll(tick))>=0) check(hit==count++,"duplicate or missing hit");
         }
         check(count==10 && count*com.lesha_top1972.basedefense.skill.SeveranceSequence.DAMAGE==30,"damage");
-        var skill=com.lesha_top1972.basedefense.skill.Skill.SEVERANCE;
+        var skill=Skill.SEVERANCE;
+        check(skill.holdsStance() && Skill.STRENGTH_TEST.holdsStance(),"series interrupted by hit");
+        check(!Skill.BLOCK.holdsStance() && !Skill.BLOCK_TREMOR.holdsStance(),"defensive skills changed");
+        for(int tick=0;tick<skill.duration;tick++) {
+            Vec3d impulse=new Vec3d(Math.cos(tick),.4,Math.sin(tick));
+            Vec3d motion=skill.holdsStance()?TestSequence.grounded(impulse):impulse;
+            check(motion.equals(Vec3d.ZERO),"knockback at tick "+tick);
+        }
+        check(TestSequence.grounded(new Vec3d(.2,-.08,.4)).equals(new Vec3d(0,-.08,0)),"gravity");
         check(skill.cooldownTicks(false)==500 && skill.spiritOnUse==5 && skill.duration==timeline.duration(),"skill");
         for(float armor:new float[]{0,.62f}) for(int i=0;i<=8500;i++) {
             float t=i*.01f;

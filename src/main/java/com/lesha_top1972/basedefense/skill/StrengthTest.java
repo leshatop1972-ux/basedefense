@@ -41,7 +41,10 @@ public final class StrengthTest {
 
     public static boolean braced(LivingEntity entity) {
         if (!(entity instanceof PlayerEntity player)) return false;
-        if (player instanceof ServerPlayerEntity) return Skills.isActive(player, Skill.STRENGTH_TEST);
+        if (player instanceof ServerPlayerEntity) {
+            Skills.Active cast = Skills.active(player);
+            return cast != null && cast.skill.holdsStance();
+        }
         return localBrace.test(player);
     }
 

@@ -30,6 +30,11 @@ public enum Skill {
         this.color = color;
     }
 
+    /** Уже начатая серия сохраняет опору и продолжается при получении удара. */
+    public boolean holdsStance() {
+        return this == STRENGTH_TEST || this == SEVERANCE;
+    }
+
     public boolean passive() { return false; }
 
     public int cooldownTicks(boolean fast) {
