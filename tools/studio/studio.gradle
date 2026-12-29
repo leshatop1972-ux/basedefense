@@ -1,0 +1,20 @@
+// Optional init script. Keep the studio out of the mod jar and normal builds.
+gradle.projectsEvaluated {
+    def project = gradle.rootProject
+    def sets = project.sourceSets
+    def classes = project.layout.buildDirectory.dir('studio/classes')
+    def compile = project.tasks.register('compileStudio', JavaCompile) {
+        dependsOn 'clientClasses'
+        source project.fileTree('tools/studio') { include '*.java'; exclude 'Compile.java' }
+        classpath = sets.main.output + sets.client.output + sets.client.compileClasspath
+        destinationDirectory.set(classes)
+        options.release.set(17)
+        options.compilerArgs.add('-proc:none')
+    }
+    project.tasks.register('studioTake', JavaExec) {
+        dependsOn compile
+        classpath = project.files(classes) + sets.main.output + sets.client.output + sets.client.runtimeClasspath
+        mainClass.set('com.lesha_top1972.basedefense.client.weapon.Export')
+        args(new groovy.json.JsonSlurper().parseText(project.property('studioArgs')))
+    }
+}

@@ -19,11 +19,9 @@ import org.joml.Vector3f;
 /** The wake spans the actual step. Interrupts cannot spawn predicted hits. */
 final class SeveranceFx {
     private static final Identifier WHITE=new Identifier("basedefense","textures/fx/skill_white.png");
-    private static final double[] TILT={.52,-.96,.13,1.22,-.36,-.73,.94,-.21,-1.15,.08};
-    private static final Vec3d UP=new Vec3d(0,1,0);
     private static final ArrayDeque<Mark> marks=new ArrayDeque<>();
     private static ClientWorld world;
-    private record Mark(int stage,Vec3d a,Vec3d b,float height,float birth,int seed) {}
+    record Mark(int stage,Vec3d a,Vec3d b,float height,float birth,int seed) {}
     private static Vec3d point(PacketByteBuf b){return new Vec3d(b.readDouble(),b.readDouble(),b.readDouble());}
 
     private record Edge(float time,Vec3d heel,Vec3d tip) {}
@@ -96,39 +94,64 @@ final class SeveranceFx {
         if(world!=ctx.world() || (marks.isEmpty() && ribbons.isEmpty()) || ctx.consumers()==null)return;
         float now=KatanaClient.now();
         Vec3d eye=ctx.camera().getPos();
-        var brush=new Brush(ctx.matrixStack(),ctx.consumers().getBuffer(RenderLayer.getEntityTranslucentEmissive(WHITE)));
+        var brush=new RenderBrush(ctx.matrixStack(),ctx.consumers().getBuffer(RenderLayer.getEntityTranslucentEmissive(WHITE)));
         blades(brush,eye,now);
         for(var it=marks.iterator();it.hasNext();){
             Mark m=it.next();
             double t=Math.max(0,now-m.birth);
-            boolean dash=m.stage<0, end=m.stage==9;
-            double life=end?22:dash?11:13;
-            if(t>=life){it.remove();continue;}
-            if(eye.squaredDistanceTo(m.b)>48*48)continue;
+            if(t>=Brush.life(m.stage)){it.remove();continue;}
+            if(eye.squaredDistanceTo(m.b)<=48*48)brush.draw(m,eye,t);
+        }
+    }
+
+    private record RenderBrush(MatrixStack matrices,VertexConsumer vertices) implements Brush {
+        void vertex(Vec3d p,int rgb,int alpha){
+            var e=matrices.peek();
+            vertices.vertex(e.getPositionMatrix(),(float)p.x,(float)p.y,(float)p.z)
+                    .color(rgb>>16,(rgb>>8)&255,rgb&255,alpha).texture(.5f,.5f)
+                    .overlay(OverlayTexture.DEFAULT_UV).light(0xf000f0).normal(e.getNormalMatrix(),0,1,0).next();
+        }
+        public void quad(Vec3d a,Vec3d b,Vec3d c,Vec3d d,double alpha,int rgb){
+            int opacity=(int)(255*Math.min(1,alpha));
+            if(opacity<4)return;
+            vertex(a,rgb,opacity);vertex(b,rgb,opacity);vertex(c,rgb,opacity);vertex(d,rgb,opacity);
+        }
+    }
+
+    /** Both the live renderer and offline studio consume these exact world-space quads. */
+    interface Brush {
+        void quad(Vec3d a,Vec3d b,Vec3d c,Vec3d d,double alpha,int rgb);
+        double[] TILT={.52,-.96,.13,1.22,-.36,-.73,.94,-.21,-1.15,.08};
+        Vec3d UP=new Vec3d(0,1,0);
+
+        static double life(int stage){return stage==9?22:stage<0?11:13;}
+        default void draw(Mark m,Vec3d eye,double t){
+            boolean dash=m.stage<0,end=m.stage==9;
+            double life=life(m.stage);
             Vec3d dir=dash?m.b.subtract(m.a).normalize():m.a;
             Vec3d side=dir.crossProduct(UP).normalize();
             double scale=Math.max(.74,Math.min(1.55,m.height*.54));
             double fade=1-t/life;
             if(dash){
                 double half=m.a.distanceTo(m.b)*.5;
-                Vec3d mid=m.a.lerp(m.b,.5).subtract(eye);
+                Vec3d mid=m.a.add(m.b).multiply(.5).subtract(eye);
                 boolean back=m.stage==-2;
                 // The initial jet climbs with the edge. The return fans down to the boots.
                 Vec3d axis=dir.add(0,(back?-.55:.62)/(half+.8),0);
                 Vec3d wake=mid.add(0,1.04,0);
-                brush.cut(wake,axis,UP,side,half+1.35,(back?1:-1)*.54,.54*fade,fade);
+                cut(wake,axis,UP,side,half+1.35,(back?1:-1)*.54,.54*fade,fade);
                 for(int j=0;j<9;j++){
                     double n=(j-4)*.19;
                     Vec3d at=wake.add(side.multiply(n)).add(0,n*(1+t*.08),0);
-                    brush.line(at,axis,UP,(half+.95)*(1+.21*Math.sin(j*31)),(.016+.022*(j%3))*fade,
+                    line(at,axis,UP,(half+.95)*(1+.21*Math.sin(j*31)),(.016+.022*(j%3))*fade,
                             fade,j%3==0?0x29110d:0xffad46);
                 }
                 for(int j=-1;j<=1;j+=2){
                     Vec3d ground=mid.add(0,.072,0).add(side.multiply(j*(.22+t*.105)));
-                    brush.cut(ground,dir,side,UP,half+.32,j*.49,.12*fade,fade);
+                    cut(ground,dir,side,UP,half+.32,j*.49,.12*fade,fade);
                 }
-                brush.spray(mid.add(0,.18,0),dir,UP,side,t,fade,m.seed,42,half);
-                continue;
+                spray(mid.add(0,.18,0),dir,UP,side,t,fade,m.seed,42,half);
+                return;
             }
             int i=m.stage;
             boolean heavy=i==4 || end;
@@ -143,21 +166,21 @@ final class SeveranceFx {
             double width=(end?.7:heavy?.48:.32)*force;
             // Bias the ink plane to both faces so a large victim cannot hide the cut.
             double bend=sign*(end?.05:i%3==0?.63:.20);
-            brush.cut(center,axis,normal,side,half,bend,width,fade);
+            cut(center,axis,normal,side,half,bend,width,fade);
             for(int j=-1;j<=1;j+=2){
                 Vec3d at=center.add(side.multiply(j*scale*.48)).add(normal.multiply(j*(.16+.024*t)));
-                brush.cut(at,axis,normal,side,half*.83,bend*.67,width*.26,fade*.88);
+                cut(at,axis,normal,side,half*.83,bend*.67,width*.26,fade*.88);
             }
             if(i==2 || i==4 || i==7 || i==8 || end){
-                brush.crescent(center,dir,side,scale,t,sign,force);
-                if(heavy)brush.crescent(center,dir,side,scale*1.28,t,-sign,force);
+                crescent(center,dir,side,scale,t,sign,force);
+                if(heavy)crescent(center,dir,side,scale*1.28,t,-sign,force);
             }
             if(end){
                 for(int j=-1;j<=1;j+=2){
                     double r=Math.max(0,t-(j+1)*.64);
                     if(r<=0)continue;
                     Vec3d diagonal=dir.add(0,j*.81,0).normalize();
-                    brush.cut(center,diagonal,UP.add(dir.multiply(-j*.81)).normalize(),side,
+                    cut(center,diagonal,UP.add(dir.multiply(-j*.81)).normalize(),side,
                             Math.min(1,.32+r*.43)*3.18*scale,j*.13,width*.54,fade);
                 }
             }
@@ -165,33 +188,20 @@ final class SeveranceFx {
             if(flash>0)for(int j=0;j<7;j++){
                 double a=j*.449+i;
                 Vec3d ray=axis.multiply(Math.cos(a)).add(normal.multiply(Math.sin(a)));
-                brush.line(center.add(side.multiply(.52)),ray,ray.crossProduct(side),(.58+j%3*.36)*flash,
+                line(center.add(side.multiply(.52)),ray,ray.crossProduct(side),(.58+j%3*.36)*flash,
                         .078*flash,flash,0xffedbc);
             }
-            brush.spray(center,axis,normal,side,t,fade,m.seed,end?90:heavy?54:28,0);
+            spray(center,axis,normal,side,t,fade,m.seed,end?90:heavy?54:28,0);
         }
-    }
 
-    private record Brush(MatrixStack matrices,VertexConsumer vertices){
-        void vertex(Vec3d p,int rgb,int alpha){
-            var e=matrices.peek();
-            vertices.vertex(e.getPositionMatrix(),(float)p.x,(float)p.y,(float)p.z)
-                    .color(rgb>>16,(rgb>>8)&255,rgb&255,alpha).texture(.5f,.5f)
-                    .overlay(OverlayTexture.DEFAULT_UV).light(0xf000f0).normal(e.getNormalMatrix(),0,1,0).next();
-        }
-        void quad(Vec3d a,Vec3d b,Vec3d c,Vec3d d,double alpha,int rgb){
-            int opacity=(int)(255*Math.min(1,alpha));
-            if(opacity<4)return;
-            vertex(a,rgb,opacity);vertex(b,rgb,opacity);vertex(c,rgb,opacity);vertex(d,rgb,opacity);
-        }
-        void line(Vec3d p,Vec3d along,Vec3d across,double length,double width,double alpha,int color){
+        private void line(Vec3d p,Vec3d along,Vec3d across,double length,double width,double alpha,int color){
             Vec3d v=along.multiply(length),w=across.multiply(width);
             quad(p.subtract(v),p.add(w),p.add(v),p.subtract(w),alpha,color);
         }
         // Adjacent bands share vertices. No coplanar overpaint when translucent quads sort.
-        private static final double[] OFFSET={-1,-.52,.12,.39,.55,.66,1.24};
-        private static final int[] PIGMENT={0x200e0a,0x471608,0xc03d09,0xff921b,0xfff3cd,0xff6b09};
-        void cut(Vec3d p,Vec3d u,Vec3d v,Vec3d z,double half,double bend,double width,double alpha){
+        static final double[] OFFSET={-1,-.52,.12,.39,.55,.66,1.24};
+        static final int[] PIGMENT={0x200e0a,0x471608,0xc03d09,0xff921b,0xfff3cd,0xff6b09};
+        private void cut(Vec3d p,Vec3d u,Vec3d v,Vec3d z,double half,double bend,double width,double alpha){
             if(width<.009)return;
             Vec3d prev=p.subtract(u.multiply(half)),edge=Vec3d.ZERO;
             for(int k=1;k<=14;k++){
@@ -207,7 +217,7 @@ final class SeveranceFx {
                 prev=next;edge=w;
             }
         }
-        void crescent(Vec3d p,Vec3d dir,Vec3d side,double size,double t,double sign,double alpha){
+        private void crescent(Vec3d p,Vec3d dir,Vec3d side,double size,double t,double sign,double alpha){
             Vec3d last=null,lip=null,rim=null;
             for(int j=0;j<=28;j++){
                 double f=j/28.,a=sign*(f*4.76+t*.29);
@@ -222,7 +232,7 @@ final class SeveranceFx {
                 last=q;lip=edge;rim=light;
             }
         }
-        void spray(Vec3d p,Vec3d axis,Vec3d normal,Vec3d side,double t,double fade,int seed,int count,double track){
+        private void spray(Vec3d p,Vec3d axis,Vec3d normal,Vec3d side,double t,double fade,int seed,int count,double track){
             for(int j=0;j<count;j++){
                 double a=j*2.399963+seed,b=Math.sin(a*3.71);
                 double speed=(.15+.29*Math.abs(b))*(count>60?1.42:1);

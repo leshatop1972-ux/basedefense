@@ -1,0 +1,70 @@
+package com.lesha_top1972.basedefense.client.weapon;
+
+import com.google.gson.Gson;
+import com.lesha_top1972.basedefense.client.skill.StageAccess;
+import net.minecraft.util.math.Vec3d;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import java.nio.file.*;
+import java.util.*;
+import static com.lesha_top1972.basedefense.client.weapon.KatanaMotion.*;
+import static com.lesha_top1972.basedefense.skill.SeveranceSequence.*;
+
+/** Fixed target and level floor. Time in game ticks, positions in model pixels under root. */
+public final class Export {
+    private static final int SUB=3;
+    private final Vec3d foe,first,second;
+    private final boolean armor;
+    private final int side;
+    private record Take(int fps,double target,boolean armor,float scale,List<Integer> hits,List<Map<String,Object>> frames){}
+    private Export(double gap,boolean armor,int side){
+        if(!Double.isFinite(gap)||gap<.7||gap>7||Math.abs(side)!=1)throw new IllegalArgumentException("distance or side");
+        this.armor=armor;
+        this.side=side;
+        foe=new Vec3d(0,0,gap);
+        var pass=Objects.requireNonNull(plan(Vec3d.ZERO,foe,.6,new Vec3d(0,0,1)));
+        first=pass.step();
+        second=first.add(Objects.requireNonNull(plan(first,foe,.6,pass.axis().negate())).step());
+    }
+    // One tick of visual interpolation per server move. No collision or network simulation.
+    private Vec3d position(float t){
+        return first.multiply(smooth(t-FIRST)).add(second.subtract(first).multiply(smooth(t-RETURN)));
+    }
+    private static float[] poseAt(Vector3f p,Quaternionf q){
+        return new float[]{p.x,p.y,p.z,q.w,q.x,q.y,q.z};
+    }
+    private Map<String,Object> frame(float t){
+        float[] v=SeveranceMotion.pose(t);
+        float plant=smooth(t/4)*smooth((LENGTH-t)/3);
+        var step=step(v[10]*1.22f,plant,0,v[12],false);
+        float hip=12+step.drop(), lean=v[7]*DEG, twist=v[8]*DEG, bank=v[9]*DEG;
+        var r=solve(v,hip,0,lean,twist,bank,step.angle(),armor?.62f:0,0,SeveranceMotion.opening(t));
+        float glance=pulse(t,22,42,48)-pulse(t,53,69,80);
+        float yaw=180*smooth(t-RETURN);
+        Vec3d pos=position(t);
+        Map<String,Object> data=new LinkedHashMap<>();
+        data.put("root",new double[]{pos.z,yaw});
+        data.put("camera",StageAccess.camera(t,pos,position(t-3),foe,side,yaw));
+        data.put("body",poseAt(r.neck(),r.torso().getNormalizedRotation(new Quaternionf())));
+        data.put("head",poseAt(r.neck(),new Quaternionf().rotateY((twist*.32f+glance*.83f)*plant)
+                .rotateX(plant*(lean*.32f-.045f))));
+        data.put("katana",poseAt(r.sword(),r.rotation()));
+        data.put("saya",poseAt(r.saya(),r.sheath()));
+        float roll=v[12]*v[6]*.003f;
+        data.put("right",StageAccess.arm(r.torso(),r.right(),r.handR(),-1,roll));
+        data.put("left",StageAccess.arm(r.torso(),r.left(),r.handL(),1,-roll*.6f));
+        data.put("legs",new float[]{hip,step.angle(),step.roll(),plant});
+        return data;
+    }
+    public static void main(String[] args)throws Exception{
+        var stage=new Export(Double.parseDouble(args[1]),Boolean.parseBoolean(args[2]),Integer.parseInt(args[3]));
+        new ImpactTrack().write(Path.of(args[0]).resolveSibling("impact.bin"),stage.foe,stage.first,stage.second,SUB);
+        List<Integer> hits=new ArrayList<>();
+        for(int i=0;i<TIMELINE.count();i++)hits.add(TIMELINE.hit(i)*SUB);
+        List<Map<String,Object>> frames=new ArrayList<>();
+        for(int i=0;i<=LENGTH*SUB;i++)frames.add(stage.frame(i/(float)SUB));
+        try(var w=Files.newBufferedWriter(Path.of(args[0]))){
+            new Gson().toJson(new Take(SUB*20,stage.foe.z,stage.armor,SCALE,hits,frames),w);
+        }
+    }
+}
