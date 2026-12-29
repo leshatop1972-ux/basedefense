@@ -9,6 +9,9 @@ import static com.lesha_top1972.basedefense.skill.SeveranceSequence.*;
 
 /** One deterministic ideal hit per scheduled contact. */
 final class ImpactTrack implements SeveranceFx.Brush {
+    private final CutDirection art;
+    ImpactTrack(CutDirection art){this.art=art;}
+    public CutDirection direction(){return art;}
     private QuadStream stream;
     private double[] localRoot;
     private int frame,firstHit;

@@ -15,7 +15,7 @@ def run(*args):
     subprocess.run([str(x) for x in args],cwd=ROOT,check=True)
 
 def export(opts):
-    args = [OUT/"take.json",opts.distance,str(not opts.unarmored).lower(),opts.side,opts.skill,str(opts.moving).lower()]
+    args = [OUT/"take.json",opts.distance,str(not opts.unarmored).lower(),opts.side,opts.skill,str(opts.moving).lower(),opts.direction]
     if opts.classpath:
         # Alternative for offline workers with already compiled project and mapped jars.
         target = OUT/"classes"
@@ -71,10 +71,14 @@ def main():
     parser.add_argument("--frames",help="Only render selected frame numbers, e.g. 51,90,144")
     parser.add_argument("--percent",type=int,choices=range(10,101,10),metavar="10,20,...,100",default=100)
     parser.add_argument("--clean",action="store_true",help="Hide impact meshes for the optional movie")
+    parser.add_argument("--direction",choices=["live","base","arc","fracture"],default="live")
     opts = parser.parse_args()
+    if opts.direction!="live" and opts.skill!="severance":
+        parser.error("These directions require severance")
     if opts.moving and opts.skill!="strength":
         parser.error("--moving requires --skill strength")
     OUT = ROOT/"build/studio"/opts.skill
+    if opts.direction!="live":OUT=OUT/"takes"/opts.direction
     if opts.frames and (not opts.render or not all(i.isdecimal() for i in opts.frames.split(","))):
         parser.error("--frames requires --render and comma-separated nonnegative frame numbers")
     OUT.mkdir(parents=True,exist_ok=True)

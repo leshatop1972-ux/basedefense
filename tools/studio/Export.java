@@ -34,8 +34,8 @@ public final class Export {
     static float[] poseAt(Vector3f p,Quaternionf q){
         return new float[]{p.x,p.y,p.z,q.w,q.x,q.y,q.z};
     }
-    private Map<String,Object> frame(float t){
-        float[] v=SeveranceMotion.pose(t);
+    private Map<String,Object> frame(float t,CutDirection art){
+        float[] v=SeveranceMotion.pose(t,art);
         float plant=smooth(t/4)*smooth((LENGTH-t)/3);
         var step=step(v[10]*1.22f,plant,0,v[12],false);
         float hip=12+step.drop(), lean=v[7]*DEG, twist=v[8]*DEG, bank=v[9]*DEG;
@@ -80,12 +80,19 @@ public final class Export {
                 Integer.parseInt(args[3]),Boolean.parseBoolean(args[5]),SUB);
             return;
         }
+        CutDirection art=switch(args.length>6?args[6]:"live"){
+            case "live" -> CutDirection.LIVE;
+            case "base" -> new CutDirection(0,0,0);
+            case "arc" -> new CutDirection(1,1,0);
+            case "fracture" -> new CutDirection(0,0,1);
+            default -> throw new IllegalArgumentException("direction");
+        };
         var stage=new Export(Double.parseDouble(args[1]),Boolean.parseBoolean(args[2]),Integer.parseInt(args[3]));
         List<Integer> hits=new ArrayList<>();
         for(int i=0;i<TIMELINE.count();i++)hits.add(TIMELINE.hit(i)*SUB);
         List<Map<String,Object>> frames=new ArrayList<>();
-        for(int i=0;i<=LENGTH*SUB;i++)frames.add(stage.frame(i/(float)SUB));
-        new ImpactTrack().write(Path.of(args[0]).resolveSibling("impact.bin"),stage.foe,stage.first,stage.second,SUB,frames);
+        for(int i=0;i<=LENGTH*SUB;i++)frames.add(stage.frame(i/(float)SUB,art));
+        new ImpactTrack(art).write(Path.of(args[0]).resolveSibling("impact.bin"),stage.foe,stage.first,stage.second,SUB,frames);
         try(var w=Files.newBufferedWriter(Path.of(args[0]))){
             new Gson().toJson(new Take("severance",SUB*20,stage.foe.z,stage.armor,SCALE,hits,frames),w);
         }

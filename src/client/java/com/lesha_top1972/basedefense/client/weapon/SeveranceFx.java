@@ -131,7 +131,8 @@ final class SeveranceFx {
     }
 
     /** Both the live renderer and offline studio consume these exact world-space quads. */
-    interface Brush extends InkStroke {
+    interface Brush extends ImpactArt {
+        default CutDirection direction(){return CutDirection.LIVE;}
         Ink COPPER=new Ink(0x130c11,0x812607,0xff740d,0xfff5b9);
         Ink WHITE_HEAT=new Ink(0x10090d,0xa43309,0xffae32,0xfffefa);
         void quad(Vec3d a,Vec3d b,Vec3d c,Vec3d d,double alpha,int rgb);
@@ -166,6 +167,7 @@ final class SeveranceFx {
             Vec3d side=dir.crossProduct(UP).normalize();
             double scale=Math.max(.74,Math.min(1.55,m.height*.54));
             double fade=1-t/life;
+            CutDirection art=direction();
             if(dash){
                 double half=m.a.distanceTo(m.b)*.5;
                 Vec3d mid=m.a.add(m.b).multiply(.5).subtract(eye);
@@ -187,6 +189,11 @@ final class SeveranceFx {
                     Vec3d ground=mid.add(0,.072,0).add(side.multiply(j*(.22+t*.105)));
                     stroke(COPPER,ground,dir,side,UP,half+.32,j*.49,.12*fade,fade,1,j);
                 }
+                if(art.fracture()>0){
+                    threads(WHITE_HEAT,wake,axis.negate(),UP,side,half*1.17*art.fracture(),t/6,m.seed);
+                    if(back)drift(COPPER,mid,dir,side,UP,half,t,10,m.seed);
+                    pressure(COPPER,mid.add(0,.063,0),dir,side,UP,art.fracture(),t,9,m.seed);
+                }
                 spray(mid.add(0,.18,0),dir,UP,side,t,fade,m.seed,42,half);
                 return;
             }
@@ -196,6 +203,9 @@ final class SeveranceFx {
             Vec3d axis=dir.multiply(Math.cos(angle)).add(UP.multiply(Math.sin(angle)));
             Vec3d normal=UP.multiply(Math.cos(angle)).subtract(dir.multiply(Math.sin(angle)));
             Vec3d center=m.b.subtract(eye).add(0,scale*.13*(i%3-1),0);
+            // Pull the penultimate cut into the point of impact before the last snap.
+            if(i==8)fade*=1-art.fracture()*Math.min(1,Math.max(0,(t-2)/3.65));
+            if(fade<=0)return;
             double force=fade*fade;
             double reveal=Math.min(1,.66+t*.31);
             double half=(end?4.52:heavy?3.24:i==8?1.46:2.18+.24*(i%3))*scale;
@@ -203,6 +213,20 @@ final class SeveranceFx {
             // Anchor the midpoint in the victim. Sweep the ends around that hinge.
             double bow=sign*(end?.12:i%3==0?.81:i==4?.67:.22);
             Vec3d root=center.subtract(normal.multiply(bow));
+            if((i==0 || i==5) && art.arc()>0){
+                Vec3d plane=dir.negate().add(side.multiply(.26*sign)).normalize();
+                // First arc rises high above the target. Tilt the return into
+                // depth so that it opens along the outgoing low guard.
+                Vec3d lift=i==0?UP:UP.multiply(.41).add(side.multiply(.88)).add(dir.multiply(.18));
+                Vec3d pivot=center.add(0,(i==0?.12:-.09)*scale,0);
+                sickle(COPPER,pivot,plane,lift,side,scale*(i==0?1.81:2.11),
+                        art.arc()*(i==0?.78:.51),t,i==0?7.5:5.6,i==0?-1.17:-.86);
+            }
+            if(end && art.fracture()>0){
+                drift(COPPER,center.add(0,-.71*scale,0),dir,side,UP,1.44*scale,t-1,14,m.seed);
+                pressure(WHITE_HEAT,center.add(0,-.73*scale,0),dir,side,UP,scale*art.fracture()*1.37,t-.72,12,m.seed);
+                threads(WHITE_HEAT,center,axis.negate(),normal,side,scale*5.2*art.fracture(),t/8,m.seed);
+            }
             if(end){
                 // A hairline under tension opens into a long fault. Two delayed
                 // slivers peel off in depth, leaving a dark central silhouette.

@@ -33,7 +33,27 @@ final class SeveranceMotion {
         {82,4,7,-8,146,18,90, 16,-43,-7,.16f,1,1,0},
         {85,5.45f,9.6f,-5.5f,164,12,90,1,-6,0,.09f,1,0,0}
     };
-    static float[] pose(float t){ float[] v=sample(KEYS,t);
+    static float[] pose(float t){return pose(t,CutDirection.LIVE);}
+    static float[] pose(float t,CutDirection direction){
+        float[] v=sample(KEYS,t);
+        // Load from the front knee, lift through the draw, then settle on the far leg.
+        float load=direction.lift()*pulse(t,6,15,17);
+        float rise=direction.lift()*pulse(t,17,19,23);
+        float suspend=direction.lift()*pulse(t,21,27,39);
+        v[7]+=5*load-6*rise-4*suspend;
+        v[9]-=4*load;
+        v[2]-=1.8f*rise+1.3f*suspend;
+        v[5]-=8*rise+9*suspend;
+        v[10]+=.06f*load;
+        // Return: coil without turning early. A small release at the last damage
+        // tick keeps the long hold intact and avoids inserting another swing.
+        float coil=direction.fracture()*(pulse(t,41,46,48)+pulse(t,62,70,72));
+        float release=direction.fracture()*pulse(t,71.5f,73,77);
+        v[7]+=6*coil-10*release;
+        v[8]+=t<48?4*coil:-5*coil+6*release;
+        v[2]+=1.1f*coil-1.8f*release;
+        v[5]+=6*coil-11*release;
+        v[10]+=.045f*coil;
         // Settle through the supporting leg while the blade stays in guard.
         float beat=pulse(t,23,24,27)+pulse(t,35,36,39)+pulse(t,54,55,58)+pulse(t,60,61,64);
         v[7]+=3.6f*beat;
