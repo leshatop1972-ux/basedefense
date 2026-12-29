@@ -151,7 +151,7 @@ public final class SkillView {
         var scene=compose(MinecraftClient.getInstance(),t,delta,previousAvoidance+(avoidance-previousAvoidance)*delta);
         boolean front=saved==Perspective.THIRD_PERSON_FRONT;
         var frame=TigerCamera.transition(scene,t,eye,actor.getYaw(delta)+(front?180:0),
-                actor.getPitch(delta)*(front?-1:1),saved.isFirstPerson()?1.15f:4,SkillClient.sliceAge(actor.getId())>=0,SkillClient.rift(actor.getId())?41:85);
+                actor.getPitch(delta)*(front?-1:1),saved.isFirstPerson()?1.15f:4,SkillClient.sliceAge(actor.getId())>=0,SkillClient.rift(actor.getId())?com.lesha_top1972.basedefense.skill.SeveranceSequence.RIFT_LENGTH:85);
         var ray=new RaycastContext(eye,frame.pivot(),RaycastContext.ShapeType.VISUAL,
                 RaycastContext.FluidHandling.NONE,actor);
         var hit=actor.getWorld().raycast(ray);

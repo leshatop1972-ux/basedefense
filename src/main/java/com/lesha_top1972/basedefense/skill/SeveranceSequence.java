@@ -6,7 +6,7 @@ public final class SeveranceSequence {
     private SeveranceSequence() {}
     public static final int FIRST=16, INTERVAL=6, COUNT=5, WINDOW=INTERVAL*COUNT;
     public static final int RETURN=FIRST+1+WINDOW, RELEASE=RETURN+1+WINDOW, LENGTH=RELEASE+7;
-    public static final int RIFT_LENGTH=41, RIFT_HIT=FIRST+1;
+    public static final int RIFT_LENGTH=66, RIFT_PASS=FIRST+1, RIFT_HIT=RIFT_PASS+29;
     public static final SkillTimeline RIFT=new SkillTimeline(RIFT_LENGTH,RIFT_HIT);
     public static final float RIFT_DAMAGE=30;
     public static final float DAMAGE=3;

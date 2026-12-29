@@ -43,8 +43,9 @@ public final class Export {
         var step=step(v[10]*1.22f,plant,0,v[12],false);
         float hip=12+step.drop(), lean=v[7]*DEG, twist=v[8]*DEG, bank=v[9]*DEG;
         var r=solve(v,hip,0,lean,twist,bank,step.angle(),armor?.62f:0,0,opening);
+        if(rift)r=RiftMotion.raise(r,t);
         float glance=rift?RiftMotion.glance(t):pulse(t,22,42,48)-pulse(t,53,69,80);
-        float yaw=180*smooth(t-RETURN);
+        float yaw=rift?0:180*smooth(t-RETURN);
         Vec3d pos=position(t);
         Map<String,Object> data=new LinkedHashMap<>();
         data.put("root",new double[]{pos.x,pos.z,yaw});

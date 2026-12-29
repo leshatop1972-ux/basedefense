@@ -10,7 +10,7 @@ def ribbon(frame, samples, blue):
     prev = None
     for idx in range(max(0,frame-10),frame+1):
         t = idx/3
-        if not (16.6<=t<=21 or 47<=t<=52):
+        if not (16.6<=t<=21 or not blue and 47<=t<=52):
             continue
         a,b = samples[idx]
         if prev is not None and (prev[0]-a).length<=8:

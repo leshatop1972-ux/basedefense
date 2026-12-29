@@ -5,6 +5,7 @@
   "skill.basedefense.space_rift.stop.weapon": "Space Rift, tick %s — Weapon changed or in use",
   "skill.basedefense.space_rift.stop.target": "Space Rift, tick %s — Target out of sight or range",
   "skill.basedefense.space_rift.stop.path": "Space Rift, tick %s — Missing footing or blocked path",
+  "subtitles.basedefense.space_rift.seat": "Katana slides into its scabbard",
   "subtitles.basedefense.space_rift.draw": "Space contracts",
   "subtitles.basedefense.space_rift.pass": "Blade cuts the air",
   "subtitles.basedefense.space_rift.break": "Space shatters",

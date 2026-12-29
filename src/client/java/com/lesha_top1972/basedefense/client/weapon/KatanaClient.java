@@ -722,7 +722,7 @@ public final class KatanaClient {
         float delta=MinecraftClient.getInstance().getTickDelta();
         float speed=pl.limbAnimator.getSpeed(delta);
         float plant=grounded?Math.max(st.charge,KatanaMotion.support(st.clip,age,st.incomingSupport))*(1-st.block):0;
-        if(cut>=0) plant=KatanaMotion.smooth(cut/4)*KatanaMotion.smooth(((rift?41:85)-cut)/3);
+        if(cut>=0) plant=KatanaMotion.smooth(cut/4)*KatanaMotion.smooth(((rift?com.lesha_top1972.basedefense.skill.SeveranceSequence.RIFT_LENGTH:85)-cut)/3);
         var step=KatanaMotion.step(cut>=0?v[10]*1.22f:v[10],plant,speed,grounded?v[12]:0,pl.isInSneakingPose());
         float stride=step.angle(),drop=step.drop();
         float ready=st.chargeStart<0?0:KatanaMotion.smooth((now-st.chargeStart-5)/19);
@@ -743,6 +743,7 @@ public final class KatanaClient {
         bank+=drift*.12f;
         sway*=1-plant;
         var rig=KatanaMotion.solve(v,hipY,hipZ,lean,twist,bank,stride,armor,sway,st.opening);
+        if(rift)rig=RiftMotion.raise(rig,cut);
         Vector3f neck=rig.neck();
         st.arms.pose(pm,rig.torso(),rig.right(),rig.left(),rig.handR(),rig.handL(),v[12]*v[6]*.003f);
         st.katana.set(rig.sword(),rig.rotation());

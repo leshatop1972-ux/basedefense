@@ -1,4 +1,5 @@
 {
+  "skill.space_rift.seat": {"sounds": ["basedefense:skill/space_rift/seat"], "subtitle": "subtitles.basedefense.space_rift.seat"},
   "skill.space_rift.draw": {"sounds": ["basedefense:skill/space_rift/draw"], "subtitle": "subtitles.basedefense.space_rift.draw"},
   "skill.space_rift.pass": {"sounds": ["basedefense:skill/space_rift/pass"], "subtitle": "subtitles.basedefense.space_rift.pass"},
   "skill.space_rift.break": {"sounds": ["basedefense:skill/space_rift/break"], "subtitle": "subtitles.basedefense.space_rift.break"},

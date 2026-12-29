@@ -23,6 +23,7 @@ public final class Severance {
     private final SkillTimeline.Cursor hits;
     private final boolean rift;
     private Vec3d direction;
+    private boolean crossed;
     boolean striking;
     private static final float[] PITCH={.86f,1.12f,.98f,1.23f,.79f,1.01f,.89f,1.18f,1.32f,.96f};
 
@@ -99,11 +100,12 @@ public final class Severance {
                 || Math.abs(p.getY()-target.getY())>1.6) return cancel(p,age,"target");
         if (age<FIRST && target.getPos().subtract(p.getPos()).horizontalLengthSquared()>=.0064)
             direction=axis(p);
-        if (age==FIRST || age==RETURN)
+        if (rift && age==33) sound(p.getPos(),ModSounds.RIFT_SEAT,.98f,1);
+        if (age==FIRST || (!rift && age==RETURN))
             sound(p.getPos(),rift?ModSounds.RIFT_PASS:age==FIRST?ModSounds.PASS:ModSounds.CUT_REVERSE,1.35f,rift?1:age==FIRST?1.05f:.87f);
-        if (crosses(age)) {
-            // One checked move and its first cut in the same tick. No mid-pass
-            // position where a moving target or a client packet can invalidate it.
+        if (rift ? age==RIFT_PASS : crosses(age)) {
+            // Commit the swept displacement atomically. Rift damage is
+            // dispatched later by its own cursor, only after a valid pass.
             Vec3d launch=p.getPos();
             Pass pass=route(p,age>=RETURN);
             if (pass==null) return cancel(p,age,"path");
@@ -114,8 +116,10 @@ public final class Severance {
             p.setOnGround(true);
             face(p);
             StrengthTest.syncStride(p);
+            crossed=true;
             mark(p,launch,end,rift?-3:age<RETURN?-1:-2);
         } else face(p);
+        if (rift && age>=RIFT_HIT && !crossed) return cancel(p,age,"path");
         int i=hits.poll(age);
         if (i>=0) {
             Vec3d center=target.getBoundingBox().getCenter();

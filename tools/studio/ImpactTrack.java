@@ -38,7 +38,7 @@ final class ImpactTrack implements SeveranceFx.Brush {
     void write(Path path,Vec3d foe,Vec3d first,Vec3d second,int sub,boolean rift,java.util.List<java.util.Map<String,Object>> poses)throws IOException{
         var marks=new ArrayList<SeveranceFx.Mark>();
         if(rift){
-            marks.add(new SeveranceFx.Mark(-3,Vec3d.ZERO,first,1.8f,RIFT_HIT,28));
+            marks.add(new SeveranceFx.Mark(-3,Vec3d.ZERO,first,1.8f,RIFT_PASS,28));
             marks.add(new SeveranceFx.Mark(10,new Vec3d(0,0,1),foe.add(0,.9,0),1.8f,RIFT_HIT,41));
         } else {
         marks.add(new SeveranceFx.Mark(-1,Vec3d.ZERO,first,1.8f,TIMELINE.hit(0),30));
@@ -58,14 +58,15 @@ final class ImpactTrack implements SeveranceFx.Brush {
                     if(t>=0 && t<lifeFor(m))draw(m,Vec3d.ZERO,t);
                 }
                 float age=f/(float)sub;
-                if(rift?RiftMotion.opening(age)>.02:SeveranceFx.Brush.accent(age)){
+                boolean lock=rift && RiftMotion.lock(age)>0;
+                if(rift?lock || RiftMotion.opening(age)>.02:SeveranceFx.Brush.accent(age)){
                     var frame=poses.get(f);
-                    float[] v=(float[])frame.get("katana");
+                    float[] v=(float[])frame.get(lock?"saya":"katana");
                     localRoot=(double[])frame.get("root");
                     var offset=new org.joml.Quaternionf(v[4],v[5],v[6],v[3])
                             .transform(new org.joml.Vector3f(0,2.44f*KatanaMotion.SCALE,0));
                     var guard=new Vec3d((v[0]+offset.x)/16,(v[1]+offset.y)/16,(v[2]+offset.z)/16);
-                    if(rift)gather(guard,age);else drawGuard(guard,age);
+                    if(lock)lockLight(guard,new Vec3d(offset.x,offset.y,offset.z).normalize(),age);else if(rift)gather(guard,age);else drawGuard(guard,age);
                     localRoot=null;
                 }
                 out.flushFrame();

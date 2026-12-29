@@ -42,7 +42,7 @@ def mix(take):
         folder = "skill/strength_test"
     elif take["skill"]=="space_rift":
         folder="skill/space_rift"
-        cues=[(0,"draw",1,.88),(h[0]-3,"pass",1,1),(h[0],"break",1,1)]
+        cues=[(0,"draw",1,.88),(48,"pass",1,1),(99,"seat",1,.98),(h[0],"break",1,1)]
     else:
         folder = "skill/severance"
         cues = [(0,"draw",1,.88),(h[0]-3,"pass",1.05,1),(h[5]-3,"reverse",.87,1)]

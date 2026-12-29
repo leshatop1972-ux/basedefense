@@ -17,6 +17,36 @@ interface RiftArt extends ImpactArt {
         int hot=pigment(color,opacity),cold=pigment(color,0);
         gradient(p.subtract(length),p.add(width),p.add(length),p.subtract(width),cold,hot,hot,cold);
     }
+    // Fine converging rays at the mouth. These track the off hand, not the waist.
+    default void lockLight(Vec3d mouth,Vec3d axis,float t){
+        double charge=RiftMotion.lock(t);
+        if(charge<=0)return;
+        double flash=KatanaMotion.pulse(t,45,46,49);
+        // Cool rim on the scabbard and a shrinking white line of exposed steel.
+        if(t>=33){
+            double edge=RiftMotion.gap(t)/16.;
+            double glow=KatanaMotion.smooth((t-33)/2)*(1-KatanaMotion.smooth((t-46)/4));
+            var lateral=axis.crossProduct(SKY).normalize();
+            for(int k:new int[]{-1,1}){
+                var lip=mouth.add(lateral.multiply(k*.048));
+                if(edge>.003)needle(lip.subtract(axis.multiply(edge*.5)),axis.multiply(edge*.5),
+                        SKY.multiply(.027),0xadffff,glow);
+                var tip=lip.add(axis.multiply(1.03));
+                var w=SKY.multiply(.019);
+                gradient(lip,tip,tip.add(w),lip.add(w),pigment(0x48dfff,glow),pigment(0x4864ff,.52*glow),
+                        0x01061697,0x011627de);
+            }
+        }
+        for(int i=0;i<12;i++){
+            double a=i*2.39996;
+            double f=(i*.37+(46-t)*.069+1)%1;
+            Vec3d d=new Vec3d(.3*sin(3*a),sin(a),cos(a));
+            needle(mouth.add(d.multiply(.50*f)),d.multiply(.085+.12*flash),new Vec3d(0,cos(a),-sin(a)).multiply(.013),
+                    i%3==0?0x8866ff:0x47eaff,charge*sin(PI*f));
+        }
+        needle(mouth,new Vec3d(0,0,.14+.58*flash),SKY.multiply(.034),0xdcffff,charge);
+        needle(mouth,SKY.multiply(.09+.27*flash),new Vec3d(0,0,.018),0x6dddff,charge);
+    }
     default void gather(Vec3d pivot,float age){
         double s=RiftMotion.opening(age);
         if(s<=0 || age>=16)return;
@@ -98,6 +128,20 @@ interface RiftArt extends ImpactArt {
         Vec3d side=d.crossProduct(SKY).normalize();
         double size=min(1.42,max(.78,height*.55));
         double t=age/21, f=1-t;
+        // The wide cut belongs to the snap, not the earlier change of sides.
+        double split=max(0,1-age/10);
+        if(split>0){
+            for(int k:new int[]{-1,1}){
+                Vec3d plane=point.add(side.multiply(k*.39*size));
+                stroke(ABYSS,plane,d,SKY,side,4.85*size,.018,.34*split*split,split,1,seed+k);
+                for(int j=0;j<8;j++){
+                    double y=(j-3.5)*.088*split;
+                    var at=plane.add(d.multiply(sin(j*8.4)*.94)).add(0,y,0);
+                    needle(at,d.multiply((3.1+cos(j*4.5))*size),SKY.multiply(.051*split),
+                            j%3==0?0x39bfff:0xd1ffff,split);
+                }
+            }
+        }
         // A brief orthogonal glint marks the intersection, followed by tumbling panes.
         if(age<4){
             double k=1-age/4;

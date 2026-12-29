@@ -22,7 +22,7 @@ public final class StageAccess {
         var f=rift?TigerCamera.rift(t,0,side,0,actor,foe,TigerCamera.lag(actor,foe,past.add(foe).multiply(.5)),
                 1.8,.6,Math.tan(Math.toRadians(35)),16./9,1):TigerCamera.severance(t,0,side,0,actor,foe,TigerCamera.lag(actor,foe,past.add(foe).multiply(.5)),
                 1.8,.6,Math.tan(Math.toRadians(35)),16./9,1);
-        var view=TigerCamera.transition(f,t,actor.add(0,1.62,0),yaw,0,1.15f,true,rift?41:85);
+        var view=TigerCamera.transition(f,t,actor.add(0,1.62,0),yaw,0,1.15f,true,rift?com.lesha_top1972.basedefense.skill.SeveranceSequence.RIFT_LENGTH:85);
         var p=view.pivot();
         return new double[]{p.x,p.z,p.y,view.yaw(),view.pitch(),view.distance()};
     }

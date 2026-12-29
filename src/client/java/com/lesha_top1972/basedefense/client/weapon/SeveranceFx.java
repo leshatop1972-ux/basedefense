@@ -33,7 +33,8 @@ final class SeveranceFx {
     // Match the model transform in LivingEntityRenderer. Sample in world coordinates
     // before the player turns, so the previous edge cannot rotate with the new pose.
     static void sample(PlayerEntity p,KatanaClient.State state,float sc,float age){
-        if(p.isInvisible() || !((age>=16.6f && age<=21) || (age>=47 && age<=52))) return;
+        boolean rift=com.lesha_top1972.basedefense.client.skill.SkillClient.rift(p.getId());
+        if(p.isInvisible() || !((age>=16.6f && age<=21) || (!rift && age>=47 && age<=52))) return;
         var client=MinecraftClient.getInstance();
         if(client.world==null || client.world!=p.getWorld())return;
         bind(client.world);
@@ -47,7 +48,7 @@ final class SeveranceFx {
         Vec3d heel=worldPoint(state,anim.trailBase,sc,origin,angle);
         Vec3d tip=worldPoint(state,anim.trailTip,sc,origin,angle);
         if(prev!=null && (now-prev.time>1.75 || prev.heel.squaredDistanceTo(heel)>64))path.clear();
-        path.addLast(new Edge(now,heel,tip,com.lesha_top1972.basedefense.client.skill.SkillClient.rift(p.getId())));
+        path.addLast(new Edge(now,heel,tip,rift));
     }
 
     private static Vec3d worldPoint(KatanaClient.State st,float[] point,float sc,Vec3d origin,float angle){
@@ -102,6 +103,11 @@ final class SeveranceFx {
             if(t>=Brush.life(m.stage)){it.remove();continue;}
             if(eye.squaredDistanceTo(m.b)<=48*48)brush.draw(m,eye,t);
         }
+    }
+
+    static void lock(MatrixStack matrices,VertexConsumerProvider buffers,Vector3f point,Vector3f axis,float age){
+        var brush=new RenderBrush(matrices,buffers.getBuffer(RenderLayer.getEntityTranslucentEmissive(WHITE)));
+        brush.lockLight(new Vec3d(point.x,point.y,point.z),new Vec3d(axis.x,axis.y,axis.z),age);
     }
 
     static void glint(MatrixStack matrices,VertexConsumerProvider buffers,Vector3f point,float age,boolean rift){

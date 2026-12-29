@@ -192,6 +192,10 @@ public final class KatanaRender {
             float[] color=rift?new float[]{.19f,.86f,1}:cutting?new float[]{1,.5f,.12f}:lk.charge();
             lk.fx().star(lk.fx().buffer(vcp),matrices,point,cutting?.16f+.36f*KatanaMotion.pulse(slice,11,15,17):.145f,st.opening*(cutting?1:.68f),color[0],color[1],color[2]);
         }
+        if(rift && !pl.isInvisible() && RiftMotion.lock(slice)>0){
+            Vector3f mouth=st.saya.q.transform(new Vector3f(0,2.44f*sc,0)).add(st.saya.p);
+            SeveranceFx.lock(matrices,vcp,mouth,st.saya.q.transform(new Vector3f(0,1,0)),slice);
+        }
         if(cutting) SeveranceFx.sample(pl,st,sc,slice);
         else trailThirdPerson(lk, st, sc, matrices, vcp);
         return true;
@@ -202,7 +206,7 @@ public final class KatanaRender {
     private static void echo(AbstractClientPlayerEntity player, KatanaClient.State st, MatrixStack m,
                              VertexConsumerProvider buffers,int overlay,float slice) {
         boolean copper=slice>=0;
-        float age=copper?slice-(slice<44?16:47):KatanaClient.now()-st.start;
+        float age=copper?slice-(slice<44 || com.lesha_top1972.basedefense.client.skill.SkillClient.rift(player.getId())?16:47):KatanaClient.now()-st.start;
         float fade=KatanaMotion.pulse(age,.25f,1.7f,5.5f);
         if(fade<=.01f || st.model==null || player.squaredDistanceTo(player.prevX,player.prevY,player.prevZ)<.01) return;
         var model=st.model;
