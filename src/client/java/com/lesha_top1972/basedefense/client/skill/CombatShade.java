@@ -7,10 +7,10 @@ import static com.lesha_top1972.basedefense.client.skill.TigerCamera.ease;
 public record CombatShade(int divisor,int rim,int inner,int tint) {
     private static final int[] RUSH={17,48,72}, HEAVY={0,3,4};
     public static CombatShade rift(float t,float strength){
-        float draw=ease(t/14)-ease((t-17)/10)+ease((t-28)/17)-ease((t-46)/10);
-        float split=.6f*(ease((t-15)/2)-ease((t-17)/5))+ease((t-43)/3)-ease((t-46)/5);
-        return new CombatShade(3,((int)((105*draw+89*split)*strength)<<24)|0x060b2a,
-                0x00061538,((int)((12*draw+35*split)*strength)<<24)|0x03062a);
+        float draw=ease(t/18)-ease((t-22)/10)+ease((t-32)/31)-ease((t-78)/20);
+        float split=.6f*(ease((t-19)/3)-ease((t-22)/7))+ease((t-65)/3)-ease((t-68)/3);
+        return new CombatShade(3,((int)((149*draw+89*split)*strength)<<24)|0x060b2a,
+                0x00061538,((int)((26*draw+21*split)*strength)<<24)|0x03062a);
     }
     public static CombatShade severance(float age,float strength){
         float draw=ease(age/15)-ease((age-16)/5);

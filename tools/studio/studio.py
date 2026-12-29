@@ -42,7 +42,7 @@ def mix(take):
         folder = "skill/strength_test"
     elif take["skill"]=="space_rift":
         folder="skill/space_rift"
-        cues=[(0,"draw",1,.88),(48,"pass",1,1),(99,"seat",1,.98),(h[0],"break",1,1)]
+        cues=[(0,"draw",1,.88),(63,"pass",1,1),(135,"seat",1,.98),(h[0],"break",1,1)]
     else:
         folder = "skill/severance"
         cues = [(0,"draw",1,.88),(h[0]-3,"pass",1.05,1),(h[5]-3,"reverse",.87,1)]
@@ -64,7 +64,7 @@ def main():
     parser.add_argument("--skill",choices=["severance","strength","space_rift"],default="severance")
     parser.add_argument("--light",choices=["studio","day","night"],default="studio",
                         help="Neutral floor, bright test platform or low blue ambient light")
-    parser.add_argument("--moving",action="store_true",help="Moving target in strength")
+    parser.add_argument("--moving",action="store_true",help="Approaching target in strength or space_rift")
     parser.add_argument("--distance",type=float,default=3.)
     parser.add_argument("--side",type=int,choices=(-1,1),default=-1,help="SkillView prefers -1 with equal clearance")
     parser.add_argument("--unarmored",action="store_true")
@@ -78,8 +78,8 @@ def main():
     opts = parser.parse_args()
     if opts.direction!="live" and opts.skill=="strength":
         parser.error("These directions require a katana")
-    if opts.moving and opts.skill!="strength":
-        parser.error("--moving requires --skill strength")
+    if opts.moving and opts.skill=="severance":
+        parser.error("--moving requires --skill strength or space_rift")
     OUT = ROOT/"build/studio"/opts.skill
     if opts.direction!="live":OUT=OUT/"takes"/opts.direction
     if opts.frames and (not opts.render or not all(i.isdecimal() for i in opts.frames.split(","))):

@@ -88,14 +88,16 @@ public final class SeveranceCheck {
         }
         var rift=SeveranceSequence.RIFT;
         var single=rift.start();
-        check(rift.count()==1 && rift.hit(0)==46 && SeveranceSequence.RIFT_PASS==17 && SeveranceSequence.RIFT_DAMAGE==30,"single cut");
+        check(rift.count()==1 && rift.hit(0)==68 && SeveranceSequence.RIFT_PASS==22 && rift.duration()==104 && SeveranceSequence.RIFT_DAMAGE==30,"single cut");
         check(Skill.SPACE_RIFT.holdsStance() && Skill.SPACE_RIFT.spiritOnUse==15
                 && Skill.SPACE_RIFT.cooldown==500 && Skill.SPACE_RIFT.duration==rift.duration(),"rift");
         for(int i=0;i<=rift.duration();i++){
-            check(single.poll(i)==(i==46?0:-1) && single.poll(i)==-1,"duplicate rift hit");
+            check(single.poll(i)==(i==68?0:-1) && single.poll(i)==-1,"duplicate rift hit");
         }
         for(float armor:new float[]{0,.62f}) for(int i=0;i<=rift.duration()*100;i++){
             float t=i*.01f;
+            t=RiftMotion.frame(t);
+            check((i<6800)==(t<46),"rift sync");
             try { inspect(RiftMotion.pose(t,CutDirection.LIVE),armor,RiftMotion.opening(t),t); }
             catch(AssertionError e){throw new AssertionError("rift tick "+t+" armor "+armor,e);}
         }

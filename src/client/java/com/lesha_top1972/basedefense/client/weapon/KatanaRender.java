@@ -176,6 +176,7 @@ public final class KatanaRender {
         float slice=com.lesha_top1972.basedefense.client.skill.SkillClient.sliceAge(pl.getId());
         boolean cutting=slice>=0;
         boolean rift=com.lesha_top1972.basedefense.client.skill.SkillClient.rift(pl.getId());
+        if(rift)slice=RiftMotion.frame(slice);
         int overlay = LivingEntityRenderer.getOverlay(entity, 0f);
         if (pl instanceof AbstractClientPlayerEntity player) {
             if((cutting || st.clip==3) && !player.isInvisible())

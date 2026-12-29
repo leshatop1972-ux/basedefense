@@ -166,7 +166,7 @@ final class SeveranceFx {
             }
         }
 
-        static double life(int stage){return stage==-3?15:stage==10?21:stage==9?22:stage<0?11:13;}
+        static double life(int stage){return stage==-3?29:stage==10?38:stage==9?22:stage<0?11:13;}
         default void draw(Mark m,Vec3d eye,double t){
             if(m.stage==-3){seam(m.a.subtract(eye),m.b.subtract(eye),t,direction());return;}
             if(m.stage==10){shatter(m.b.subtract(eye),m.a,t,m.height,m.seed,direction());return;}

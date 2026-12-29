@@ -222,9 +222,10 @@ for name,pos in (("Side",(6,take["target"],1.3)),("Reverse",(-6,take["target"],1
     ob.rotation_quaternion = (V((0,take["target"],1))-V(pos)).to_track_quat("-Z","Y")
 
 for i,data in enumerate(frames):
-    if strength:
+    if "foe" in data:
         fx,fy,angle = data["foe"]
         key(target,i,(fx,fy,1.5),Q((0,0,1),radians(angle)) @ Q((1,0,0),radians(-90)))
+    if strength:
         power.default_value = max(.22,data["heat"])
         power.keyframe_insert("default_value",frame=i)
     dx,distance,yaw = data["root"]
@@ -259,7 +260,7 @@ for j,f in enumerate(take["hits"]):
 for j,f in enumerate(take["hits"]):
     if strength or j in (0,5):
         launch = (15 if j in (1,2) else 18) if strength else 3
-        scene.timeline_markers.new(f"Dash {j+1}",frame=48 if take["skill"]=="space_rift" else f-launch)
+        scene.timeline_markers.new(f"Dash {j+1}",frame=63 if take["skill"]=="space_rift" else f-launch)
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from blade_metrics import measure

@@ -75,7 +75,7 @@ public final class SkillView {
                             float follow=Math.copySign(Math.max(0,Math.abs(error)-13),error)*.12f;
                             axis+=Math.max(-2.5f,Math.min(2.5f,follow));
                         }
-                        if(age<0 && SkillClient.sliceAge(owner.getId())>=16) yaw=cutYaw;
+                        if(age<0 && SkillClient.sliceAge(owner.getId())>=(SkillClient.rift(owner.getId())?21:16)) yaw=cutYaw;
                         owner.setYaw(owner.getYaw()+net.minecraft.util.math.MathHelper.wrapDegrees(yaw-owner.getYaw()));
                         c.player.setHeadYaw(owner.getYaw());
                     }

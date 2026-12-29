@@ -62,8 +62,8 @@ def check_shade(frames,hits,tiger):
     if tiger:
         assert level(hits[1])==level(hits[2])==0
     else:
-        assert frames[45]["shade"][1]>0 and level(81 if len(hits)==1 else 69)==0
-        assert len(frames[45]["star"])==120 and all("star" not in f for f in frames[51:])
+        assert frames[45]["shade"][1]>0 and level(96 if len(hits)==1 else 69)==0
+        assert len(frames[45]["star"])==120 and all("star" not in f for f in frames[66 if len(hits)==1 else 51:])
 
 def check(skill):
     out = root/skill
@@ -73,8 +73,8 @@ def check(skill):
     rift = skill=="space_rift"
     hits = take["hits"]
     assert take["skill"]==skill and take["fps"]==60
-    assert len(frames)==(532 if tiger else 199 if rift else 256)
-    assert hits==([144,186,222,312,441] if tiger else [138] if rift else [51,69,87,105,123,144,162,180,198,216])
+    assert len(frames)==(532 if tiger else 313 if rift else 256)
+    assert hits==([144,186,222,312,441] if tiger else [204] if rift else [51,69,87,105,123,144,162,180,198,216])
     parts = ("body","head","cleaver") if tiger else ("body","head","katana","saya")
     for i,row in enumerate(frames):
         assert all(math.isfinite(x) for v in row.values() for x in (v if isinstance(v,list) else [v]))
@@ -90,7 +90,9 @@ def check(skill):
                 assert abs(row["foe"][2]-yaw-180)<.001
             continue
         if rift:
-            start=51
+            start=66
+            if "foe" in row and i in hits:
+                assert .59<math.dist(row["foe"][:2],(x,z))<.7
             assert yaw==0
             if i<=start-3: assert z==0
             if i>=start: assert z==frames[start]["root"][1] and z>take["target"]
@@ -116,7 +118,7 @@ def check(skill):
             assert len(buf)==n*64
             for color,*coords in struct.iter_unpack(">I3f",buf):
                 if not tiger and len(counts)<=start:
-                    assert (18 if rift else 28)<=len(counts)-1<=50 and abs(coords[1])<2.4
+                    assert (23 if rift else 28)<=len(counts)-1<=(62 if rift else 50) and abs(coords[1])<2.4
                 assert (tiger or color>>24) and all(abs(c)<50 for c in coords)
         assert not file.read(1)
     assert all(counts[i]>0 for i in hits)
@@ -124,14 +126,14 @@ def check(skill):
         assert counts[hits[-1]+36]>0 and not any(counts[hits[-1]+45:])
         assert frames[hits[1]]["root"][0]<frames[hits[2]]["root"][0]
     elif rift:
-        assert not any(counts[:18]) and 0<counts[36]<counts[hits[0]]
-        assert counts[start]>0 and max(counts[96:103])<counts[start]<counts[hits[0]]
-        assert counts[137]<counts[138] and counts[192]>0
-        for f in range(99,157):
+        assert not any(counts[:23]) and 0<counts[48]<counts[hits[0]]
+        assert counts[start]>0 and max(counts[134:165])>0 and counts[start]<counts[hits[0]]
+        assert counts[203]<counts[204] and counts[290]>0
+        for f in range(135,251):
             row=frames[f]
             assert max(row["left"][7],row["right"][7])<row["head"][1]-9
             gap=math.dist(row["saya"][:3],row["katana"][:3])
-            assert gap>.001 if f<138 else gap<.001
+            assert gap>.001 if f<204 else gap<.001
     else:
         # Guard flash dies before contact. Final debris outlives the stance.
         assert not any(counts[:28]) and 0<counts[45]<counts[start]
@@ -146,7 +148,7 @@ def check(skill):
     for i,row in enumerate(measures):
         assert int(row["frame"])==i and math.isfinite(float(row["tip_speed"]))
         assert all(0<=float(row[k])<=1 for k in ("Action","Side","Reverse","Overhead"))
-    windows=([(f"Удар {j+1}",f-5,f+5) for j,f in enumerate(hits)] if tiger else [("Проход",48,56),("Подъём",57,90),("Ножны",99,138)] if rift else [
+    windows=([(f"Удар {j+1}",f-5,f+5) for j,f in enumerate(hits)] if tiger else [("Проход",63,71),("Подъём",72,134),("Ножны",135,204)] if rift else [
         ("Рывок",start-3,start+4),("Верхняя стойка",hits[1],hits[4]),
         ("Возврат",back-3,back+7),("Боковая стойка",hits[6],hits[9])])
     visibility(measures,windows)

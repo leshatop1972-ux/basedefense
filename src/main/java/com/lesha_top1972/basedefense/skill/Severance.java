@@ -98,10 +98,11 @@ public final class Severance {
         if (!target.isAlive()) return false;
         if (target.getWorld()!=world || !StrengthTest.eligible(p,target) || p.squaredDistanceTo(target)>64
                 || Math.abs(p.getY()-target.getY())>1.6) return cancel(p,age,"target");
-        if (age<FIRST && target.getPos().subtract(p.getPos()).horizontalLengthSquared()>=.0064)
+        int launchTick=rift?RIFT_PASS-1:FIRST;
+        if (age<launchTick && target.getPos().subtract(p.getPos()).horizontalLengthSquared()>=.0064)
             direction=axis(p);
-        if (rift && age==33) sound(p.getPos(),ModSounds.RIFT_SEAT,.98f,1);
-        if (age==FIRST || (!rift && age==RETURN))
+        if (rift && age==RIFT_SEAT) sound(p.getPos(),ModSounds.RIFT_SEAT,.98f,1);
+        if (age==launchTick || (!rift && age==RETURN))
             sound(p.getPos(),rift?ModSounds.RIFT_PASS:age==FIRST?ModSounds.PASS:ModSounds.CUT_REVERSE,1.35f,rift?1:age==FIRST?1.05f:.87f);
         if (rift ? age==RIFT_PASS : crosses(age)) {
             // Commit the swept displacement atomically. Rift damage is

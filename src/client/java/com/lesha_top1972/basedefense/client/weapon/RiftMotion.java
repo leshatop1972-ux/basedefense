@@ -30,12 +30,24 @@ final class RiftMotion {
         {62,4,7,-8,146,18,90, 14,-44,-7,.30f,1,1,0},
         {66,5.45f,9.6f,-5.5f,164,12,90,1,-6,0,.09f,1,0,0}
     };
+    // Preserve the one-tick crossing. Give the lift, blade travel, catch
+    // and recovery independent durations instead of stretching the whole clip.
+    static float frame(float tick){
+        if(tick<=21)return tick*16/21;
+        if(tick<=22)return 16+tick-21;
+        if(tick<=45)return 17+(tick-22)*16/23;
+        if(tick<=65)return 33+(tick-45)*12/20;
+        if(tick<=68)return 45+(tick-65)/3;
+        if(tick<=76)return 46+(tick-68)*3/8;
+        if(tick<=86)return 49+(tick-76)*4/10;
+        return 53+(tick-86)*13/18;
+    }
     static float gap(float t){
         float insert=.18f*smooth((t-32)/5)+.49f*smooth((t-37)/7)+.33f*smooth((t-45)/1);
         return 12.5f*(1-insert);
     }
     static float lock(float t){
-        return smooth((t-31)/12)*(1-smooth((t-46)/4));
+        return smooth((t-25)/12)*(1-smooth((t-46)/4));
     }
     static float opening(float t){return smooth((t-5)/10)*(1-smooth((t-16)/.7f));}
     static float glance(float t){return smooth((t-19)/10)*(1-smooth((t-53)/10))*.54f;}

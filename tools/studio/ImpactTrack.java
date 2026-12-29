@@ -50,7 +50,7 @@ final class ImpactTrack implements SeveranceFx.Brush {
         }
         try(var out=new QuadStream(path)){
             stream=out;
-            firstHit=TIMELINE.hit(0)*sub;
+            firstHit=(rift?RIFT_PASS:TIMELINE.hit(0))*sub;
             for(int f=0;f<poses.size();f++){
                 frame=f;
                 for(var m:marks){
@@ -58,6 +58,7 @@ final class ImpactTrack implements SeveranceFx.Brush {
                     if(t>=0 && t<lifeFor(m))draw(m,Vec3d.ZERO,t);
                 }
                 float age=f/(float)sub;
+                if(rift)age=RiftMotion.frame(age);
                 boolean lock=rift && RiftMotion.lock(age)>0;
                 if(rift?lock || RiftMotion.opening(age)>.02:SeveranceFx.Brush.accent(age)){
                     var frame=poses.get(f);

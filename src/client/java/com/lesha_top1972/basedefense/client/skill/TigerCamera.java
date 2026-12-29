@@ -85,22 +85,31 @@ final class TigerCamera {
 
     static Frame rift(float t,float axis,int side,float avoid,Vec3d actor,Vec3d foe,
                       Vec3d lag,double height,double width,double tangent,double aspect,float strength) {
-        float load=ease(t/14)-ease((t-14)/3), burst=ease((t-14)/4)-ease((t-18)/10);
-        float coast=ease((t-18)/13);
-        float raised=ease((t-19)/10)-ease((t-49)/10);
-        float release=ease((t-44)/2)-ease((t-46)/7);
-        float kick=t<46?0:(float)Math.sin(3.1*(t-46))*(1-ease((t-46)/3));
-        // From the far shoulder look along the trailing side before the blade
-        // passes behind the chest. Keep both actors in frame during the cross.
-        float flank=side>0?ease((t-14)/4)*(36+17*coast):0;
+        float load=ease(t/18)-ease((t-18)/4), burst=ease((t-18)/5)-ease((t-23)/14);
+        float coast=ease((t-23)/17);
+        float raised=ease((t-24)/15)-ease((t-82)/13);
+        float release=ease((t-67)/4)-ease((t-78)/17);
+        float elapsed=t-68;
+        float kick=elapsed<0?0:(float)Math.sin(2.22*elapsed)*(1-ease(elapsed/6));
+        float flank=side>0?ease((t-18)/5)*(36+17*coast):0;
         float yaw=axis+side*(80+strength*(-22*load+10*burst+22*coast-flank))+avoid;
-        yaw+=strength*raised*(axis+side*88+avoid-yaw);
-        float pitch=6+strength*(6*load-8*burst-5*coast-4*raised+2*kick);
-        Vec3d center=mix(actor,foe,.5+strength*(.06*burst-.12*load-.10*coast-.10*raised+.15*release))
-                .add(lag.multiply(.40*strength)).add(0,1.02+Math.max(0,height-2)*.27+(.06*kick+.27*raised)*strength,0);
+        yaw+=strength*raised*(axis+side*(80+14*ease((t-38)/28)+7*release)+avoid-yaw);
+        // When a pursuing enemy catches up, raise the view and pivot slightly
+        // across the approach line. Never move either entity for the shot.
+        float close=raised*(1-ease((float)actor.subtract(foe).horizontalLength()/1.65f));
+        // Keep the approach broadside as long as the attacker is in front.
+        // A bounded, distance-weighted correction has no singularity at overlap.
+        double a=Math.toRadians(axis);
+        Vec3d toActor=actor.subtract(foe);
+        double lateral=toActor.x*Math.cos(a)+toActor.z*Math.sin(a);
+        float tracking=(float)Math.toDegrees(Math.atan2(-lateral,Math.max(.58,toActor.horizontalLength())));
+        yaw+=strength*close*(axis+side*90+avoid+tracking-yaw);
+        float pitch=6+strength*(6*load-8*burst-5*coast-4*raised+3*kick+close*14+6*release);
+        Vec3d center=mix(actor,foe,.5+strength*(.06*burst-.12*load-.10*coast-.12*raised+.22*release))
+                .add(lag.multiply(.4*strength)).add(0,1.02+Math.max(0,height-2)*.27+(.08*kick+.29*raised)*strength,0);
         double h=tangent*.81,w=h*aspect,y=Math.toRadians(yaw),p=Math.toRadians(pitch);
         double fit=Math.max(fit(actor,2.15+.29*raised,.78+.67*raised,center,y,p,w,h),fit(foe,height,width*.5+.25,center,y,p,w,h));
-        return new Frame(center,yaw,pitch,(float)Math.max(fit,4.28+strength*(1.48*burst-.68*load-.62*coast+.11*kick+1.47*release)));
+        return new Frame(center,yaw,pitch,(float)Math.max(fit,4.28+strength*(1.48*burst-.68*load-.62*coast+.16*kick+1.92*release)));
     }
 
     static Frame severance(float t,float axis,int side,float avoid,Vec3d actor,Vec3d foe,
@@ -137,7 +146,8 @@ final class TigerCamera {
     }
 
     static Frame transition(Frame frame,float t,Vec3d eye,float yaw,float pitch,float distance,boolean slice,int length) {
-        float weight=ease(t/(slice?9:13))*(slice?ease((length-t)/7):ease((TestSequence.LENGTH-t)/16));
+        boolean rift=slice && length==com.lesha_top1972.basedefense.skill.SeveranceSequence.RIFT_LENGTH;
+        float weight=ease(t/(rift?12:slice?9:13))*(slice?ease((length-t)/(rift?12:7)):ease((TestSequence.LENGTH-t)/16));
         if(weight>=1)return frame;
         float angle=(float)Math.IEEEremainder(frame.yaw-yaw,360);
         return new Frame(mix(eye,frame.pivot,weight),yaw+angle*weight,
