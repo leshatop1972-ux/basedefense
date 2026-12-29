@@ -64,11 +64,11 @@ public final class Export {
             return;
         }
         var stage=new Export(Double.parseDouble(args[1]),Boolean.parseBoolean(args[2]),Integer.parseInt(args[3]));
-        new ImpactTrack().write(Path.of(args[0]).resolveSibling("impact.bin"),stage.foe,stage.first,stage.second,SUB);
         List<Integer> hits=new ArrayList<>();
         for(int i=0;i<TIMELINE.count();i++)hits.add(TIMELINE.hit(i)*SUB);
         List<Map<String,Object>> frames=new ArrayList<>();
         for(int i=0;i<=LENGTH*SUB;i++)frames.add(stage.frame(i/(float)SUB));
+        new ImpactTrack().write(Path.of(args[0]).resolveSibling("impact.bin"),stage.foe,stage.first,stage.second,SUB,frames);
         try(var w=Files.newBufferedWriter(Path.of(args[0]))){
             new Gson().toJson(new Take("severance",SUB*20,stage.foe.z,stage.armor,SCALE,hits,frames),w);
         }

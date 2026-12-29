@@ -97,7 +97,9 @@ final class TigerCamera {
             float dt=t-timeline.hit(i);
             if(dt>=0 && dt<3)impact=(float)Math.sin(dt*2.65)*(1-ease(dt/3))*(i==9?1.7f:.58f);
         }
-        float yaw=axis+side*(73+strength*(-18*wind+24*back+(16-30*back)*sweep+10*coil-7*finish))+avoid;
+        // The far shoulder hides the raised guard from behind the helmet.
+        float guard=side>0?30*ease((t-18)/8)*(1-ease((t-41)/7)):0;
+        float yaw=axis+side*(73+strength*(guard-18*wind+24*back+(16-30*back)*sweep+10*coil-7*finish))+avoid;
         float pitch=6+strength*(-10*wind+9*back+(4-19*back)*sweep-12*coil-7*finish+impact);
         Vec3d center=mix(actor,foe,.49+strength*(.12*coil-.12*wind+.07*finish)).add(lag.multiply(.55*strength))
                 .add(0,1.11+Math.max(0,height-2)*.27+strength*(.20*sweep-.14*wind+.05*impact),0);

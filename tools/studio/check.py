@@ -9,6 +9,17 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[2]/"build/studio"
 
+def visibility(rows,windows):
+    # Report the worst frame too. Means alone can conceal the instant of contact.
+    cameras=("Action","Side","Reverse","Overhead")
+    print("Кромка по ракурсам (%)", *cameras)
+    for label,start,end in windows:
+        sample=rows[start:end+1]
+        averages=[sum(float(r[k]) for r in sample)/len(sample) for k in cameras]
+        low=min(sample,key=lambda row:float(row["Action"]))
+        print(f"{label} [{start}–{end}]", *(round(100*x) for x in averages),
+              f'  минимум Action {float(low["Action"]):.0%} на кадре {low["frame"]}')
+
 def check(skill):
     out = root/skill
     take = json.loads((out/"take.json").read_text())
@@ -50,6 +61,8 @@ def check(skill):
             buf = file.read(n*64)
             assert len(buf)==n*64
             for color,*coords in struct.iter_unpack(">I3f",buf):
+                if not tiger and len(counts)<=start:
+                    assert 28<=len(counts)-1<=50 and abs(coords[1])<2.4
                 assert (tiger or color>>24) and all(abs(c)<50 for c in coords)
         assert not file.read(1)
     assert all(counts[i]>0 for i in hits)
@@ -57,7 +70,9 @@ def check(skill):
         assert counts[hits[-1]+36]>0 and not any(counts[hits[-1]+45:])
         assert frames[hits[1]]["root"][0]<frames[hits[2]]["root"][0]
     else:
-        assert not any(counts[:start]) and counts[216]>counts[210]
+        # Guard flash dies before contact. Final debris outlives the stance.
+        assert not any(counts[:28]) and 0<counts[45]<counts[start]
+        assert counts[50]==0 and counts[216]>counts[210] and 0<counts[-1]<counts[221]
     with wave.open(str(out/"mix.wav")) as mix:
         assert mix.getframerate()==44100 and mix.getnchannels()==1
         assert mix.getnframes()/44100>(len(frames)-1)/60
@@ -67,6 +82,10 @@ def check(skill):
     for i,row in enumerate(measures):
         assert int(row["frame"])==i and math.isfinite(float(row["tip_speed"]))
         assert all(0<=float(row[k])<=1 for k in ("Action","Side","Reverse","Overhead"))
+    windows=([(f"Удар {j+1}",f-5,f+5) for j,f in enumerate(hits)] if tiger else [
+        ("Рывок",start-3,start+4),("Верхняя стойка",hits[1],hits[4]),
+        ("Возврат",back-3,back+7),("Боковая стойка",hits[6],hits[9])])
+    visibility(measures,windows)
     fits=json.loads((out/"fittings.json").read_text())
     assert set(fits)==({"cleaver","drum"} if tiger else {"katana","saya"})
     assert all(len(v)>0 and len(v)%4==0 for v in fits.values())

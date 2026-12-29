@@ -185,8 +185,9 @@ public final class KatanaRender {
         Look lk = look(stack);
         part(lk, "saya", st.saya.p, st.saya.q, sc, true, matrices, vcp, light, overlay, false);
         part(lk, "katana", st.katana.p, st.katana.q, sc, true, matrices, vcp, light, overlay, stack.hasGlint());
-        if(st.opening>.02f && !pl.isInvisible()) {
+        if((st.opening>.02f || cutting && SeveranceFx.Brush.accent(slice)) && !pl.isInvisible()) {
             Vector3f point=st.katana.q.transform(new Vector3f(0,2.44f*sc,0)).add(st.katana.p);
+            if(cutting) SeveranceFx.glint(matrices,vcp,point,slice);
             float[] color=cutting?new float[]{1,.5f,.12f}:lk.charge();
             lk.fx().star(lk.fx().buffer(vcp),matrices,point,cutting?.16f+.36f*KatanaMotion.pulse(slice,11,15,17):.145f,st.opening*(cutting?1:.68f),color[0],color[1],color[2]);
         }
