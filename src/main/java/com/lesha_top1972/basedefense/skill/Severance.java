@@ -97,7 +97,7 @@ public final class Severance {
         if (age<FIRST && target.getPos().subtract(p.getPos()).horizontalLengthSquared()>=.0064)
             direction=axis(p);
         if (age==FIRST || age==RETURN)
-            sound(p.getPos(),ModSounds.PASS,1.35f,age==FIRST?1.05f:.87f);
+            sound(p.getPos(),age==FIRST?ModSounds.PASS:ModSounds.CUT_REVERSE,1.35f,age==FIRST?1.05f:.87f);
         if (crosses(age)) {
             // One checked move and its first cut in the same tick. No mid-pass
             // position where a moving target or a client packet can invalidate it.
@@ -131,7 +131,14 @@ public final class Severance {
                 if (!last && target.isAlive()) target.setVelocity(previous.lerp(target.getVelocity(),.14));
                 if (last && target.isAlive()) SkillEffects.add(target,SkillEffects.VULNERABLE,1);
                 mark(p,direction,center,i);
-                sound(center,last?ModSounds.SPLIT:ModSounds.SLICE,last?1.45f:.87f,PITCH[i]);
+                SoundEvent accent=switch(i){
+                    case 1,5 -> ModSounds.CUT_RISE;
+                    case 2,7 -> ModSounds.CUT_FLICK;
+                    case 4,8 -> ModSounds.CUT_CROSS;
+                    case 9 -> ModSounds.SPLIT;
+                    default -> ModSounds.SLICE;
+                };
+                sound(center,accent,last?1.45f:.87f,PITCH[i]);
             } else target.timeUntilRegen=before;
         }
         return true;

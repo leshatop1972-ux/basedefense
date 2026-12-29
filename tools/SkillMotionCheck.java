@@ -100,6 +100,19 @@ public final class SkillMotionCheck {
         var foe=new Vec3d(0,0,5.7);
         var eye=new Vec3d(0,1.62,0);
         for(int side:new int[]{1,-1}){
+            float previousYaw=0;
+            for(int tick=0;tick<=850;tick++){
+                float t=tick*.1f;
+                var actor=new Vec3d(0,0,t<17 || t>=48?0:7.8);
+                var frame=TigerCamera.severance(t,0,side,0,actor,foe,Vec3d.ZERO,2,.6,.7,1.78,1);
+                require(frame.yaw()*side>=50 && frame.yaw()*side<=110,"cut camera side");
+                require(tick==0 || Math.abs(previousYaw-frame.yaw())<1,"cut camera pan at "+t);
+                previousYaw=frame.yaw();
+                var calm=TigerCamera.severance(t,0,side,0,actor,foe,eye,2,.6,.7,1.78,0);
+                require(calm.yaw()==73*side && calm.pitch()==6,"cut camera reduced motion");
+                var blend=TigerCamera.transition(frame,t,eye,0,3,4,true);
+                if(tick==0 || tick==850)require(blend.pivot().equals(eye) && blend.distance()==4,"cut exit");
+            }
             float prev=0;
             for(int tick=0;tick<=TestSequence.LENGTH*10;tick++){
                 float t=tick*.1f;

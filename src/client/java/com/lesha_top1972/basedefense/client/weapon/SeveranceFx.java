@@ -1,6 +1,5 @@
 package com.lesha_top1972.basedefense.client.weapon;
 
-import com.lesha_top1972.basedefense.client.weapon.fp.FpFx;
 import com.lesha_top1972.basedefense.skill.Severance;
 import net.fabricmc.fabric.api.client.networking.v1.*;
 import net.fabricmc.fabric.api.client.rendering.v1.*;
@@ -20,7 +19,6 @@ import org.joml.Vector3f;
 /** The wake spans the actual step. Interrupts cannot spawn predicted hits. */
 final class SeveranceFx {
     private static final Identifier WHITE=new Identifier("basedefense","textures/fx/skill_white.png");
-    private static final FpFx BRUSH=new FpFx(WHITE,.5f,.5f);
     private static final double[] TILT={.52,-.96,.13,1.22,-.36,-.73,.94,-.21,-1.15,.08};
     private static final Vec3d UP=new Vec3d(0,1,0);
     private static final ArrayDeque<Mark> marks=new ArrayDeque<>();
@@ -104,62 +102,140 @@ final class SeveranceFx {
             Mark m=it.next();
             double t=Math.max(0,now-m.birth);
             boolean dash=m.stage<0, end=m.stage==9;
-            double life=end?14:dash?7:8;
+            double life=end?22:dash?11:13;
             if(t>=life){it.remove();continue;}
             if(eye.squaredDistanceTo(m.b)>48*48)continue;
             Vec3d dir=dash?m.b.subtract(m.a).normalize():m.a;
-            Vec3d side=dir.crossProduct(UP);
-            double angle=dash?.085:TILT[m.stage];
+            Vec3d side=dir.crossProduct(UP).normalize();
+            double scale=Math.max(.74,Math.min(1.55,m.height*.54));
+            double fade=1-t/life;
+            if(dash){
+                double half=m.a.distanceTo(m.b)*.5;
+                Vec3d mid=m.a.lerp(m.b,.5).subtract(eye);
+                boolean back=m.stage==-2;
+                // The initial jet climbs with the edge. The return fans down to the boots.
+                Vec3d axis=dir.add(0,(back?-.55:.62)/(half+.8),0);
+                Vec3d wake=mid.add(0,1.04,0);
+                brush.cut(wake,axis,UP,side,half+1.35,(back?1:-1)*.54,.54*fade,fade);
+                for(int j=0;j<9;j++){
+                    double n=(j-4)*.19;
+                    Vec3d at=wake.add(side.multiply(n)).add(0,n*(1+t*.08),0);
+                    brush.line(at,axis,UP,(half+.95)*(1+.21*Math.sin(j*31)),(.016+.022*(j%3))*fade,
+                            fade,j%3==0?0x29110d:0xffad46);
+                }
+                for(int j=-1;j<=1;j+=2){
+                    Vec3d ground=mid.add(0,.072,0).add(side.multiply(j*(.22+t*.105)));
+                    brush.cut(ground,dir,side,UP,half+.32,j*.49,.12*fade,fade);
+                }
+                brush.spray(mid.add(0,.18,0),dir,UP,side,t,fade,m.seed,42,half);
+                continue;
+            }
+            int i=m.stage;
+            boolean heavy=i==4 || end;
+            double angle=TILT[i],sign=(i&1)==0?1:-1;
             Vec3d axis=dir.multiply(Math.cos(angle)).add(UP.multiply(Math.sin(angle)));
             Vec3d normal=UP.multiply(Math.cos(angle)).subtract(dir.multiply(Math.sin(angle)));
-            double scale=Math.max(.74,Math.min(1.55,m.height*.54));
-            double half=dash?m.a.distanceTo(m.b)*.5+.65:(end?3.65:1.32+.14*(m.stage%3))*scale;
-            Vec3d center=(dash?m.a.lerp(m.b,.5).add(0,1,0):m.b.add(0,scale*.11*(m.stage%3-1),0)).subtract(eye);
-            double fade=Math.pow(1-t/life,1.6), flash=Math.max(0,1-t/(end?5:3));
-            int sign=(m.stage&1)==0?1:-1;
-            double bow=sign*(dash?.48:end?.07:.13);
-            double w=(dash?.34:end?.44:.19)*fade;
-            brush.arc(center,axis,normal,side,half,bow,w,.82*fade,0x200b07);
-            brush.arc(center.add(normal.multiply(w*.56)),axis,normal,side,half*1.05,bow,w*.52,.89*fade,0xb83b09);
-            brush.arc(center.add(normal.multiply(w*.94)),axis,normal,side,half*1.12,bow,w*.21,fade,0xff8e23);
-            if(flash>0)brush.arc(center.add(normal.multiply(w)),axis,normal,side,half*1.19,bow,w*.084,Math.sqrt(flash),0xfff3c7);
-            for(int j=0;j<(dash?5:2);j++){
-                double shift=(j%2==0?1:-1)*(.12+j*.095+t*.021);
-                brush.arc(center.add(normal.multiply(shift)).add(side.multiply(shift)),axis,normal,side,
-                        half*(1.16-.1*j),bow*(j%2==0?1.3:-.74),(.009+j*.002)*fade,fade,0xffab42);
+            Vec3d center=m.b.subtract(eye).add(0,scale*.13*(i%3-1),0);
+            double reach=(end?4.95:heavy?3.25:2.08+.23*(i%3))*scale;
+            double open=Math.min(1,t/1.35);
+            double half=reach*(.68+.32*open+.014*t);
+            double force=fade*fade;
+            double width=(end?.7:heavy?.48:.32)*force;
+            // Bias the ink plane to both faces so a large victim cannot hide the cut.
+            double bend=sign*(end?.05:i%3==0?.63:.20);
+            brush.cut(center,axis,normal,side,half,bend,width,fade);
+            for(int j=-1;j<=1;j+=2){
+                Vec3d at=center.add(side.multiply(j*scale*.48)).add(normal.multiply(j*(.16+.024*t)));
+                brush.cut(at,axis,normal,side,half*.83,bend*.67,width*.26,fade*.88);
             }
-            if(end) {
-                for(int j:new int[]{-1,1})brush.arc(center,dir.add(0,j*1.35,0),UP.add(dir.multiply(-j*1.35)),side,
-                        1.07+.02*t,0,w*.092,fade,0xff9225);
+            if(i==2 || i==4 || i==7 || i==8 || end){
+                brush.crescent(center,dir,side,scale,t,sign,force);
+                if(heavy)brush.crescent(center,dir,side,scale*1.28,t,-sign,force);
             }
-            // Narrow splinters follow ballistic paths in the impact plane with depth scatter.
-            for(int j=0;j<(end?36:dash?18:11);j++){
-                double a=j*2.399963+m.seed;
-                Vec3d v=axis.multiply(Math.cos(a)*(.16+.055*(j%6))).add(normal.multiply(.09+.21*Math.sin(a)))
-                        .add(side.multiply(.16*Math.sin(a*3)));
-                Vec3d pos=center.add(v.multiply(t+.48)).add(0,-.018*t*t,0);
-                if(dash)pos=pos.add(axis.multiply(half*Math.sin(a)));
-                Vec3d tip=v.add(0,-.036*t,0).multiply(.48*fade);
-                Vec3d edge=normal.multiply(.013*fade);
-                brush.quad(pos.subtract(tip),pos.add(edge),pos.add(tip),pos.subtract(edge),fade,j%3==0?0xffdd92:0xe96717);
+            if(end){
+                for(int j=-1;j<=1;j+=2){
+                    double r=Math.max(0,t-(j+1)*.64);
+                    if(r<=0)continue;
+                    Vec3d diagonal=dir.add(0,j*.81,0).normalize();
+                    brush.cut(center,diagonal,UP.add(dir.multiply(-j*.81)).normalize(),side,
+                            Math.min(1,.32+r*.43)*3.18*scale,j*.13,width*.54,fade);
+                }
             }
+            double flash=Math.max(0,1-t/(heavy?4:2.4));
+            if(flash>0)for(int j=0;j<7;j++){
+                double a=j*.449+i;
+                Vec3d ray=axis.multiply(Math.cos(a)).add(normal.multiply(Math.sin(a)));
+                brush.line(center.add(side.multiply(.52)),ray,ray.crossProduct(side),(.58+j%3*.36)*flash,
+                        .078*flash,flash,0xffedbc);
+            }
+            brush.spray(center,axis,normal,side,t,fade,m.seed,end?90:heavy?54:28,0);
         }
     }
 
     private record Brush(MatrixStack matrices,VertexConsumer vertices){
-        void quad(Vec3d a,Vec3d b,Vec3d c,Vec3d d,double alpha,int rgb){
-            float[] color={((rgb>>16)&255)/255f,((rgb>>8)&255)/255f,(rgb&255)/255f,(float)alpha};
-            BRUSH.quadA(vertices,matrices,a.toVector3f(),b.toVector3f(),c.toVector3f(),d.toVector3f(),color,color,color,color);
+        void vertex(Vec3d p,int rgb,int alpha){
+            var e=matrices.peek();
+            vertices.vertex(e.getPositionMatrix(),(float)p.x,(float)p.y,(float)p.z)
+                    .color(rgb>>16,(rgb>>8)&255,rgb&255,alpha).texture(.5f,.5f)
+                    .overlay(OverlayTexture.DEFAULT_UV).light(0xf000f0).normal(e.getNormalMatrix(),0,1,0).next();
         }
-        void arc(Vec3d center,Vec3d axis,Vec3d normal,Vec3d side,double half,double bow,double width,double alpha,int rgb){
-            Vec3d left=center.subtract(axis.multiply(half)),right=left;
-            for(int j=1;j<=18;j++){
-                double f=j/9.-1,shape=1-f*f;
-                Vec3d p=center.add(axis.multiply(f*half)).add(normal.multiply(shape*bow)).add(side.multiply(shape*f*bow));
-                Vec3d e=normal.multiply(width*shape*(1-.38*f));
-                Vec3d l=p.subtract(e),r=p.add(e);
-                quad(left,l,r,right,alpha,rgb);
-                left=l;right=r;
+        void quad(Vec3d a,Vec3d b,Vec3d c,Vec3d d,double alpha,int rgb){
+            int opacity=(int)(255*Math.min(1,alpha));
+            if(opacity<4)return;
+            vertex(a,rgb,opacity);vertex(b,rgb,opacity);vertex(c,rgb,opacity);vertex(d,rgb,opacity);
+        }
+        void line(Vec3d p,Vec3d along,Vec3d across,double length,double width,double alpha,int color){
+            Vec3d v=along.multiply(length),w=across.multiply(width);
+            quad(p.subtract(v),p.add(w),p.add(v),p.subtract(w),alpha,color);
+        }
+        // Adjacent bands share vertices. No coplanar overpaint when translucent quads sort.
+        private static final double[] OFFSET={-1,-.52,.12,.39,.55,.66,1.24};
+        private static final int[] PIGMENT={0x200e0a,0x471608,0xc03d09,0xff921b,0xfff3cd,0xff6b09};
+        void cut(Vec3d p,Vec3d u,Vec3d v,Vec3d z,double half,double bend,double width,double alpha){
+            if(width<.009)return;
+            Vec3d prev=p.subtract(u.multiply(half)),edge=Vec3d.ZERO;
+            for(int k=1;k<=14;k++){
+                double x=k/7.-1,f=1-x*x;
+                Vec3d next=p.add(u.multiply(x*half)).add(v.multiply(f*bend)).add(z.multiply(x*f*bend));
+                Vec3d w=v.multiply(width*f*(1-.43*x));
+                Vec3d a=prev.subtract(edge),b=next.subtract(w);
+                for(int j=0;j<PIGMENT.length;j++){
+                    Vec3d c=next.add(w.multiply(OFFSET[j+1])),d=prev.add(edge.multiply(OFFSET[j+1]));
+                    quad(a,b,c,d,alpha*(j==5?.28:j==0?.72:1),PIGMENT[j]);
+                    a=d;b=c;
+                }
+                prev=next;edge=w;
+            }
+        }
+        void crescent(Vec3d p,Vec3d dir,Vec3d side,double size,double t,double sign,double alpha){
+            Vec3d last=null,lip=null,rim=null;
+            for(int j=0;j<=28;j++){
+                double f=j/28.,a=sign*(f*4.76+t*.29);
+                Vec3d radial=dir.multiply(Math.cos(a)).add(side.multiply(Math.sin(a)));
+                Vec3d q=p.add(radial.multiply(size*(1.14+.57*f+.064*t))).add(0,sign*(f-.5)*1.73,0);
+                double taper=Math.sin(f*Math.PI)*alpha;
+                Vec3d edge=q.add(0,.27*taper,0),light=edge.add(0,.063*taper,0);
+                if(last!=null){
+                    quad(last,q,edge,lip,alpha*.84,0x48180a);
+                    quad(lip,edge,light,rim,alpha,0xffb54b);
+                }
+                last=q;lip=edge;rim=light;
+            }
+        }
+        void spray(Vec3d p,Vec3d axis,Vec3d normal,Vec3d side,double t,double fade,int seed,int count,double track){
+            for(int j=0;j<count;j++){
+                double a=j*2.399963+seed,b=Math.sin(a*3.71);
+                double speed=(.15+.29*Math.abs(b))*(count>60?1.42:1);
+                Vec3d v=axis.multiply(Math.cos(a)*speed).add(normal.multiply(Math.sin(a)*speed*.73))
+                        .add(side.multiply(.19*b)).add(0,track>0?.32:.13,0);
+                double age=t+.32;
+                Vec3d pos=p.add(v.multiply(age/(1+.045*age))).add(0,-.012*age*age,0);
+                if(track>0)pos=pos.add(axis.multiply(track*Math.sin(a*4)));
+                Vec3d tangent=v.multiply(1/Math.pow(1+.045*age,2)).add(0,-.024*age,0);
+                Vec3d across=tangent.crossProduct(side).normalize();
+                boolean ink=j%4==0;
+                line(pos,tangent,across,(ink?.88:1.39)*fade,(ink?.068:.026)*fade,fade,
+                        ink?0x2a0f0a:j%3==0?0xffeca2:0xff7817);
             }
         }
     }

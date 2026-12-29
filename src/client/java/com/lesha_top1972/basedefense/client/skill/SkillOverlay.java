@@ -33,6 +33,21 @@ final class SkillOverlay {
         int w = ctx.getScaledWindowWidth();
         int h = ctx.getScaledWindowHeight();
         float time = c.player.age + tickDelta;
+        float slice=SkillClient.sliceAge(c.player.getId());
+        if(slice>=0 && c.currentScreen==null && c.getCameraEntity()==c.player){
+            float strength=Math.min(1,MotionStudio.cameraStrength());
+            float draw=TigerCamera.ease(slice/15)-TigerCamera.ease((slice-16)/5);
+            float rush=0;
+            for(int hit:new int[]{17,48,72}){
+                float d=slice-hit;
+                rush+=TigerCamera.ease((d+3)/3)-TigerCamera.ease(d/5);
+            }
+            float hold=TigerCamera.ease(slice/12)-TigerCamera.ease((slice-73)/8);
+            int edge=((int)((58*hold+84*rush+48*draw)*strength)<<24)|0x1e0906;
+            ctx.fillGradient(0,0,w,h/3,edge,0x00230902);
+            ctx.fillGradient(0,h*2/3,w,h,0x00230902,edge);
+            if(rush>0)ctx.fill(0,0,w,h,((int)(47*rush*strength)<<24)|0x210904);
+        }
         float age=SkillClient.testAge(c.player.getId());
         if (age>=0 && c.currentScreen==null) {
             for (int i:new int[]{0,3,4}) {

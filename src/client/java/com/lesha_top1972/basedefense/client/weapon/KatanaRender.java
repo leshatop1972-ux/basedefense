@@ -177,7 +177,8 @@ public final class KatanaRender {
         boolean cutting=slice>=0;
         int overlay = LivingEntityRenderer.getOverlay(entity, 0f);
         if (pl instanceof AbstractClientPlayerEntity player) {
-            if(!cutting && st.clip==3 && !player.isInvisible()) echo(player,st,matrices,vcp,overlay);
+            if((cutting || st.clip==3) && !player.isInvisible())
+                echo(player,st,matrices,vcp,overlay,slice);
             st.arms.draw(player,matrices,vcp,light,overlay);
         }
         float sc = KatanaMotion.SCALE / 16f;
@@ -187,7 +188,7 @@ public final class KatanaRender {
         if(st.opening>.02f && !pl.isInvisible()) {
             Vector3f point=st.katana.q.transform(new Vector3f(0,2.44f*sc,0)).add(st.katana.p);
             float[] color=cutting?new float[]{1,.5f,.12f}:lk.charge();
-            lk.fx().star(lk.fx().buffer(vcp),matrices,point,.145f,st.opening*.68f,color[0],color[1],color[2]);
+            lk.fx().star(lk.fx().buffer(vcp),matrices,point,cutting?.16f+.36f*KatanaMotion.pulse(slice,11,15,17):.145f,st.opening*(cutting?1:.68f),color[0],color[1],color[2]);
         }
         if(cutting) SeveranceFx.sample(pl,st,sc,slice);
         else trailThirdPerson(lk, st, sc, matrices, vcp);
@@ -197,13 +198,14 @@ public final class KatanaRender {
     // A single trailing exposure of the posed skin. Never render the entity
     // recursively (features would include armour, equipment and nameplates).
     private static void echo(AbstractClientPlayerEntity player, KatanaClient.State st, MatrixStack m,
-                             VertexConsumerProvider buffers,int overlay) {
-        float age=KatanaClient.now()-st.start;
+                             VertexConsumerProvider buffers,int overlay,float slice) {
+        boolean copper=slice>=0;
+        float age=copper?slice-(slice<44?16:47):KatanaClient.now()-st.start;
         float fade=KatanaMotion.pulse(age,.25f,1.7f,5.5f);
         if(fade<=.01f || st.model==null || player.squaredDistanceTo(player.prevX,player.prevY,player.prevZ)<.01) return;
         var model=st.model;
         var target=buffers.getBuffer(RenderLayer.getEntityTranslucent(player.getSkinTexture()));
-        var tint=new EchoVertices(target,(int)(54*fade));
+        var tint=new EchoVertices(target,(int)((copper?105:54)*fade),copper);
         m.push();
         m.translate(0,0,.34f+.15f*age);
         boolean left=model.leftLeg.visible,right=model.rightLeg.visible;
@@ -220,9 +222,9 @@ public final class KatanaRender {
         }
     }
 
-    private record EchoVertices(VertexConsumer out,int alpha) implements VertexConsumer {
+    private record EchoVertices(VertexConsumer out,int alpha,boolean copper) implements VertexConsumer {
         public VertexConsumer vertex(double x,double y,double z) {out.vertex(x,y,z);return this;}
-        public VertexConsumer color(int r,int g,int b,int a) {out.color(157,169,214,alpha);return this;}
+        public VertexConsumer color(int r,int g,int b,int a) {out.color(copper?255:157,copper?108:169,copper?37:214,alpha);return this;}
         public VertexConsumer texture(float u,float v) {out.texture(u,v);return this;}
         public VertexConsumer overlay(int u,int v) {out.overlay(u,v);return this;}
         public VertexConsumer light(int u,int v) {out.light(u,v);return this;}

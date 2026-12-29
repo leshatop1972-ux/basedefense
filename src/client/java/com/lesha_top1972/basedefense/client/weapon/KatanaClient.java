@@ -722,7 +722,7 @@ public final class KatanaClient {
         float speed=pl.limbAnimator.getSpeed(delta);
         float plant=grounded?Math.max(st.charge,KatanaMotion.support(st.clip,age,st.incomingSupport))*(1-st.block):0;
         if(cut>=0) plant=KatanaMotion.smooth(cut/4)*KatanaMotion.smooth((85-cut)/3);
-        var step=KatanaMotion.step(v[10],plant,speed,grounded?v[12]:0,pl.isInSneakingPose());
+        var step=KatanaMotion.step(cut>=0?v[10]*1.22f:v[10],plant,speed,grounded?v[12]:0,pl.isInSneakingPose());
         float stride=step.angle(),drop=step.drop();
         float ready=st.chargeStart<0?0:KatanaMotion.smooth((now-st.chargeStart-5)/19);
         st.opening=Math.max(ready*.94f,st.clip==3?1-KatanaMotion.smooth(age/.65f):0)+(st.clip==0?KatanaMotion.pulse(age,.7f,1.35f,1.7f):0);
@@ -753,7 +753,8 @@ public final class KatanaClient {
         model.head.setPivot(neck.x,neck.y,neck.z);
         if(cut>=0) {
             model.head.pitch=model.head.pitch*(1-plant)+plant*(lean*.32f-.045f);
-            model.head.yaw=twist*.24f*plant;
+            float glance=KatanaMotion.pulse(cut,22,42,48)-KatanaMotion.pulse(cut,53,69,80);
+            model.head.yaw=(twist*.32f+glance*.83f)*plant;
         }
         model.hat.copyTransform(model.head);
         model.leftLeg.pivotY+=drop;

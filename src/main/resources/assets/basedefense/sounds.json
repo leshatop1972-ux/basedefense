@@ -2,6 +2,10 @@
   "skill.severance.draw": {"sounds": ["basedefense:skill/severance/draw"], "subtitle": "subtitles.basedefense.severance.draw"},
   "skill.severance.pass": {"sounds": ["basedefense:skill/severance/pass"], "subtitle": "subtitles.basedefense.severance.pass"},
   "skill.severance.slice": {"sounds": ["basedefense:skill/severance/slice"], "subtitle": "subtitles.basedefense.severance.slice"},
+  "skill.severance.reverse": {"sounds": ["basedefense:skill/severance/reverse"], "subtitle": "subtitles.basedefense.severance.pass"},
+  "skill.severance.rise": {"sounds": ["basedefense:skill/severance/rise"], "subtitle": "subtitles.basedefense.severance.slice"},
+  "skill.severance.flick": {"sounds": ["basedefense:skill/severance/flick"], "subtitle": "subtitles.basedefense.severance.slice"},
+  "skill.severance.cross": {"sounds": ["basedefense:skill/severance/cross"], "subtitle": "subtitles.basedefense.severance.slice"},
   "skill.severance.split": {"sounds": ["basedefense:skill/severance/split"], "subtitle": "subtitles.basedefense.severance.split"},
   "item.hammer.drive": {
     "sounds": [

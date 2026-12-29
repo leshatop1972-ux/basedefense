@@ -85,17 +85,25 @@ final class TigerCamera {
 
     static Frame severance(float t,float axis,int side,float avoid,Vec3d actor,Vec3d foe,
                            Vec3d lag,double height,double width,double tangent,double aspect,float strength) {
-        float back=ease((t-44)/8);
-        float run=t<44?t-16:t-47;
-        float sweep=ease((run+3)/4)-ease((run-1)/8);
-        float finish=ease((t-69)/3)-ease((t-72)/6);
-        float yaw=axis+side*(73+strength*(14*back+7*sweep-9*finish))+avoid;
-        float pitch=6+strength*(6*back-9*sweep-5*finish);
-        Vec3d center=mix(actor,foe,.49+.09*finish).add(lag.multiply(.55*strength))
-                .add(0,1.11+Math.max(0,height-2)*.27+.17*sweep,0);
+        float back=ease((t-40)/12);
+        float run=t<40?t-17:t-48;
+        float sweep=ease((run+4)/5)-ease((run-1)/9);
+        float wind=ease(t/11)-ease((t-11)/7);
+        float coil=ease((t-64)/6)-ease((t-70)/3);
+        float finish=ease((t-71)/3)-ease((t-74)/7);
+        float impact=0;
+        var timeline=com.lesha_top1972.basedefense.skill.SeveranceSequence.TIMELINE;
+        for(int i=0;i<timeline.count();i++){
+            float dt=t-timeline.hit(i);
+            if(dt>=0 && dt<3)impact=(float)Math.sin(dt*2.65)*(1-ease(dt/3))*(i==9?1.7f:.58f);
+        }
+        float yaw=axis+side*(73+strength*(-18*wind+24*back+(16-30*back)*sweep+10*coil-7*finish))+avoid;
+        float pitch=6+strength*(-10*wind+9*back+(4-19*back)*sweep-12*coil-7*finish+impact);
+        Vec3d center=mix(actor,foe,.49+strength*(.12*coil-.12*wind+.07*finish)).add(lag.multiply(.55*strength))
+                .add(0,1.11+Math.max(0,height-2)*.27+strength*(.20*sweep-.14*wind+.05*impact),0);
         double h=tangent*.79,w=h*aspect,y=Math.toRadians(yaw),p=Math.toRadians(pitch);
         double fit=Math.max(fit(actor,2.35,.68,center,y,p,w,h),fit(foe,height,width*.5+.24,center,y,p,w,h));
-        return new Frame(center,yaw,pitch,(float)Math.max(fit,4.85+strength*(.64*sweep-.48*finish)));
+        return new Frame(center,yaw,pitch,(float)Math.max(fit,4.63+strength*(1.52*sweep-.83*wind-.77*coil+1.27*finish+.10*impact)));
     }
 
     static Frame transition(Frame frame,float t,Vec3d eye,float yaw,float pitch,float distance) {
@@ -103,7 +111,7 @@ final class TigerCamera {
     }
 
     static Frame transition(Frame frame,float t,Vec3d eye,float yaw,float pitch,float distance,boolean slice) {
-        float weight=ease(t/13)*(slice?ease((85-t)/7):ease((TestSequence.LENGTH-t)/16));
+        float weight=ease(t/(slice?9:13))*(slice?ease((85-t)/7):ease((TestSequence.LENGTH-t)/16));
         if(weight>=1)return frame;
         float angle=(float)Math.IEEEremainder(frame.yaw-yaw,360);
         return new Frame(mix(eye,frame.pivot,weight),yaw+angle*weight,
