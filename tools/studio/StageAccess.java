@@ -8,8 +8,11 @@ import org.joml.Vector3f;
 public final class StageAccess {
     private StageAccess() {}
     public static float[] arm(Matrix3f torso, Vector3f shoulder, Vector3f grip, int sign, float roll) {
+        return arm(torso,shoulder,grip,sign,roll,0);
+    }
+    public static float[] arm(Matrix3f torso,Vector3f shoulder,Vector3f grip,int sign,float roll,float elbow){
         var a=new BlockyArm.Sol();
-        SkillRig.WeaponArms.solve(null,a,torso,shoulder,grip,sign,roll,0);
+        SkillRig.WeaponArms.solve(null,a,torso,shoulder,grip,sign,roll,elbow);
         if(!a.valid) throw new IllegalStateException("arm solver");
         return new float[]{a.s.x,a.s.y,a.s.z,a.e.x,a.e.y,a.e.z,a.t.x,a.t.y,a.t.z,
                 a.side.x,a.side.y,a.side.z,a.foreSide.x,a.foreSide.y,a.foreSide.z};

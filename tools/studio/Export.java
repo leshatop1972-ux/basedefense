@@ -16,7 +16,7 @@ public final class Export {
     private final Vec3d foe,first,second;
     private final boolean armor;
     private final int side;
-    private record Take(int fps,double target,boolean armor,float scale,List<Integer> hits,List<Map<String,Object>> frames){}
+    record Take(String skill,int fps,double target,boolean armor,float scale,List<Integer> hits,List<Map<String,Object>> frames){}
     private Export(double gap,boolean armor,int side){
         if(!Double.isFinite(gap)||gap<.7||gap>7||Math.abs(side)!=1)throw new IllegalArgumentException("distance or side");
         this.armor=armor;
@@ -30,7 +30,7 @@ public final class Export {
     private Vec3d position(float t){
         return first.multiply(smooth(t-FIRST)).add(second.subtract(first).multiply(smooth(t-RETURN)));
     }
-    private static float[] poseAt(Vector3f p,Quaternionf q){
+    static float[] poseAt(Vector3f p,Quaternionf q){
         return new float[]{p.x,p.y,p.z,q.w,q.x,q.y,q.z};
     }
     private Map<String,Object> frame(float t){
@@ -43,7 +43,7 @@ public final class Export {
         float yaw=180*smooth(t-RETURN);
         Vec3d pos=position(t);
         Map<String,Object> data=new LinkedHashMap<>();
-        data.put("root",new double[]{pos.z,yaw});
+        data.put("root",new double[]{pos.x,pos.z,yaw});
         data.put("camera",StageAccess.camera(t,pos,position(t-3),foe,side,yaw));
         data.put("body",poseAt(r.neck(),r.torso().getNormalizedRotation(new Quaternionf())));
         data.put("head",poseAt(r.neck(),new Quaternionf().rotateY((twist*.32f+glance*.83f)*plant)
@@ -57,6 +57,12 @@ public final class Export {
         return data;
     }
     public static void main(String[] args)throws Exception{
+        Fittings.write(Path.of(args[0]).resolveSibling("fittings.json"),args[4].equals("strength"));
+        if(args[4].equals("strength")){
+            Strength.export(Path.of(args[0]),Double.parseDouble(args[1]),Boolean.parseBoolean(args[2]),
+                Integer.parseInt(args[3]),Boolean.parseBoolean(args[5]),SUB);
+            return;
+        }
         var stage=new Export(Double.parseDouble(args[1]),Boolean.parseBoolean(args[2]),Integer.parseInt(args[3]));
         new ImpactTrack().write(Path.of(args[0]).resolveSibling("impact.bin"),stage.foe,stage.first,stage.second,SUB);
         List<Integer> hits=new ArrayList<>();
@@ -64,7 +70,7 @@ public final class Export {
         List<Map<String,Object>> frames=new ArrayList<>();
         for(int i=0;i<=LENGTH*SUB;i++)frames.add(stage.frame(i/(float)SUB));
         try(var w=Files.newBufferedWriter(Path.of(args[0]))){
-            new Gson().toJson(new Take(SUB*20,stage.foe.z,stage.armor,SCALE,hits,frames),w);
+            new Gson().toJson(new Take("severance",SUB*20,stage.foe.z,stage.armor,SCALE,hits,frames),w);
         }
     }
 }

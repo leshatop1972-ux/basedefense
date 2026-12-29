@@ -23,7 +23,7 @@ final class Rehearsal {
     private boolean moving;
     boolean framed=true;
 
-    private static Vector3f foe(float t,boolean moving) {
+    static Vector3f foe(float t,boolean moving) {
         return moving?v(.68f*(float)Math.sin(t*.067),0,1.65f*(float)Math.sin(t*.078)):v(0,0,0);
     }
     private boolean visible(Vector3f center) {
@@ -41,6 +41,9 @@ final class Rehearsal {
         return step<=.15?pos:pos.add(away.normalize().multiply(step*smooth((t-back)/TestSequence.retreatTicks(back))));
     }
     private static Vector3f route(Score s,float t,boolean moving) {
+        return route(s,t,moving,2.3);
+    }
+    static Vector3f route(Score s,float t,boolean moving,double distance) {
         if(s.skill!=Skill.STRENGTH_TEST) {
             Vector3f p=v(0,0,-2.3f);
             if(s.skill==Skill.BLOCK_TREMOR) {
@@ -50,7 +53,7 @@ final class Rehearsal {
             return p.normalize(Math.max(.75f,p.length()+s.at(RUN,t)));
         }
         var axis=new net.minecraft.util.math.Vec3d(0,0,1);
-        var pos=axis.multiply(-2.3);
+        var pos=axis.multiply(-distance);
         for(int i=0;i<TestSequence.COUNT;i++){
             if(i==0||i>=3) {
                 int back=i==0?TestSequence.BACK_A:i==3?TestSequence.BACK_B:TestSequence.BACK_C;

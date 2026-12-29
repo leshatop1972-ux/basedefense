@@ -95,7 +95,7 @@ final class TigerSweep {
                 (a,b,c,d,e,f,g,h)->FX.quadA(vc,m,a,b,c,d,e,f,g,h)),i,age);
     }
 
-    private static void contact(Canvas out,int i,float d){
+    static void contact(Canvas out,int i,float d){
         if(d<8 && (i==0||i>=3))rupture(out,i,d);
         if(i==4 && d>=1 && d<15)eruption(out,d-1);
         if(d<9)flare(out,i,d);

@@ -7,9 +7,11 @@ import bpy
 from mathutils import Vector as V, Quaternion as Q, Matrix
 
 folder = Path(sys.argv[sys.argv.index("--")+1]).resolve()
+lighting = sys.argv[sys.argv.index("--")+2]
 assets = Path(__file__).resolve().parents[2]/"src/main/resources/assets/basedefense"
 take = json.loads((folder/"take.json").read_text())
 frames = take["frames"]
+strength = take["skill"]=="strength"
 armored = take["armor"]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -23,7 +25,7 @@ scene.cycles.max_bounces = 1
 scene.cycles.use_denoising = False
 scene.view_settings.view_transform = "Standard"
 scene.world = bpy.data.worlds.new("Studio")
-scene.world.color = (.43,.49,.58)
+scene.world.color = {"studio":(.43,.49,.58),"day":(.49,.72,.96),"night":(.015,.025,.065)}[lighting]
 scene.render.use_sequencer = False
 
 def material(name, color):
@@ -38,6 +40,9 @@ red = material("Target",(.34,.052,.035))
 stone = material("Floor",(.21,.25,.3))
 grid = material("Metre",(.13,.16,.20))
 pale = material("Visor",(.93,.68,.29))
+if lighting=="day":
+    stone.diffuse_color = (.94,.96,1,1)
+    grid.diffuse_color = (.8,.84,.87,1)
 
 def add(name, parent=None, data=None, pos=(0,0,0)):
     ob = bpy.data.objects.new(name,data)
@@ -94,18 +99,58 @@ for side in (-1,1):
     box("Boot",target,(2*side,18,0),(4,12,4),ink)
 
 # Read the same ordered quads and normalized atlas UVs as FpMesh.
-mesh_data = json.loads((assets/"mesh/katana.json").read_text())
-atlas = material("Katana atlas",(.72,.73,.79))
+model_id = "cleaver" if strength else "katana"
+mesh_data = json.loads((assets/"mesh"/(model_id+".json")).read_text())
+atlas = material(model_id+" atlas",(.72,.73,.79))
 atlas.use_nodes = True
 texture = atlas.node_tree.nodes.new("ShaderNodeTexImage")
-texture.image = bpy.data.images.load(str(assets/"textures/entity/weapon/katana.png"))
+texture.image = bpy.data.images.load(str(assets/"textures/entity/weapon"/(model_id+".png")))
 texture.image.pack()
 texture.interpolation = "Closest"
 atlas.node_tree.links.new(texture.outputs["Color"],atlas.node_tree.nodes.get("Principled BSDF").inputs["Base Color"])
 
+if strength:
+    # Crimson heat curve on the packed in-game emission mask.
+    glow = atlas.node_tree.nodes.new("ShaderNodeTexImage")
+    glow.image = bpy.data.images.load(str(assets/"textures/entity/weapon/cleaver_glow.png"))
+    glow.image.pack()
+    glow.interpolation = "Closest"
+    tint = atlas.node_tree.nodes.new("ShaderNodeMixRGB")
+    tint.blend_type = "MULTIPLY"
+    tint.inputs[0].default_value = 1
+    tint.inputs[2].default_value = (1,.2,1/3,1)
+    surface = atlas.node_tree.nodes.get("Principled BSDF")
+    atlas.node_tree.links.new(glow.outputs["Color"],tint.inputs[1])
+    atlas.node_tree.links.new(tint.outputs[0],surface.inputs["Emission Color"])
+    power = surface.inputs["Emission Strength"]
+
+fittings = json.loads((folder/"fittings.json").read_text())
+
+def details(name,obj):
+    rows = fittings[name]
+    mesh = bpy.data.meshes.new("Metal")
+    mesh.from_pydata([p[:3] for p in rows],[],[tuple(range(i,i+4)) for i in range(0,len(rows),4)])
+    mat = material(name+" finish",(.6,.45,.24))
+    mat.use_nodes = True
+    attr = mat.node_tree.nodes.new("ShaderNodeVertexColor")
+    attr.layer_name = "Metal"
+    surface = mat.node_tree.nodes.get("Principled BSDF")
+    mat.node_tree.links.new(attr.outputs["Color"],surface.inputs["Base Color"])
+    surface.inputs["Metallic"].default_value = .32
+    mesh.materials.append(mat)
+    colors = mesh.color_attributes.new(name="Metal",type="BYTE_COLOR",domain="CORNER")
+    for i,row in enumerate(rows):
+        color = int(row[3])
+        colors.data[i].color_srgb = (*[(color>>k & 255)/255 for k in (16,8,0)],1)
+    add(name+" fittings",obj,mesh)
+
 def weapon(name):
     a = mesh_data["parts"][name]
     assert len(a)%32 == 0
+    if name=="cleaver":
+        for i in range(1,len(a),8):
+            if a[i]<0:
+                a[i]*=.54
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata([a[i:i+3] for i in range(0,len(a),8)],[],
                      [tuple(range(i,i+4)) for i in range(0,len(a)//8,4)])
@@ -115,10 +160,18 @@ def weapon(name):
         uv.data[loop.index].uv = (a[i+3],1-a[i+4])
     mesh.materials.append(atlas)
     obj = add(name,actor,mesh)
-    obj.scale = V((1.28,1,1.44))*take["scale"]
+    obj.scale = V((1.13,1,1.24) if strength else (1.28,1,1.44))*take["scale"]
+    details(name,obj)
     return obj
 
-parts = {"body":body,"head":head,"katana":weapon("katana"),"saya":weapon("saya")}
+parts = {"body":body,"head":head,model_id:weapon(model_id)}
+if strength:
+    drum = weapon("drum")
+    drum.parent = parts["cleaver"]
+    drum.scale = (1,1,1)
+    drum.location = frames[0]["drum"]
+else:
+    parts["saya"] = weapon("saya")
 limbs = {}
 for label in ("right","left"):
     limbs[label] = [box(label+"."+name,actor,(0,0,0),(w,1,w),mat)
@@ -138,16 +191,18 @@ def limb(frame,label,sign,data):
     segment(upper,frame,s-(e-s).normalized()*2,e,u)
     segment(fore,frame,e,t,v)
     hip,stride,roll,plant = data["legs"]
+    heel = data.get("heel",0) if sign<0 else 0
     h = V((1.9*sign,hip,0))
     if not armored and plant>.96:
         # Match BlockyArm.leg on flat ground.
-        foot = V((sign*(1.9+10*roll),22,10*sin(stride)*(-.68 if sign>0 else 1)))
+        foot = V((sign*(1.9+10*roll),22-heel,10*sin(stride)*(-.68 if sign>0 else 1)))
         d = foot-h
         pole = V((.18*sign,0,-1))
         knee = (h+foot)/2+(pole-pole.project(d)).normalized()*sqrt(max(0,25-d.length_squared/4))
         end = foot+V((0,2,0))
     else:
-        direction = Q((0,0,1),-sign*roll) @ Q((0,1,0),(-.035 if sign>0 else .075)*plant) @ Q((1,0,0),-sign*stride)
+        h.y -= heel
+        direction = Q((0,0,1),-sign*roll) @ Q((0,1,0),0 if strength else (-.035 if sign>0 else .075)*plant) @ Q((1,0,0),-sign*stride)
         end = h+direction @ V((0,12,0))
         knee = (h+end)/2
     segment(thigh,frame,h,knee,V((1,0,0)))
@@ -167,8 +222,13 @@ for name,pos in (("Side",(6,take["target"],1.3)),("Reverse",(-6,take["target"],1
     ob.rotation_quaternion = (V((0,take["target"],1))-V(pos)).to_track_quat("-Z","Y")
 
 for i,data in enumerate(frames):
-    distance,yaw = data["root"]
-    key(actor,i,(0,distance,1.5),Q((0,0,1),radians(yaw)) @ Q((1,0,0),radians(-90)))
+    if strength:
+        fx,fy,angle = data["foe"]
+        key(target,i,(fx,fy,1.5),Q((0,0,1),radians(angle)) @ Q((1,0,0),radians(-90)))
+        power.default_value = max(.22,data["heat"])
+        power.keyframe_insert("default_value",frame=i)
+    dx,distance,yaw = data["root"]
+    key(actor,i,(dx,distance,1.5),Q((0,0,1),radians(yaw)) @ Q((1,0,0),radians(-90)))
     for name,obj in parts.items():
         p = data[name]
         key(obj,i,p[:3],Q(p[3:]))
@@ -189,20 +249,32 @@ for j in range(-10,14):
     box("Grid",None,(j,3,-.01),(.013,35,.003),grid)
     box("Grid",None,(0,j,-.01),(35,.013,.003),grid)
 sun = bpy.data.lights.new("Sun","SUN")
-sun.energy = 2.3
+sun.energy = {"studio":2.3,"day":2.7,"night":.44}[lighting]
+if lighting=="night":
+    sun.color = (.58,.68,1)
 sun.angle = .14
 add("Sun",None,sun).rotation_quaternion = V((-.5,.5,-1)).to_track_quat("-Z","Y")
 for j,f in enumerate(take["hits"]):
     scene.timeline_markers.new("Cut %02d"%(j+1),frame=f)
-for f in (take["hits"][0],take["hits"][5]):
-    scene.timeline_markers.new("Dash",frame=f-3)
+for j,f in enumerate(take["hits"]):
+    if strength or j in (0,5):
+        launch = (15 if j in (1,2) else 18) if strength else 3
+        scene.timeline_markers.new(f"Dash {j+1}",frame=f-launch)
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
+from blade_metrics import measure
 from impact import bake
-bake(folder,len(frames))
+trail = None if strength else json.loads((assets/"fpanim/katana.json").read_text())["trail"]
+boxes = [ob for ob in scene.objects if ob.type=="MESH" and ob.parent in (body,head)]
+boxes += [ob for pair in limbs.values() for ob in pair[:2]]
+cams = [bpy.data.objects[n] for n in ("Action","Side","Reverse","Overhead")]
+# The cleaver starts with three 24-quad bands before its bevel.
+bevel = fittings[model_id][288:] if strength else fittings[model_id][:192]
+samples = measure(scene,folder,parts[model_id],bevel,boxes,cams,trail)
+bake(folder,len(frames),samples)
 
 if (folder/"mix.wav").exists():
     strip = scene.sequence_editor_create().sequences.new_sound("Severance",str(folder/"mix.wav"),1,0)
     strip.sound.pack()
 scene.frame_set(0)
-bpy.ops.wm.save_as_mainfile(filepath=str(folder/"severance.blend"),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(folder/(take["skill"]+".blend")),compress=True)
