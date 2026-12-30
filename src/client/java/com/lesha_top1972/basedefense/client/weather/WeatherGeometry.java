@@ -1,0 +1,317 @@
+package com.lesha_top1972.basedefense.client.weather;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.lesha_top1972.basedefense.weather.Atmosphere;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.*;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.particle.ParticleTypes;
+import net.minecraft.registry.tag.BlockTags;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.Heightmap;
+import net.minecraft.world.LightType;
+import org.joml.Matrix4f;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Bounded, local rendering. No real puddle blocks or chunk mutation; never loads chunks. */
+final class WeatherGeometry {
+    private record Column(int x,int y,int z, float brightness, boolean flat, boolean leaves, boolean water, boolean grass, int foliage, int edgeY, long seed) {}
+    private record Bolt(Vec3d pos,long seed,int age) {}
+    private record Leaf(Vec3d prev,Vec3d pos,int age,float rotation,int rgb,float size) {}
+    private static final List<Leaf> leaves=new ArrayList<>();
+    private static final List<Column> columns=new ArrayList<>();
+    private static final List<Bolt> bolts=new ArrayList<>();
+    private static int lastX=Integer.MIN_VALUE,lastZ=Integer.MIN_VALUE, lastQuality=-1;
+    private static int ticks;
+    private static Column[] grid=new Column[0];
+    private static int gridX,gridZ,gridSize;
+    private static final java.util.Random rng=new java.util.Random(912747);
+    static void reset() { columns.clear(); bolts.clear(); leaves.clear(); grid=new Column[0];gridSize=0; lastX=lastZ=Integer.MIN_VALUE; lastQuality=-1; ticks=0; }
+    static void bolt(Vec3d p,long seed) { if(bolts.size()<8) bolts.add(new Bolt(p,seed,0)); }
+    private static long hash(int x,int z) { long h=x*0x632BE59BD9B4E019L ^ z*0x9E3779B97F4A7C15L; h^=h>>>30;h*=0xBF58476D1CE4E5B9L;return h^(h>>>27); }
+    private static float unit(long h,int shift) { return ((h>>>shift)&65535)/65535f; }
+    static void tick(MinecraftClient c) {
+        ticks++;
+        if (!WeatherClient.active()) { reset(); return; }
+        for(int i=bolts.size()-1;i>=0;i--) {
+            Bolt bolt=bolts.get(i);
+            if(bolt.age>=9) bolts.remove(i); else bolts.set(i,new Bolt(bolt.pos,bolt.seed,bolt.age+1));
+        }
+        Vec3d camera=c.gameRenderer.getCamera().getPos();
+        int cx=MathHelper.floor(camera.x),cz=MathHelper.floor(camera.z),q=WeatherClient.quality();
+        if (Math.abs((long)cx-lastX)>3 || Math.abs((long)cz-lastZ)>3 || q!=lastQuality || ticks%20==0) {
+            rebuild(c.world,cx,cz,q); lastX=cx;lastZ=cz;lastQuality=q;
+        }
+        float rain=WeatherClient.rain(1),wet=WeatherClient.wet(1),wind=WeatherClient.wind();
+        for(int i=leaves.size()-1;i>=0;i--) {
+            Leaf leaf=leaves.get(i);
+            Vec3d old=leaf.pos;
+            float flutter=(float)Math.sin(leaf.rotation+leaf.age*.40)*.025f;
+            Vec3d next=old.add(WeatherClient.windX(1)*.29+flutter,-.032+flutter*.25,WeatherClient.windZ(1)*.29-flutter);
+            BlockPos p=BlockPos.ofFloored(next);
+            if(leaf.age>105 || !c.world.isChunkLoaded(p.getX()>>4,p.getZ()>>4) || !c.world.getBlockState(p).getCollisionShape(c.world,p).isEmpty() || next.squaredDistanceTo(camera)>32*32) leaves.remove(i);
+            else leaves.set(i,new Leaf(old,next,leaf.age+1,leaf.rotation+.10f,leaf.rgb,leaf.size));
+        }
+        if(columns.isEmpty()) return;
+        int trials=q==0?8:q==1?18:30;
+        for(int i=0;i<trials;i++) {
+            Column col=columns.get(rng.nextInt(columns.size()));
+            if(Math.abs(col.y-camera.y)>14 || Math.hypot(col.x-camera.x,col.z-camera.z)>14) continue;
+            double x=col.x+.12+rng.nextDouble()*.76,z=col.z+.12+rng.nextDouble()*.76;
+            if (rain>.08 && rng.nextFloat()<rain*.9 && (col.flat || col.water)) {
+                c.world.addParticle(ParticleTypes.RAIN,x,col.y+.045,z,0,0,0);
+                if (q>0 && rain>.65 && rng.nextBoolean()) c.world.addParticle(ParticleTypes.SPLASH,x,col.y+.07,z,WeatherClient.windX(1)*.09,.12,WeatherClient.windZ(1)*.09);
+            }
+            if(col.leaves && wet>.20 && rng.nextFloat()<wet*.17) {
+                // Drips emerge under a leaf canopy, not through a solid roof.
+                BlockPos under=new BlockPos(col.x,col.y-2,col.z);
+                if(c.world.getBlockState(under).isAir()) c.world.addParticle(ParticleTypes.FALLING_WATER,x,col.y-1.04,z,0,0,0);
+            }
+            if (wind>.30 && col.leaves && rng.nextFloat()<.20*wind && leaves.size()<(q==0?9:q==1?30:65)) {
+                Vec3d pos=new Vec3d(x,col.y+.25,z);
+                leaves.add(new Leaf(pos,pos,0,rng.nextFloat()*6.28f,col.foliage,.045f+rng.nextFloat()*.06f));
+            }
+        }
+    }
+
+    private static void rebuild(ClientWorld w,int cx,int cz,int q) {
+        columns.clear();
+        int radius=q==0?10:q==1?15:20;
+        gridSize=radius*2+1;gridX=cx-radius;gridZ=cz-radius;
+        grid=new Column[gridSize*gridSize];
+        float sky=w.getSkyBrightness(1);
+        for(int x=cx-radius;x<=cx+radius;x++) for(int z=cz-radius;z<=cz+radius;z++) {
+            if((x-cx)*(x-cx)+(z-cz)*(z-cz)>radius*radius || !w.isChunkLoaded(x>>4,z>>4)) continue;
+            int y=w.getTopY(Heightmap.Type.MOTION_BLOCKING,x,z);
+            BlockPos pos=new BlockPos(x,y,z);
+            if(!Atmosphere.rainyBiome(w,pos)) continue;
+            BlockState ground=w.getBlockState(pos.down());
+            boolean leaves=ground.isIn(BlockTags.LEAVES);
+            boolean water=!ground.getFluidState().isEmpty();
+            BlockState top=w.getBlockState(pos);
+            boolean grass=top.isOf(Blocks.GRASS)||top.isOf(Blocks.TALL_GRASS)||top.isOf(Blocks.FERN)||top.isOf(Blocks.LARGE_FERN);
+            boolean flat=!leaves&&!water&&ground.isFullCube(w,pos.down())&&top.isAir();
+            var biome=w.getBiome(pos).value();
+            int foliage=leaves?biome.getFoliageColor():grass?biome.getGrassColorAt(x,z):0;
+            float lum=.18f+.82f*Math.max(w.getLightLevel(LightType.BLOCK,pos),w.getLightLevel(LightType.SKY,pos)*sky)/15f;
+            long seed=hash(x,z);
+            int edgeY=y;
+            if(q>0 && flat && unit(seed,25)<.20) {
+                int dx=(seed&1)==0?1:-1;
+                if(w.isChunkLoaded((x+dx)>>4,z>>4)) edgeY=w.getTopY(Heightmap.Type.MOTION_BLOCKING,x+dx,z);
+            }
+            Column col=new Column(x,y,z,MathHelper.clamp(lum,.16f,1),flat,leaves,water,grass,foliage,edgeY,seed);
+            columns.add(col); grid[(x-gridX)*gridSize+z-gridZ]=col;
+        }
+    }
+
+    static void render(WorldRenderContext ctx) {
+        if(!WeatherClient.active() || ctx.matrixStack()==null || ctx.camera().getSubmersionType()!=CameraSubmersionType.NONE) return;
+        float d=ctx.tickDelta(),rain=WeatherClient.rain(d),wet=WeatherClient.wet(d);
+        if(rain<.015 && wet<.05 && bolts.isEmpty() && leaves.isEmpty() && WeatherClient.wind()<.3) return;
+        int quality=WeatherClient.quality();
+        Vec3d cam=ctx.camera().getPos();
+        Matrix4f mat=ctx.matrixStack().peek().getPositionMatrix();
+        BufferBuilder b=Tessellator.getInstance().getBuffer();
+        RenderSystem.enableBlend(); RenderSystem.defaultBlendFunc(); RenderSystem.enableDepthTest();
+        RenderSystem.depthMask(false); RenderSystem.disableCull(); RenderSystem.setShaderColor(1,1,1,1);
+        try {
+            RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+            b.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
+            float time=(ticks+d);
+            if(wet>.05) for(Column col:columns) {
+                double dx=col.x+.5-cam.x,dz=col.z+.5-cam.z;
+                float dist=(float)Math.sqrt(dx*dx+dz*dz);
+                if(col.flat && dist<(quality==0?10:quality==1?14:18) && Math.abs(col.y-cam.y)<12)
+                    puddle(b,mat,cam,col,time,wet,rain,dist,quality);
+            }
+            if(rain>.08) for(Column col:columns) {
+                float dx=(float)(col.x+.5-cam.x),dz=(float)(col.z+.5-cam.z);
+                float dist=(float)Math.sqrt(dx*dx+dz*dz);
+                if(dist<.24f || col.y>cam.y+9) continue;
+                float fade=MathHelper.clamp(1-dist/(quality==0?11:quality==1?16:21),0,1);
+                int count=quality==0?2:quality==1?4:6;
+                for(int i=0;i<count;i++) {
+                    long h=col.seed+i*0x9E3779B97F4A7C15L;
+                    float gate=unit(h,9);
+                    if(gate>rain+.16f) continue;
+                    float len=.30f+unit(h,26)*.82f+rain*.62f;
+                    float speed=.53f+unit(h,42)*.42f+rain*.26f;
+                    float cycle=19+unit(h,0)*5;
+                    float fall=(time*speed+unit(h,16)*cycle)%cycle;
+                    float y=(float)(cam.y+11)-fall;
+                    double x=col.x+.17+unit(h,6)*.66+WeatherClient.windX(d)*(fall-cycle*.5)*.63;
+                    double z=col.z+.17+unit(h,32)*.66+WeatherClient.windZ(d)*(fall-cycle*.5)*.63;
+                    Column surface=surface(x,z);
+                    if(surface==null || y<Math.max(surface.y,cam.y-9) || y>cam.y+10) continue;
+                    double tiltX=WeatherClient.windX(d)*len*.63,tiltZ=WeatherClient.windZ(d)*len*.63;
+                    double width=(.009+unit(h,22)*.014)*(1+dist*.045);
+                    float alpha=(.16f+.35f*rain)*(.36f+.64f*fade)*col.brightness;
+                    streak(b,mat,cam,x,y,z,x-tiltX,y+len,z-tiltZ,width,dx,dz,.68f,.78f,.86f,alpha);
+                }
+            }
+            for(Leaf leaf:leaves) leaf(b,mat,cam,leaf,d);
+            if(quality>0 && WeatherClient.wind()>.30) grass(b,mat,cam,time,d);
+            if(quality>0 && rain>.24f) runoff(b,mat,cam,time,rain);
+            if(!MinecraftClient.getInstance().options.getHideLightningFlashes().getValue()) for(Bolt bolt:bolts) drawBolt(b,mat,cam,bolt,d);
+            BufferRenderer.drawWithGlobalProgram(b.end());
+            if (quality==2 && WetShader.program!=null && wet>.12f) {
+                RenderSystem.setShader(()->WetShader.program);
+                b.begin(VertexFormat.DrawMode.QUADS,VertexFormats.POSITION_COLOR_TEXTURE);
+                for(Column col:columns) {
+                    double dist=Math.hypot(col.x+.5-cam.x,col.z+.5-cam.z);
+                    if(!col.flat || dist>17 || Math.abs(col.y-cam.y)>10) continue;
+                    float fill=MathHelper.clamp((wet-(.20f+unit(col.seed,10)*.58f))*3.8f,0,1);
+                    if(fill<.02f) continue;
+                    float rx=(.23f+unit(col.seed,27)*.24f)*(.45f+.55f*fill), rz=(.20f+unit(col.seed,45)*.28f)*(.45f+.55f*fill);
+                    float x=(float)(col.x+.5-cam.x), y=(float)(col.y+.015-cam.y),z=(float)(col.z+.5-cam.z);
+                    float a=fill*.43f*(1-(float)dist/22), l=col.brightness;
+                    b.vertex(mat,x-rx,y,z-rz).color(.28f*l,.37f*l,.45f*l,a).texture(0,0).next();
+                    b.vertex(mat,x+rx,y,z-rz).color(.28f*l,.37f*l,.45f*l,a).texture(1,0).next();
+                    b.vertex(mat,x+rx,y,z+rz).color(.28f*l,.37f*l,.45f*l,a).texture(1,1).next();
+                    b.vertex(mat,x-rx,y,z+rz).color(.28f*l,.37f*l,.45f*l,a).texture(0,1).next();
+                }
+                BufferRenderer.drawWithGlobalProgram(b.end());
+            }
+        } finally {
+            RenderSystem.depthMask(true); RenderSystem.enableCull(); RenderSystem.disableBlend();
+        }
+    }
+    private static Column surface(double x,double z) {
+        int ix=MathHelper.floor(x)-gridX,iz=MathHelper.floor(z)-gridZ;
+        return ix>=0 && iz>=0 && ix<gridSize && iz<gridSize ? grid[ix*gridSize+iz] : null;
+    }
+    private static void puddle(BufferBuilder b,Matrix4f m,Vec3d cam,Column c,float t,float wet,float rain,float dist,int q) {
+        float seed=unit(c.seed,10);
+        float fill=MathHelper.clamp((wet-(.20f+seed*.58f))*3.8f,0,1);
+        if(fill<.02) return;
+        double x=c.x+.5,z=c.z+.5,y=c.y+.008;
+        float a=fill*(.30f+.16f*rain)*MathHelper.clamp(1-dist/22,0,1);
+        float light=c.brightness;
+        float rx=(.23f+unit(c.seed,27)*.24f)*(.45f+.55f*fill),rz=(.20f+unit(c.seed,45)*.28f)*(.45f+.55f*fill);
+        int n=q==0?6:10;
+        for(int i=0;i<n;i++) {
+            double angle=i*Math.PI*2/n,next=(i+1)*Math.PI*2/n;
+            double r1=.83+.17*Math.sin(i*2.73+seed*11),r2=.83+.17*Math.sin((i+1)%n*2.73+seed*11);
+            double ax=x+Math.cos(angle)*rx*r1,az=z+Math.sin(angle)*rz*r1;
+            double bx=x+Math.cos(next)*rx*r2,bz=z+Math.sin(next)*rz*r2;
+            vert(b,m,cam,x,y,z,.19f*light,.28f*light,.34f*light,a);
+            vert(b,m,cam,ax,y,az,.11f*light,.19f*light,.23f*light,a*.52f);
+            vert(b,m,cam,bx,y,bz,.11f*light,.19f*light,.23f*light,a*.52f);
+            vert(b,m,cam,x,y,z,.19f*light,.28f*light,.34f*light,a);
+        }
+        // Thin reflection at grazing angles plus expanding ripples; no expensive scene reflection.
+        float view=(float)Math.abs(cam.y-y)/(dist+1);
+        float sheen=(1-MathHelper.clamp(view,0,1))*a*.90f;
+        double sx=x-rx*.60,ex=x+rx*.63,sz=z+rz*.23;
+        flatQuad(b,m,cam,sx,y+.002,sz,ex,sz+.028,.56f*light,.68f*light,.76f*light,sheen);
+        if(q>0 && rain>.12) {
+            float f=(t*.045f+seed*3)%1;
+            float radius=(.035f+f*.21f)*fill;
+            float alpha=(1-f)*rain*a;
+            for(int i=0;i<8;i++) {
+                double a1=i*Math.PI/4,a2=(i+1)*Math.PI/4;
+                ring(b,m,cam,x,y+.004,z,radius,a1,a2,.012,.62f*light,.74f*light,.84f*light,alpha);
+            }
+        }
+    }
+    private static void runoff(BufferBuilder b,Matrix4f m,Vec3d cam,float t,float rain) {
+        // Drips at exposed edges, on ground-height discontinuities (roof edges/cliffs).
+        for(Column c:columns) {
+            if(c.leaves || c.water || !c.flat || unit(c.seed,25)>.20 || c.y<cam.y+1 || c.y>cam.y+12) continue;
+            int dx=(c.seed&1)==0?1:-1;
+            int other=c.edgeY;
+            if(other>=c.y-2) continue;
+            double x=c.x+(dx>0?1.025:-.025),z=c.z+.15+unit(c.seed,47)*.7;
+            double fall=(t*.20+unit(c.seed,10)*3.2)%3.2;
+            double y=c.y-fall;
+            if(y<other) continue;
+            streak(b,m,cam,x,y,z,x-.015,y+.25+rain*.3,z,.012,x-cam.x,z-cam.z,.62f,.75f,.84f,rain*.34f*c.brightness);
+        }
+    }
+    private static void leaf(BufferBuilder b,Matrix4f m,Vec3d cam,Leaf leaf,float d) {
+        Vec3d p=leaf.prev.lerp(leaf.pos,d);
+        double r=leaf.rotation+d*.1,w=leaf.size,h=w*1.55;
+        Vec3d along=new Vec3d(Math.cos(r)*h,Math.sin(r)*h,.45*h);
+        Vec3d side=new Vec3d(-Math.sin(r)*w,Math.cos(r)*w,Math.sin(r*.7)*w);
+        float red=((leaf.rgb>>16)&255)/255f*.64f,green=((leaf.rgb>>8)&255)/255f*.70f,blue=(leaf.rgb&255)/255f*.53f;
+        float alpha=Math.min(1,Math.min(leaf.age/6f,(106-leaf.age)/12f));
+        Vec3d a=p.add(along),c=p.subtract(along),left=p.add(side),right=p.subtract(side);
+        vert(b,m,cam,a.x,a.y,a.z,red,green,blue,alpha);
+        vert(b,m,cam,left.x,left.y,left.z,red*.7f,green*.7f,blue*.7f,alpha);
+        vert(b,m,cam,c.x,c.y,c.z,red,green,blue,alpha);
+        vert(b,m,cam,right.x,right.y,right.z,red*1.12f,green*1.12f,blue*1.12f,alpha);
+    }
+    private static void grass(BufferBuilder b,Matrix4f m,Vec3d cam,float time,float d) {
+        for(Column col:columns) {
+            if(!col.grass||Math.hypot(col.x-cam.x,col.z-cam.z)>9||Math.abs(col.y-cam.y)>5) continue;
+            float gust=WeatherClient.wind();
+            float r=((col.foliage>>16)&255)/255f*col.brightness,g=((col.foliage>>8)&255)/255f*col.brightness,bl=(col.foliage&255)/255f*col.brightness;
+            for(int i=0;i<3;i++) {
+                long h=col.seed+i*137839321L;
+                double x=col.x+.24+unit(h,8)*.52,z=col.z+.24+unit(h,24)*.52;
+                float wave=.7f+.3f*(float)Math.sin(time*.23+x*.4+z*.27);
+                double bendX=WeatherClient.windX(d)*wave*.65,bendZ=WeatherClient.windZ(d)*wave*.65;
+                double w=.022+unit(h,34)*.015,len=.37+unit(h,44)*.26;
+                double xx=x+bendX*.35,zz=z+bendZ*.35, yy=col.y+len*.55;
+                vert(b,m,cam,x-w,col.y+.01,z,r*.65f,g*.65f,bl*.65f,.7f*gust);
+                vert(b,m,cam,x+w,col.y+.01,z,r*.65f,g*.65f,bl*.65f,.7f*gust);
+                vert(b,m,cam,xx+w*.6,yy,zz,r,g,bl,.80f*gust);
+                vert(b,m,cam,xx-w*.6,yy,zz,r,g,bl,.80f*gust);
+                vert(b,m,cam,xx-w*.6,yy,zz,r,g,bl,.8f*gust);
+                vert(b,m,cam,xx+w*.6,yy,zz,r,g,bl,.8f*gust);
+                vert(b,m,cam,x+bendX,col.y+len*(1-.23*gust),z+bendZ,r*1.1f,g*1.1f,bl*1.1f,.8f*gust);
+                vert(b,m,cam,x+bendX,col.y+len*(1-.23*gust),z+bendZ,r*1.1f,g*1.1f,bl*1.1f,.8f*gust);
+            }
+        }
+    }
+    static float boltFlash() {
+        float f=0;
+        for(Bolt b:bolts) f=Math.max(f,switch(b.age){case 0,1->.60f;case 3,4->.32f;case 6->.14f;default->0;});
+        return f;
+    }
+    private static void drawBolt(BufferBuilder b,Matrix4f m,Vec3d cam,Bolt bolt,float d) {
+        float a=switch(bolt.age) { case 0,1 -> .85f; case 3,4 -> .48f; case 6 -> .20f; default -> .035f; };
+        java.util.Random r=new java.util.Random(bolt.seed);
+        Vec3d p=bolt.pos.add(0,65,0);
+        for(int i=0;i<11;i++) {
+            Vec3d end=p.add((r.nextDouble()-.5)*9,-6-r.nextDouble()*4,(r.nextDouble()-.5)*7);
+            boltSeg(b,m,cam,p,end,.24,a);
+            if(i==2||i==5) {
+                Vec3d q=end;
+                for(int j=0;j<3;j++){Vec3d next=q.add((r.nextDouble()-.5)*16,-5-r.nextDouble()*6,(r.nextDouble()-.5)*9);boltSeg(b,m,cam,q,next,.10,a*.75f);q=next;}
+            }
+            p=end;
+        }
+    }
+    private static void boltSeg(BufferBuilder b,Matrix4f m,Vec3d cam,Vec3d p,Vec3d q,double width,float a) {
+        double dx=p.x-cam.x,dz=p.z-cam.z;
+        streak(b,m,cam,p.x,p.y,p.z,q.x,q.y,q.z,width*3,dx,dz,.42f,.62f,1,a*.19f);
+        streak(b,m,cam,p.x,p.y,p.z,q.x,q.y,q.z,width,dx,dz,.86f,.94f,1,a);
+    }
+    private static void streak(BufferBuilder b,Matrix4f m,Vec3d cam,double x,double y,double z,double tx,double ty,double tz,double width,double dx,double dz,float r,float g,float bl,float a) {
+        double n=Math.max(.01,Math.hypot(dx,dz)),ox=dz/n*width,oz=-dx/n*width;
+        vert(b,m,cam,x-ox,y,z-oz,r,g,bl,a*.5f); vert(b,m,cam,x+ox,y,z+oz,r,g,bl,a);
+        vert(b,m,cam,tx+ox,ty,tz+oz,r,g,bl,a*.33f);vert(b,m,cam,tx-ox,ty,tz-oz,r,g,bl,0);
+    }
+    private static void ring(BufferBuilder b,Matrix4f m,Vec3d c,double x,double y,double z,float r,double a,double t,double width,float red,float green,float blue,float alpha) {
+        double inner=Math.max(0,r-width);
+        vert(b,m,c,x+Math.cos(a)*r,y,z+Math.sin(a)*r,red,green,blue,alpha);
+        vert(b,m,c,x+Math.cos(t)*r,y,z+Math.sin(t)*r,red,green,blue,alpha);
+        vert(b,m,c,x+Math.cos(t)*inner,y,z+Math.sin(t)*inner,red,green,blue,0);
+        vert(b,m,c,x+Math.cos(a)*inner,y,z+Math.sin(a)*inner,red,green,blue,0);
+    }
+    private static void flatQuad(BufferBuilder b,Matrix4f m,Vec3d c,double x,double y,double z,double ex,double ez,float r,float g,float bl,float a) {
+        vert(b,m,c,x,y,z,r,g,bl,0);vert(b,m,c,ex,y,z,r,g,bl,a);
+        vert(b,m,c,ex,y,ez,r,g,bl,a);vert(b,m,c,x,y,ez,r,g,bl,0);
+    }
+    private static void vert(BufferBuilder b,Matrix4f m,Vec3d c,double x,double y,double z,float r,float g,float bl,float a) {
+        b.vertex(m,(float)(x-c.x),(float)(y-c.y),(float)(z-c.z)).color(MathHelper.clamp(r,0,1),MathHelper.clamp(g,0,1),MathHelper.clamp(bl,0,1),MathHelper.clamp(a,0,1)).next();
+    }
+}

@@ -26,6 +26,7 @@ public class Basedefense implements ModInitializer {
         com.lesha_top1972.basedefense.chemistry.Chemistry.init();
         LegacyCleanup.init();
         com.lesha_top1972.basedefense.fog.EternalFog.init();
+        com.lesha_top1972.basedefense.weather.Atmosphere.init();
         BloodSwordCombat.init();       // «Кровавый разруб» меча кровожада
         com.lesha_top1972.basedefense.weapon.KatanaCombat.init();
         com.lesha_top1972.basedefense.weapon.KatanaPower.init();   // катана: серия, блок, «Иссэн»; древняя сила

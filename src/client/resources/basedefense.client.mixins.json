@@ -17,7 +17,12 @@
     "InGameOverlayRendererMixin",
     "InventoryScreenMixin",
     "LivingEntityRendererMixin",
-    "MinecraftClientMixin"
+    "MinecraftClientMixin",
+    "WeatherLightningMixin",
+    "WeatherRendererMixin",
+    "WeatherLightmapMixin",
+    "WeatherOptionsMixin",
+    "WeatherSoundMixin"
   ],
   "injectors": {
     "defaultRequire": 1

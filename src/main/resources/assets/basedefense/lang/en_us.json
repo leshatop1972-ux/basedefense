@@ -677,5 +677,13 @@
   "screen.basedefense.chemistry.lab.action.fractionator": "Fractionate",
   "screen.basedefense.chemistry.lab.action.reaction_bench": "Mix",
   "screen.basedefense.chemistry.lab.return": "Return",
-  "screen.basedefense.chemistry.lab.remaining": "%s s remaining"
+  "screen.basedefense.chemistry.lab.remaining": "%s s remaining",
+  "options.basedefense.weather": "Atmosphere",
+  "options.basedefense.weather.vanilla": "Vanilla",
+  "options.basedefense.weather.light": "Light",
+  "options.basedefense.weather.normal": "Normal",
+  "options.basedefense.weather.cinematic": "Cinematic",
+  "options.basedefense.weather.tooltip": "Cinematic adds wet highlights and ripples; Light reduces drops and particles. Server movement effects are unchanged.",
+  "subtitles.basedefense.weather.thunder": "Thunder rolls",
+  "subtitles.basedefense.weather.thunder_distant": "Distant thunder"
 }

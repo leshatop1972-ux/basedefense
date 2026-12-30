@@ -13,11 +13,11 @@ public abstract class ClientWorldSkyMixin {
 
     @Inject(method = "getSkyColor", at = @At("RETURN"), cancellable = true)
     private void basedefense$sky(Vec3d cameraPos, float tickDelta, CallbackInfoReturnable<Vec3d> cir) {
-        cir.setReturnValue(FogVisuals.tint(cir.getReturnValue(), tickDelta));
+        cir.setReturnValue(FogVisuals.fog(tickDelta)>0 ? FogVisuals.tint(cir.getReturnValue(),tickDelta) : com.lesha_top1972.basedefense.client.weather.WeatherClient.tint(cir.getReturnValue(),tickDelta));
     }
 
     @Inject(method = "getCloudsColor", at = @At("RETURN"), cancellable = true)
     private void basedefense$clouds(float tickDelta, CallbackInfoReturnable<Vec3d> cir) {
-        cir.setReturnValue(FogVisuals.tint(cir.getReturnValue(), tickDelta));
+        cir.setReturnValue(FogVisuals.fog(tickDelta)>0 ? FogVisuals.tint(cir.getReturnValue(),tickDelta) : com.lesha_top1972.basedefense.client.weather.WeatherClient.tint(cir.getReturnValue(),tickDelta));
     }
 }

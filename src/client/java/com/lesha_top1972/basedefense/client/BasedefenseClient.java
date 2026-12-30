@@ -130,6 +130,7 @@ public class BasedefenseClient implements ClientModInitializer {
         com.lesha_top1972.basedefense.client.fx.FxClient.init();   // кольца, лучи, линии — одним пакетом
         BossEffectsHud.init();         // эффекты боссов под их полоской здоровья
         com.lesha_top1972.basedefense.client.fog.FogVisuals.init();
+        com.lesha_top1972.basedefense.client.weather.WeatherClient.init();
         com.lesha_top1972.basedefense.client.skill.SkillClient.init();   // навыки: клавиши, СД на экране, позы
         StunOverlay.init();            // «Оглушение»: дымка (I) или сильное затемнение (II)
         SpikesOverlay.init();          // «Шипы»: вспышка осколков, когда шипы ранили игрока

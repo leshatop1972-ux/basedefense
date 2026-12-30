@@ -2060,5 +2060,101 @@
   "chemistry.lab_filter": {"subtitle": "subtitles.basedefense.chemistry.lab_filter", "sounds": ["basedefense:chemistry/lab_filter"]},
   "chemistry.lab_centrifuge": {"subtitle": "subtitles.basedefense.chemistry.lab_centrifuge", "sounds": ["basedefense:chemistry/lab_centrifuge"]},
   "chemistry.lab_fractionator": {"subtitle": "subtitles.basedefense.chemistry.lab_fractionator", "sounds": ["basedefense:chemistry/lab_fractionator"]},
-  "chemistry.lab_reaction_bench": {"subtitle": "subtitles.basedefense.chemistry.lab_reaction_bench", "sounds": ["basedefense:chemistry/lab_reaction_bench"]}
+  "chemistry.lab_reaction_bench": {"subtitle": "subtitles.basedefense.chemistry.lab_reaction_bench", "sounds": ["basedefense:chemistry/lab_reaction_bench"]},
+  "weather.rain": {
+    "sounds": [
+      {
+        "name": "basedefense:weather/rain",
+        "stream": false
+      }
+    ]
+  },
+  "weather.downpour": {
+    "sounds": [
+      {
+        "name": "basedefense:weather/downpour",
+        "stream": false
+      }
+    ]
+  },
+  "weather.wind": {
+    "sounds": [
+      {
+        "name": "basedefense:weather/wind",
+        "stream": false
+      }
+    ]
+  },
+  "weather.leaves": {
+    "sounds": [
+      {
+        "name": "basedefense:weather/leaves",
+        "stream": false
+      }
+    ]
+  },
+  "weather.roof_wood": {
+    "sounds": [
+      {
+        "name": "basedefense:weather/roof_wood",
+        "stream": false
+      }
+    ]
+  },
+  "weather.roof_metal": {
+    "sounds": [
+      {
+        "name": "basedefense:weather/roof_metal",
+        "stream": false
+      }
+    ]
+  },
+  "weather.shelter": {
+    "sounds": [
+      {
+        "name": "basedefense:weather/shelter",
+        "stream": false
+      }
+    ]
+  },
+  "weather.thunder": {
+    "subtitle": "subtitles.basedefense.weather.thunder",
+    "sounds": [
+      {
+        "name": "basedefense:weather/thunder1",
+        "stream": false,
+        "attenuation_distance": 96
+      },
+      {
+        "name": "basedefense:weather/thunder2",
+        "stream": false,
+        "attenuation_distance": 96
+      },
+      {
+        "name": "basedefense:weather/thunder3",
+        "stream": false,
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "weather.thunder_distant": {
+    "subtitle": "subtitles.basedefense.weather.thunder_distant",
+    "sounds": [
+      {
+        "name": "basedefense:weather/thunder_distant1",
+        "stream": false,
+        "attenuation_distance": 96
+      },
+      {
+        "name": "basedefense:weather/thunder_distant2",
+        "stream": false,
+        "attenuation_distance": 96
+      },
+      {
+        "name": "basedefense:weather/thunder_distant3",
+        "stream": false,
+        "attenuation_distance": 96
+      }
+    ]
+  }
 }

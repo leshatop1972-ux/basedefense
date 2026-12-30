@@ -1,6 +1,7 @@
 package com.lesha_top1972.basedefense.mixin.client;
 
 import com.lesha_top1972.basedefense.client.fog.FogVisuals;
+import com.lesha_top1972.basedefense.client.weather.WeatherClient;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.render.BackgroundRenderer;
 import net.minecraft.client.render.Camera;
@@ -30,7 +31,8 @@ public abstract class BackgroundRendererMixin {
         if (camera.getSubmersionType() != CameraSubmersionType.NONE) {
             return;
         }
-        Vec3d c = FogVisuals.tint(new Vec3d(red, green, blue), tickDelta);
+        Vec3d vanilla = new Vec3d(red, green, blue);
+        Vec3d c = FogVisuals.fog(tickDelta)>0 ? FogVisuals.tint(vanilla,tickDelta) : WeatherClient.tint(vanilla,tickDelta);
         red = (float) c.x;
         green = (float) c.y;
         blue = (float) c.z;
@@ -40,9 +42,18 @@ public abstract class BackgroundRendererMixin {
     @Inject(method = "applyFog", at = @At("TAIL"))
     private static void basedefense$eventFog(Camera camera, BackgroundRenderer.FogType fogType, float viewDistance,
                                              boolean thickFog, float tickDelta, CallbackInfo ci) {
-        if (camera.getSubmersionType() != CameraSubmersionType.NONE || FogVisuals.fog(tickDelta) <= 0f) {
+        if (camera.getSubmersionType() != CameraSubmersionType.NONE) {
             return;
         }
+        float mist=WeatherClient.mist(tickDelta);
+        if (FogVisuals.fog(tickDelta)<=0 && mist>0 && fogType == BackgroundRenderer.FogType.FOG_TERRAIN) {
+            float end=RenderSystem.getShaderFogEnd();
+            float start=RenderSystem.getShaderFogStart();
+            float limit=Math.max(20, 100-75*mist*mist);
+            RenderSystem.setShaderFogEnd(Math.min(end,limit));
+            RenderSystem.setShaderFogStart(Math.min(start,limit*.19f));
+        }
+        if (FogVisuals.fog(tickDelta) <= 0f) return;
         RenderSystem.setShaderFogStart(FogVisuals.fogStart(tickDelta, RenderSystem.getShaderFogStart()));
         RenderSystem.setShaderFogEnd(FogVisuals.fogEnd(tickDelta, RenderSystem.getShaderFogEnd()));
         RenderSystem.setShaderFogShape(FogShape.SPHERE);

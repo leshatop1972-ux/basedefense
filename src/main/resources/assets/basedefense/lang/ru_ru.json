@@ -677,5 +677,13 @@
   "screen.basedefense.chemistry.lab.action.fractionator": "Разделить",
   "screen.basedefense.chemistry.lab.action.reaction_bench": "Смешать",
   "screen.basedefense.chemistry.lab.return": "Возврат",
-  "screen.basedefense.chemistry.lab.remaining": "Осталось %s с"
+  "screen.basedefense.chemistry.lab.remaining": "Осталось %s с",
+  "options.basedefense.weather": "Атмосфера",
+  "options.basedefense.weather.vanilla": "Ванильная",
+  "options.basedefense.weather.light": "Лёгкая",
+  "options.basedefense.weather.normal": "Обычная",
+  "options.basedefense.weather.cinematic": "Кино",
+  "options.basedefense.weather.tooltip": "Кино добавляет блики и рябь; лёгкая сокращает число капель и частиц. Серверный эффект передвижения не изменяется.",
+  "subtitles.basedefense.weather.thunder": "Раскат грома",
+  "subtitles.basedefense.weather.thunder_distant": "Далёкий гром"
 }
