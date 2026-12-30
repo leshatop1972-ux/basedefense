@@ -125,6 +125,24 @@
         0.5,
         0.6
       ]
+    },
+    {
+      "name": "Eternal",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0
+      ]
+    },
+    {
+      "name": "SunDir",
+      "type": "float",
+      "count": 3,
+      "values": [
+        0,
+        1,
+        0
+      ]
     }
   ]
 }

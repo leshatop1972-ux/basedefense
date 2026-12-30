@@ -3,12 +3,21 @@ package com.lesha_top1972.basedefense.weather;
 /** Sparse world-space elliptical basins. One candidate per 12x12 cell, no per-block random spots. */
 public final class PuddleField {
     public static final int CELL=12;
-    public record Patch(double x,double z,double rx,double rz,double angle,float threshold,long seed) {
+    public record Patch(double x,double z,double rx,double rz,double angle,float threshold,long seed,double cos,double sin) {
+        public Patch(double x,double z,double rx,double rz,double angle,float threshold,long seed) {
+            this(x,z,rx,rz,angle,threshold,seed,Math.cos(angle),Math.sin(angle));
+        }
         public double u(double wx,double wz) {
-            double dx=wx-x,dz=wz-z; return (dx*Math.cos(angle)+dz*Math.sin(angle))/rx;
+            double dx=wx-x,dz=wz-z; return (dx*cos+dz*sin)/rx;
         }
         public double v(double wx,double wz) {
-            double dx=wx-x,dz=wz-z; return (-dx*Math.sin(angle)+dz*Math.cos(angle))/rz;
+            double dx=wx-x,dz=wz-z; return (-dx*sin+dz*cos)/rz;
+        }
+        /** Conservative maximum footprint, including irregularities and the renderer's edge margin. */
+        public boolean mayTouch(int bx,int bz) {
+            double radius=1.295*Math.max(rx,rz)+.708;
+            double dx=bx+.5-x,dz=bz+.5-z;
+            return dx*dx+dz*dz<=radius*radius;
         }
         public float fill(float wet) { return WeatherModel.clamp((wet-threshold)*2.5f); }
         public static double edge(double u,double v,float fill) {

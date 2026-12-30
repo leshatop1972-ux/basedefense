@@ -683,7 +683,9 @@
   "options.basedefense.weather.light": "Light",
   "options.basedefense.weather.normal": "Normal",
   "options.basedefense.weather.cinematic": "Cinematic",
-  "options.basedefense.weather.tooltip": "Normal: dynamic clouds, wet surfaces, ripples and wind. Cinematic: extra detail. Light: no extra shaders, fewer particles. Movement effects are unchanged.",
+  "commands.basedefense.fogpreview.on": "Local Eternal Fog preview enabled; no mobs are spawned.",
+  "commands.basedefense.fogpreview.clear": "Local preview cleared; real events are unchanged.",
+  "options.basedefense.weather.tooltip": "Normal: clouds, wet materials and depth haze. Cinematic: finer fog and clouds. Light: no extra shaders, fewer particles. Movement effects are unchanged.",
   "subtitles.basedefense.weather.thunder": "Thunder rolls",
   "subtitles.basedefense.weather.thunder_distant": "Distant thunder"
 }

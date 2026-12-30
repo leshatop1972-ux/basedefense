@@ -5,10 +5,12 @@ uniform vec4 FogColor;
 uniform float FogStart;
 uniform float FogEnd;
 uniform float WeatherWet;
+uniform float WeatherRain;
 uniform float WeatherDay;
 uniform float WeatherFlash;
 uniform float Cutout;
 uniform float WeatherClock;
+uniform vec3 SunDir;
 in vec4 shaded;
 in vec2 atlas;
 in vec3 worldNormal;
@@ -18,26 +20,51 @@ in float fogDistance;
 in float sky;
 in float waterTint;
 out vec4 fragColor;
+float fresnel3(float x){x=1.0-clamp(x,0.0,1.0);return x*x*x;}
+vec3 canopyReflection(vec3 ray) {
+    float storm=smoothstep(.57,.95,WeatherRain);
+    vec3 horizon=mix(vec3(.10,.16,.25),vec3(.65,.74,.82),WeatherDay);
+    vec3 zenith=mix(vec3(.042,.075,.14),vec3(.29,.43,.60),WeatherDay);
+    vec3 col=mix(horizon,zenith,smoothstep(0.0,1.0,ray.y));
+    col=mix(col,col*vec3(.68,.73,.83),storm*.56);
+    return col+WeatherFlash*vec3(.24,.37,.58);
+}
 void main() {
-    vec4 tex=texture(Sampler0,atlas)*shaded*ColorModulator;
+    vec4 raw=texture(Sampler0,atlas);
+    vec4 tex=raw*shaded*ColorModulator;
     if((Cutout>0.0 && tex.a<Cutout)||(Cutout<0.0&&tex.a<.1)) discard;
     float top=max(0.0,worldNormal.y);
-    float outer=smoothstep(.82,1.0,sky);
-    float wet=WeatherWet*outer*(.12+.88*top);
-    vec3 n=normalize(worldNormal+vec3(.0001));
-    float fresnel=pow(1.0-max(0.0,dot(n,normalize(-relativePos+vec3(.0001)))),3.0);
-    float rough=.76+.24*sin(localWorld.x*1.73+localWorld.z*2.41);
-    vec3 reflectSky=mix(vec3(.10,.17,.28),vec3(.56,.67,.77),WeatherDay)+WeatherFlash*vec3(.28,.39,.56);
-    // Diffuse dimming plus low-energy specular sky reflection. No expensive ray tracing or screen copy.
-    if(Cutout>=0.0) {
-        tex.rgb*=1.0-wet*.18;
-        tex.rgb=mix(tex.rgb,reflectSky,wet*(.035+.21*fresnel)*rough*(.14+.86*top));
-    } else {
-        // Conservative water-like tint gate: other transparent surfaces keep their original shading.
-        float water=top*outer*waterTint*WeatherWet;
-        float waves=sin(localWorld.x*10.1+localWorld.z*5.2+WeatherClock*3.9)*sin(localWorld.z*9.2-localWorld.x*3.4-WeatherClock*3.0);
-        float rings=pow(max(0.0,sin(length(fract(localWorld.xz*.9)*2.0-1.0)*29.0-WeatherClock*5.8)),7.0);
-        tex.rgb=mix(tex.rgb,reflectSky,water*(.045+.20*fresnel+.026*waves+.045*rings));
+    float outer=smoothstep(.79,1.0,sky);
+    float wet=WeatherWet*outer*(.11+.89*top);
+    // Skip surface work for dry, unlit interiors and mostly vertical walls.
+    if(wet>.006 && (Cutout>=0.0||waterTint*top>.06)) {
+        vec3 n=normalize(worldNormal+vec3(.0001));
+        vec3 v=normalize(-relativePos+vec3(.0001));
+        if(Cutout>=0.0) {
+            // Texture luminance retains material detail; weather does not paint a flat blue layer.
+            float lum=dot(raw.rgb,vec3(.299,.587,.114));
+            float pores=.65+.35*sin(localWorld.x*1.73+localWorld.z*2.41);
+            float gloss=wet*(.40+.60*top)*mix(.66,1.0,lum)*pores;
+            vec3 reflected=reflect(-v,n);
+            float f=fresnel3(dot(n,v));
+            float solar=max(0.0,dot(reflected,SunDir));solar*=solar;solar*=solar;solar*=solar;
+            tex.rgb*=1.0-wet*(.10+.11*(1.0-lum));
+            vec3 reflection=canopyReflection(reflected);
+            tex.rgb=mix(tex.rgb,reflection,gloss*(.045+.23*f));
+            tex.rgb+=reflection*solar*gloss*.06*WeatherDay*(1.0-.75*WeatherRain);
+        } else {
+            float water=top*outer*waterTint*WeatherWet;
+            float a=localWorld.x*8.7+localWorld.z*4.6+WeatherClock*3.3;
+            float b=localWorld.z*7.2-localWorld.x*3.1-WeatherClock*2.7;
+            float rip=WeatherRain*.028;
+            n=normalize(n+vec3(cos(a)*(.022+rip),0.0,cos(b)*(.018+rip)));
+            vec3 reflection=canopyReflection(reflect(-v,n));
+            float f=fresnel3(dot(n,v));
+            float waves=sin(a)*sin(b);
+            float ring=abs(sin(length(fract(localWorld.xz*.79)*2.0-1.0)*21.0-WeatherClock*5.1));
+            ring=smoothstep(.91,1.0,ring)*WeatherRain;
+            tex.rgb=mix(tex.rgb,reflection,water*(.055+.22*f+.024*waves+.06*ring));
+        }
     }
     float fade=smoothstep(FogStart,max(FogEnd,FogStart+.01),fogDistance)*FogColor.a;
     fragColor=vec4(mix(tex.rgb,FogColor.rgb,fade),tex.a);

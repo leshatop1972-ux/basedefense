@@ -32,7 +32,8 @@ public abstract class BackgroundRendererMixin {
             return;
         }
         Vec3d vanilla = new Vec3d(red, green, blue);
-        Vec3d c = FogVisuals.fog(tickDelta)>0 ? FogVisuals.tint(vanilla,tickDelta) : WeatherClient.tint(vanilla,tickDelta);
+        Vec3d c = FogVisuals.tint(WeatherClient.tint(vanilla,tickDelta),tickDelta);
+        FogVisuals.sceneColor(c);
         red = (float) c.x;
         green = (float) c.y;
         blue = (float) c.z;

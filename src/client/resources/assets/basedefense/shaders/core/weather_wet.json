@@ -109,6 +109,23 @@
       "values": [
         128
       ]
+    },
+    {
+      "name": "SkyCover",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0
+      ]
+    },
+    {
+      "name": "Wind",
+      "type": "float",
+      "count": 2,
+      "values": [
+        0,
+        0
+      ]
     }
   ]
 }

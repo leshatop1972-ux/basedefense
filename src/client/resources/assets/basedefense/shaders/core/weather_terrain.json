@@ -182,6 +182,24 @@
       "values": [
         0
       ]
+    },
+    {
+      "name": "WeatherRain",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0
+      ]
+    },
+    {
+      "name": "SunDir",
+      "type": "float",
+      "count": 3,
+      "values": [
+        0,
+        1,
+        0
+      ]
     }
   ]
 }

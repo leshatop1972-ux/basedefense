@@ -52,7 +52,7 @@ public final class Atmosphere extends PersistentState {
     }
     public static Atmosphere get(ServerWorld world) {
         return world.getPersistentStateManager().getOrCreate(Atmosphere::read, () -> {
-            Atmosphere a = new Atmosphere(); a.seed = world.getRandom().nextLong(); return a;
+            Atmosphere a = new Atmosphere(); a.seed = world.getRandom().nextLong(); a.markDirty(); return a;
         }, "basedefense_weather");
     }
     public static void init() {
@@ -80,6 +80,7 @@ public final class Atmosphere extends PersistentState {
         });
     }
     private void tick(ServerWorld world) {
+        boolean changed=rain>0||wet>0||wasRain||wasThunder||manualTicks>0||stormHold>0;
         boolean raining = world.isRaining();
         if (raining && !wasRain) { age = 0; heavy = world.getRandom().nextFloat() < .24f; }
         wasRain = raining; age = raining ? Math.min(age + 1, 240000) : 0;
@@ -91,7 +92,7 @@ public final class Atmosphere extends PersistentState {
         else if(stormHold>0) stormHold--;
         float target = WeatherModel.rainTarget(mode, raining, thunder || stormHold>0, heavy, age);
         rain = WeatherModel.approach(rain, target, .0025f); wet = WeatherModel.wetness(wet, rain);
-        markDirty();
+        if(changed||raining||thunder)markDirty();
         boolean inStorm=target>=.98f && rain>=.72f;
         if(inStorm&&!stormActive) nextThunder=18+world.getRandom().nextInt(30);
         stormActive=inStorm;
@@ -134,7 +135,7 @@ public final class Atmosphere extends PersistentState {
         Vec3d previous=previousPositions.put(p,p.getPos());
         double slow = 0;
         BlockPos pos = p.getBlockPos().up();
-        if (p.getWorld() == w && !p.isCreative() && !p.isSpectator() && !p.hasVehicle() && !p.isSwimming()
+        if (rain > .66f && p.getWorld() == w && !p.isCreative() && !p.isSpectator() && !p.hasVehicle() && !p.isSwimming()
                 && !p.isFallFlying() && w.isSkyVisible(pos) && rainyBiome(w, pos)) {
             float wind = WeatherModel.strength(rain, w.getTime(), seed);
             double angle = WeatherModel.direction(w.getTime(), seed);

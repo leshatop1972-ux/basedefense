@@ -1,5 +1,6 @@
 package com.lesha_top1972.basedefense.client.weather;
 import net.fabricmc.fabric.api.client.rendering.v1.CoreShaderRegistrationCallback;
+import com.lesha_top1972.basedefense.client.fog.FogPass;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gl.ShaderProgram;
 import net.minecraft.client.render.VertexFormats;
@@ -12,6 +13,8 @@ final class WetShader {
         CoreShaderRegistrationCallback.EVENT.register(ctx -> {
             ctx.register(new Identifier("basedefense","weather_wet"),VertexFormats.POSITION_COLOR_TEXTURE,p->program=p);
             ctx.register(new Identifier("basedefense","weather_sky"),VertexFormats.POSITION_COLOR,p->WeatherSky.program=p);
+            ctx.register(new Identifier("basedefense","weather_fog"),VertexFormats.POSITION_TEXTURE,p->FogPass.program=p);
+            ctx.register(new Identifier("basedefense","weather_fog_composite"),VertexFormats.POSITION_TEXTURE,p->FogPass.composite=p);
             if(!FabricLoader.getInstance().isModLoaded("sodium")) ctx.register(new Identifier("basedefense","weather_terrain"),VertexFormats.POSITION_COLOR_TEXTURE_LIGHT_NORMAL,p->TerrainWeatherShader.program=p);
         });
     }
@@ -19,5 +22,7 @@ final class WetShader {
         program.getUniform("SkyDay").set(WeatherSky.day(d));
         program.getUniform("StormFlash").set(WeatherClient.flash(d));
         program.getUniform("Clock").set(WeatherSky.time(d));
+        program.getUniform("SkyCover").set(rain);
+        program.getUniform("Wind").set(WeatherClient.windX(d),WeatherClient.windZ(d));
     }
 }

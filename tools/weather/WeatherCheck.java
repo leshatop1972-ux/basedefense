@@ -41,6 +41,7 @@ public class WeatherCheck {
         for(int x=-180;x<180;x++)for(int z=-180;z<180;z++) {
             check(!covered(x,z,0),"dry field");
             if(covered(x,z,1)) {
+                check(PuddleField.at(x,z).mayTouch(x,z),"conservative puddle bound");
                 count++;
                 if(!covered(x-1,z,1)&&!covered(x+1,z,1)&&!covered(x,z-1,1)&&!covered(x,z+1,1)) isolated++;
             }
@@ -48,6 +49,19 @@ public class WeatherCheck {
         float ratio=count/(360f*360);
         check(ratio>.015&&ratio<.09,"sparse coverage "+ratio);
         check(isolated<count*.025,"connected basins");
+        // Count the exact circular scan geometry: refresh stripes partition the old full scan,
+        // and moving 4 blocks only creates a new border (on fully loaded rainy terrain).
+        for(int radius:new int[]{10,15,20}){
+            int total=0,newBorder=0; int[] stripe=new int[5];
+            for(int x=-radius;x<=radius;x++)for(int z=-radius;z<=radius;z++)if(x*x+z*z<=radius*radius){
+                total++;stripe[(x+radius)%5]++;
+                if((x+4)*(x+4)+z*z>radius*radius)newBorder++;
+            }
+            int peak=java.util.Arrays.stream(stripe).max().orElseThrow();
+            check(peak<total*.25,"staggered peak");
+            check(newBorder<total*.26,"border reuse");
+            System.out.printf("Radius %d: full %d, peak stripe %d, 4-block move %d%n",radius,total,peak,newBorder);
+        }
         System.out.printf("Weather checks passed; storm wind %.2f–%.2f; puddles %.2f%% on flat, saturated ground (%d isolated centers)%n",min,max,ratio*100,isolated);
     }
 }

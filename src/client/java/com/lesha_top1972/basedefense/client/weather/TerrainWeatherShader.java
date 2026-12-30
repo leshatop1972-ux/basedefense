@@ -25,6 +25,9 @@ public final class TerrainWeatherShader {
         program.getUniform("WeatherOrigin").set((float)(pos.x%4096),(float)(pos.y%4096),(float)(pos.z%4096));
         program.getUniform("WeatherClock").set(WeatherSky.time(d));
         program.getUniform("WeatherWet").set(wet);
+        program.getUniform("WeatherRain").set(r);
+        double angle=c.world.getSkyAngle(d)*Math.PI*2;
+        program.getUniform("SunDir").set((float)-Math.sin(angle),(float)Math.cos(angle),0);
         program.getUniform("WeatherDay").set(WeatherSky.day(d));
         program.getUniform("WeatherFlash").set(WeatherClient.flash(d));
         program.getUniform("Cutout").set(cutout);

@@ -1,6 +1,7 @@
 package com.lesha_top1972.basedefense.client.weather;
 
 import com.lesha_top1972.basedefense.weather.Atmosphere;
+import com.lesha_top1972.basedefense.client.fog.FogPass;
 import com.lesha_top1972.basedefense.weather.WeatherModel;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -46,11 +47,15 @@ public final class WeatherClient {
             });
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-            synced = false; world = null; reset();
+            synced = false; world = null; reset(); FogPass.release();
             targetRain = targetWet = targetX = targetZ = 0;
         });
         ClientTickEvents.END_CLIENT_TICK.register(WeatherClient::tick);
-        WorldRenderEvents.LAST.register(WeatherGeometry::render);
+        WorldRenderEvents.LAST.register(ctx -> {
+            ctx.profiler().push("basedefense_weather");
+            try {WeatherGeometry.render(ctx);} finally {ctx.profiler().pop();}
+            FogPass.render(ctx);
+        });
     }
     private static void reset() {
         WeatherAudio.reset(); WeatherGeometry.reset(); WeatherSky.reset(); flash = prevFlash = 0;
@@ -66,7 +71,7 @@ public final class WeatherClient {
         flash *= .79f;
         flash=Math.max(flash,WeatherGeometry.boltFlash());
         BlockPos pos = BlockPos.ofFloored(c.gameRenderer.getCamera().getPos());
-        if (c.world.getTime() % 5 == 0) {
+        if ((rain>.025f||wet>.04f) && c.world.getTime() % 5 == 0) {
             float e = 0;
             for (int x = -2; x <= 2; x += 2) for (int z = -2; z <= 2; z += 2) if (c.world.isSkyVisible(pos.add(x,0,z))) e += 1f/9;
             exposure += (e - exposure) * .40f;
@@ -80,7 +85,7 @@ public final class WeatherClient {
         return synced && WeatherOptions.quality != WeatherOptions.Quality.VANILLA && c.world != null && c.world.getRegistryKey().equals(World.OVERWORLD);
     }
     public static int quality() {
-        if (WeatherOptions.quality == WeatherOptions.Quality.LIGHT) return 0;
+        if (WeatherOptions.quality == WeatherOptions.Quality.LIGHT || WeatherOptions.quality == WeatherOptions.Quality.VANILLA) return 0;
         MinecraftClient c = MinecraftClient.getInstance();
         if (WeatherOptions.quality == WeatherOptions.Quality.CINEMATIC) return 2;
         if (c.options.getParticles().getValue() == ParticlesMode.MINIMAL) return 0;

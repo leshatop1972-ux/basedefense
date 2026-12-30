@@ -23,6 +23,7 @@ final class WeatherAudio {
     private static final List<Pending> pending = new ArrayList<>();
     private static float leaves, wood, metal, shelter;
     private static int roofTick, thunderCooldown, thunderDuck;
+    private static final float[] targets=new float[EVENTS.length];
     private record Pending(Vec3d pos, int ticks, boolean distant) {}
     static void reset() {
         var manager = MinecraftClient.getInstance().getSoundManager();
@@ -42,20 +43,24 @@ final class WeatherAudio {
     }
     static void tick(MinecraftClient c) {
         if (c.options.getSoundVolume(SoundCategory.WEATHER)<=0) { if (java.util.Arrays.stream(loops).anyMatch(java.util.Objects::nonNull) || !pending.isEmpty()) reset(); return; }
-        if (++roofTick % 8 == 0) scanRoof(c);
         float r = WeatherClient.localRain(), e=WeatherClient.exposure(), w=WeatherClient.wind()*Math.max(0,Math.min(1,r*2));
+        if(r>.035f){if(roofTick++%8==0)scanRoof(c);}
+        else {roofTick=0;leaves*=.92f;wood*=.92f;metal*=.92f;shelter*=.92f;}
         if(thunderCooldown>0) thunderCooldown--;
         if(thunderDuck>0) thunderDuck--;
+        if(r<.001f&&pending.isEmpty()) {
+            boolean running=false;
+            for(Loop loop:loops) if(loop!=null){running=true;break;}
+            if(!running)return;
+        }
         float heavy = Math.max(0,(r-.55f)/.45f);
-        float[] targets = {
-                r*(.14f+.86f*r) * (.16f + .64f*e) * (1-.65f*heavy),
-                heavy * (.10f + .65f*e),
-                w * (.05f + .56f*e),
-                r*leaves*(.15f+.60f*w),
-                r*r * wood * .58f,
-                r*r * metal * .55f,
-                r*r * shelter * .46f
-        };
+        targets[0]=r*(.14f+.86f*r)*(.16f+.64f*e)*(1-.65f*heavy);
+        targets[1]=heavy*(.10f+.65f*e);
+        targets[2]=w*(.05f+.56f*e);
+        targets[3]=r*leaves*(.15f+.60f*w);
+        targets[4]=r*r*wood*.58f;
+        targets[5]=r*r*metal*.55f;
+        targets[6]=r*r*shelter*.46f;
         var manager=c.getSoundManager();
         for (int i=0;i<loops.length;i++) {
             if (loops[i]==null || (!manager.isPlaying(loops[i]) && loops[i].age>5)) {

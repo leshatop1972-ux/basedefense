@@ -31,10 +31,12 @@ public final class WeatherGeometry {
     private static final List<Bolt> bolts=new ArrayList<>();
     private static int lastX=Integer.MIN_VALUE,lastZ=Integer.MIN_VALUE, lastQuality=-1;
     private static int ticks;
-    private static Column[] grid=new Column[0];
-    private static int gridX,gridZ,gridSize;
+    private static final Column[] EMPTY=new Column[0];
+    private static Column[] grid=EMPTY;
+    private static int gridX,gridZ,gridSize,refreshStripe;
+
     private static final java.util.Random rng=new java.util.Random(912747);
-    static void reset() { columns.clear(); bolts.clear(); leaves.clear(); grid=new Column[0];gridSize=0; lastX=lastZ=Integer.MIN_VALUE; lastQuality=-1; ticks=0; }
+    static void reset() { columns.clear(); bolts.clear(); leaves.clear(); grid=EMPTY;gridSize=0; lastX=lastZ=Integer.MIN_VALUE; lastQuality=-1; ticks=refreshStripe=0; }
     static void bolt(Vec3d p,long seed) {
         if(bolts.size()>=5) return;
         java.util.Random rnd=new java.util.Random(seed);
@@ -81,10 +83,11 @@ public final class WeatherGeometry {
         }
         Vec3d camera=c.gameRenderer.getCamera().getPos();
         int cx=MathHelper.floor(camera.x),cz=MathHelper.floor(camera.z),q=WeatherClient.quality();
-        if (rainInactive() && leaves.isEmpty()) { columns.clear(); grid=new Column[0];gridSize=0;lastX=Integer.MIN_VALUE; return; }
-        if (Math.abs((long)cx-lastX)>3 || Math.abs((long)cz-lastZ)>3 || q!=lastQuality || ticks%20==0) {
-            rebuild(c.world,cx,cz,q); lastX=cx;lastZ=cz;lastQuality=q;
-        }
+        if (rainInactive() && leaves.isEmpty()) { columns.clear(); grid=EMPTY;gridSize=0;lastX=Integer.MIN_VALUE; return; }
+        int radius=q==0?10:q==1?15:20;
+        if (Math.abs((long)cx-lastX)>3 || Math.abs((long)cz-lastZ)>3 || q!=lastQuality || gridSize!=radius*2+1) {
+            moveGrid(c.world,cx,cz,q,radius); lastX=cx;lastZ=cz;lastQuality=q;
+        } else if(ticks%4==0) refresh(c.world,lastX,lastZ,q,radius);
         float rain=WeatherClient.rain(1),wet=WeatherClient.wet(1),wind=WeatherClient.wind();
         for(int i=leaves.size()-1;i>=0;i--) {
             Leaf leaf=leaves.get(i);
@@ -117,45 +120,76 @@ public final class WeatherGeometry {
         }
     }
 
-    private static boolean rainInactive() { return WeatherClient.rain(1)<.04f&&WeatherClient.wet(1)<.045f; }
-    private static void rebuild(ClientWorld w,int cx,int cz,int q) {
-        columns.clear();
-        int radius=q==0?10:q==1?15:20;
+    // Wet materials continue on the GPU while the CPU drops empty rain/puddle columns.
+    private static boolean rainInactive() { return WeatherClient.rain(1)<.065f&&WeatherClient.wet(1)<.20f; }
+    private static boolean within(int x,int z,int cx,int cz,int radius) {
+        return (x-cx)*(x-cx)+(z-cz)*(z-cz)<=radius*radius;
+    }
+    private static void moveGrid(ClientWorld w,int cx,int cz,int q,int radius) {
+        Column[] previous=grid;
+        int oldX=gridX,oldZ=gridZ,oldSize=gridSize;
         gridSize=radius*2+1;gridX=cx-radius;gridZ=cz-radius;
         grid=new Column[gridSize*gridSize];
         float sky=w.getSkyBrightness(1);
-        for(int x=cx-radius;x<=cx+radius;x++) for(int z=cz-radius;z<=cz+radius;z++) {
-            if((x-cx)*(x-cx)+(z-cz)*(z-cz)>radius*radius || !w.isChunkLoaded(x>>4,z>>4)) continue;
-            int y=w.getTopY(Heightmap.Type.MOTION_BLOCKING,x,z);
-            BlockPos pos=new BlockPos(x,y,z);
-            if(!Atmosphere.rainyBiome(w,pos)) continue;
-            BlockState ground=w.getBlockState(pos.down());
-            boolean leaves=ground.isIn(BlockTags.LEAVES);
-            boolean water=!ground.getFluidState().isEmpty();
-            BlockState top=w.getBlockState(pos);
-            boolean grass=top.isOf(Blocks.GRASS)||top.isOf(Blocks.TALL_GRASS)||top.isOf(Blocks.FERN)||top.isOf(Blocks.LARGE_FERN);
-            boolean flat=!leaves&&!water&&ground.isFullCube(w,pos.down())&&top.isAir();
-            var biome=w.getBiome(pos).value();
-            int foliage=leaves?biome.getFoliageColor():grass?biome.getGrassColorAt(x,z):0;
-            float lum=.18f+.82f*Math.max(w.getLightLevel(LightType.BLOCK,pos),w.getLightLevel(LightType.SKY,pos)*sky)/15f;
-            long seed=hash(x,z);
-            int edgeY=y;
-            if(q>0 && flat && unit(seed,25)<.20) {
-                int dx=(seed&1)==0?1:-1;
-                if(w.isChunkLoaded((x+dx)>>4,z>>4)) edgeY=w.getTopY(Heightmap.Type.MOTION_BLOCKING,x+dx,z);
-            }
-            Column col=new Column(x,y,z,MathHelper.clamp(lum,.16f,1),flat,leaves,water,grass,foliage,edgeY,seed,flat?PuddleField.at(x,z):null);
-            columns.add(col); grid[(x-gridX)*gridSize+z-gridZ]=col;
+        boolean reuse=q==lastQuality&&oldSize==gridSize;
+        for(int ix=0;ix<gridSize;ix++) for(int iz=0;iz<gridSize;iz++) {
+            int x=gridX+ix,z=gridZ+iz;
+            if(!within(x,z,cx,cz,radius)) continue;
+            int ox=x-oldX,oz=z-oldZ;
+            // Moving 4 blocks reuses the overlapping disc, only scan the newly revealed border.
+            Column old=reuse&&ox>=0&&oz>=0&&ox<oldSize&&oz<oldSize?previous[ox*oldSize+oz]:null;
+            grid[ix*gridSize+iz]=old!=null&&w.isChunkLoaded(x>>4,z>>4)?old:scan(w,x,z,q,sky);
         }
+        rebuildList();
+    }
+    private static void refresh(ClientWorld w,int cx,int cz,int q,int radius) {
+        float sky=w.getSkyBrightness(1);
+        int stripe=refreshStripe++%5;
+        // All visible columns refresh each second, but the scan is spread across five ticks.
+        for(int ix=stripe;ix<gridSize;ix+=5) for(int iz=0;iz<gridSize;iz++) {
+            int x=gridX+ix,z=gridZ+iz;
+            if(within(x,z,cx,cz,radius))grid[ix*gridSize+iz]=scan(w,x,z,q,sky);
+        }
+        rebuildList();
+    }
+    private static void rebuildList() {
+        columns.clear();
+        for(Column col:grid) if(col!=null) columns.add(col);
+    }
+    private static Column scan(ClientWorld w,int x,int z,int q,float sky) {
+        if(!w.isChunkLoaded(x>>4,z>>4)) return null;
+        int y=w.getTopY(Heightmap.Type.MOTION_BLOCKING,x,z);
+        BlockPos pos=new BlockPos(x,y,z);
+        var biome=w.getBiome(pos).value();
+        if(biome.getPrecipitation(pos)!=net.minecraft.world.biome.Biome.Precipitation.RAIN)return null;
+        BlockState ground=w.getBlockState(pos.down());
+        boolean leaves=ground.isIn(BlockTags.LEAVES);
+        boolean water=!ground.getFluidState().isEmpty();
+        BlockState top=w.getBlockState(pos);
+        boolean grass=top.isOf(Blocks.GRASS)||top.isOf(Blocks.TALL_GRASS)||top.isOf(Blocks.FERN)||top.isOf(Blocks.LARGE_FERN);
+        boolean flat=!leaves&&!water&&ground.isFullCube(w,pos.down())&&top.isAir();
+        int foliage=leaves?biome.getFoliageColor():grass?biome.getGrassColorAt(x,z):0;
+        float lum=.18f+.82f*Math.max(w.getLightLevel(LightType.BLOCK,pos),w.getLightLevel(LightType.SKY,pos)*sky)/15f;
+        long seed=hash(x,z);
+        int edgeY=y;
+        if(q>0&&flat&&unit(seed,25)<.20) {
+            int dx=(seed&1)==0?1:-1;
+            if(w.isChunkLoaded((x+dx)>>4,z>>4))edgeY=w.getTopY(Heightmap.Type.MOTION_BLOCKING,x+dx,z);
+        }
+        PuddleField.Patch patch=flat?PuddleField.at(x,z):null;
+        if(patch!=null&&!patch.mayTouch(x,z))patch=null;
+        return new Column(x,y,z,MathHelper.clamp(lum,.16f,1),flat,leaves,water,grass,foliage,edgeY,seed,patch);
     }
 
     static void render(WorldRenderContext ctx) {
         if(!WeatherClient.active() || ctx.matrixStack()==null || ctx.camera().getSubmersionType()!=CameraSubmersionType.NONE) return;
         float d=ctx.tickDelta(),rain=WeatherClient.rain(d),wet=WeatherClient.wet(d);
-        if(rain<.015 && wet<.05 && bolts.isEmpty() && leaves.isEmpty() && WeatherClient.wind()<.3) return;
+        if(rain<.065 && wet<.486 && leaves.isEmpty()) return;
         int quality=WeatherClient.quality();
         Vec3d cam=ctx.camera().getPos();
         Matrix4f mat=ctx.matrixStack().peek().getPositionMatrix();
+        var forward=ctx.camera().getHorizontalPlane();
+        float fx=forward.x(),fz=forward.z();
         BufferBuilder b=Tessellator.getInstance().getBuffer();
         RenderSystem.enableBlend(); RenderSystem.defaultBlendFunc(); RenderSystem.enableDepthTest();
         RenderSystem.depthMask(false); RenderSystem.disableCull(); RenderSystem.setShaderColor(1,1,1,1);
@@ -163,7 +197,7 @@ public final class WeatherGeometry {
             RenderSystem.setShader(GameRenderer::getPositionColorProgram);
             b.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
             float time=(ticks+d);
-            if(wet>.05) for(Column col:columns) {
+            if(wet>.486f) for(Column col:columns) {
                 double dx=col.x+.5-cam.x,dz=col.z+.5-cam.z;
                 float dist=(float)Math.sqrt(dx*dx+dz*dz);
                 if((quality==0 || WetShader.program==null) && puddleAllowed(col,wet) && dist<(quality==0?10:quality==1?14:18) && Math.abs(col.y-cam.y)<12)
@@ -173,6 +207,8 @@ public final class WeatherGeometry {
                 float dx=(float)(col.x+.5-cam.x),dz=(float)(col.z+.5-cam.z);
                 float dist=(float)Math.sqrt(dx*dx+dz*dz);
                 if(dist<.24f || col.y>cam.y+9) continue;
+                // Broad backwards cone: preserve near drops and peripheral vision even with large FOV.
+                if(dist>8f && dx*fx+dz*fz < -dist*.60f) continue;
                 float fade=MathHelper.clamp(1-dist/(quality==0?11:quality==1?16:21),0,1);
                 int count=quality==0?2:quality==1?4:6;
                 for(int i=0;i<count;i++) {
@@ -199,7 +235,7 @@ public final class WeatherGeometry {
             if(quality>0 && !TerrainWeatherShader.available() && WeatherClient.wind()>.30) grass(b,mat,cam,time,d);
             if(quality>0 && rain>.24f) runoff(b,mat,cam,time,rain);
             BufferRenderer.drawWithGlobalProgram(b.end());
-            if (quality>0 && WetShader.program!=null && wet>.42f) {
+            if (quality>0 && WetShader.program!=null && wet>.486f) {
                 RenderSystem.setShader(()->WetShader.program);
                 WetShader.update(d,rain);
                 b.begin(VertexFormat.DrawMode.QUADS,VertexFormats.POSITION_COLOR_TEXTURE);
