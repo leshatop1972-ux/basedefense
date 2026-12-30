@@ -1,6 +1,7 @@
 import com.lesha_top1972.basedefense.weather.WeatherModel;
 import com.lesha_top1972.basedefense.weather.WeatherModel.Mode;
 import com.lesha_top1972.basedefense.weather.PuddleField;
+import com.lesha_top1972.basedefense.weather.SkyPalette;
 public class WeatherCheck {
     private static void check(boolean b,String m) { if(!b) throw new AssertionError(m); }
     private static boolean covered(int x,int z,float wet) {
@@ -16,6 +17,21 @@ public class WeatherCheck {
         check(WeatherModel.rainTarget(Mode.AUTO,true,false,false,650)==.58f,"ordinary rain");
         check(WeatherModel.rainTarget(Mode.AUTO,true,true,false,650)==1,"storm");
         check(WeatherModel.rainTarget(Mode.STORM,false,false,false,0)==1,"manual");
+        var noon=SkyPalette.sample(0,0,0);
+        var dusk=SkyPalette.sample(.25,0,0);
+        var night=SkyPalette.sample(.5,0,0);
+        var dawn=SkyPalette.sample(.75,0,0);
+        check(noon.day()==1&&night.day()==0,"day/night");
+        check(dusk.twilight()>.8&&dawn.twilight()>.8&&dusk.dawn()<.01&&dawn.dawn()>.99,"distinct twilight palette");
+        check(SkyPalette.sample(0,0,500).violet()==0&&SkyPalette.sample(0,.7f,500).violet()==0,"purple only strong storm");
+        float lo=1,hi=0;
+        for(int tick=0;tick<20000;tick++) {
+            var sample=SkyPalette.sample(tick/20000.0,1,tick);
+            lo=Math.min(lo,sample.violet()); hi=Math.max(hi,sample.violet());
+            check(sample.violet()>=0&&sample.violet()<=1,"violet bound");
+            check(Math.abs(sample.violet()-SkyPalette.sample((tick+1)/20000.0,1,tick+1).violet())<.002,"continuous violet");
+        }
+        check(hi-lo>.35,"violet varies gradually");
         float r=0,w=0;
         for(int i=0;i<400;i++)r=WeatherModel.approach(r,1,.0025f);
         check(r>.999f&&r<=1,"ramp");

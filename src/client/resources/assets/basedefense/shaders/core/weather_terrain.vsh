@@ -9,10 +9,7 @@ uniform mat4 ModelViewMat;
 uniform mat4 ProjMat;
 uniform vec3 ChunkOffset;
 uniform int FogShape;
-uniform vec2 WeatherWind;
 uniform vec3 WeatherOrigin;
-uniform float WeatherClock;
-uniform float Cutout;
 out vec4 shaded;
 out vec2 atlas;
 out vec3 worldNormal;
@@ -26,19 +23,7 @@ void main() {
     vec3 wp=p+WeatherOrigin;
     sky=clamp(float(UV2.y)/240.0,0.0,1.0);
     waterTint=smoothstep(.04,.22,max(Color.b,Color.g)-Color.r);
-    // Only green-tinted cutouts bend; solid grass blocks and non-tinted props remain rigid.
-    // Coherent wind phase in world coordinates keeps shared leaf vertices aligned.
-    // Most vertices are opaque terrain: avoid the trigonometry entirely on those layers.
-    if(Cutout>.01 && dot(WeatherWind,WeatherWind)>.0003) {
-        float botanical=smoothstep(.015,.12,Color.g-max(Color.r,Color.b));
-        if(botanical>.001 && sky>.01) {
-            float wave=sin(dot(wp.xz,vec2(.13499,.18408))+WeatherClock*2.65);
-            float gust=sin(dot(wp.xz,vec2(-.04755,.05216))+WeatherClock*1.10);
-            float bend=botanical*sky*(smoothstep(.01,.23,Cutout)*(.07+.040*wave+.025*gust)+.035*(.55+.45*wave));
-            p.xz+=WeatherWind*bend;
-            p.y-=length(WeatherWind)*bend*.17*abs(wave);
-        }
-    }
+    // Static world vertices: no grass overlays, plants, foliage or geometry may slide.
     vec4 view=ModelViewMat*vec4(p,1.0);
     gl_Position=ProjMat*view;
     vec3 sphere=view.xyz;

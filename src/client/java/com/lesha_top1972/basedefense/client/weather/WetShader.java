@@ -23,6 +23,10 @@ final class WetShader {
         program.getUniform("StormFlash").set(WeatherClient.flash(d));
         program.getUniform("Clock").set(WeatherSky.time(d));
         program.getUniform("SkyCover").set(rain);
+        var palette=WeatherSky.palette(d);
+        program.getUniform("Twilight").set(palette.twilight());
+        program.getUniform("StormViolet").set(palette.violet());
+        program.getUniform("Dawn").set(palette.dawn());
         program.getUniform("Wind").set(WeatherClient.windX(d),WeatherClient.windZ(d));
     }
 }

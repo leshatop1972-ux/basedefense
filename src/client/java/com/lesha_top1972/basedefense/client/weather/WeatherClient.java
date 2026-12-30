@@ -3,6 +3,7 @@ package com.lesha_top1972.basedefense.client.weather;
 import com.lesha_top1972.basedefense.weather.Atmosphere;
 import com.lesha_top1972.basedefense.client.fog.FogPass;
 import com.lesha_top1972.basedefense.weather.WeatherModel;
+import com.lesha_top1972.basedefense.weather.SkyPalette;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -23,6 +24,8 @@ public final class WeatherClient {
     private static float rain, wet, wx, wz, prevRain, prevWet, prevX, prevZ;
     private static float exposure = 1, biomeRain = 1;
     private static float flash, prevFlash;
+    private static float lightMist,lightFlash;
+    private static SkyPalette.Sample lightPalette;
     public static void init() {
         WeatherOptions.init();
         WetShader.init();
@@ -106,20 +109,42 @@ public final class WeatherClient {
     public static float mist(float d) { return rain(d)*biomeRain * (.48f + .52f * exposure); }
     public static Vec3d tint(Vec3d color, float d) {
         float r = mist(d);
-        if (r <= 0) return color;
         double grey = color.x*.24+color.y*.56+color.z*.20;
-        Vec3d cold = new Vec3d(grey*.88,grey*.97,grey*1.08);
-        Vec3d tinted = color.lerp(cold, r*.38);
+        Vec3d tinted=color;
+        if(r>0) tinted=color.lerp(new Vec3d(grey*.88,grey*.97,grey*1.08),r*.38);
+        if(WeatherSky.enabled()) {
+            var p=WeatherSky.palette(d);
+            float warm=p.twilight()*(1-.82f*r);
+            // The existing scene luminance is retained (caves/underwater never turn brightly colored).
+            Vec3d dawn=new Vec3d(grey*1.24,grey*.99,grey*.89);
+            Vec3d dusk=new Vec3d(grey*1.35,grey*.78,grey*.75);
+            tinted=tinted.lerp(dusk.lerp(dawn,p.dawn()),warm*.43);
+            tinted=tinted.lerp(new Vec3d(grey*1.04,grey*.88,grey*1.31),p.violet()*.40);
+        }
         return tinted.lerp(new Vec3d(.72,.80,.92),flash(d)*.26);
     }
+    public static void prepareLightmap(float d) {
+        lightMist=mist(d);lightFlash=flash(d);
+        lightPalette=WeatherSky.enabled()&&active()?WeatherSky.palette(d):null;
+    }
     public static int lightColor(int abgr, int block, int sky) {
-        float r = mist(1);
-        if (r <= 0) return abgr;
-        float a = r * (sky / 15f) * (1 - block / 19f) * .13f;
-        float f = flash(1) * (sky / 15f) * .43f;
-        int red = MathHelper.clamp((int)((abgr & 255)*(1-a)+255*f),0,255);
-        int green = MathHelper.clamp((int)(((abgr>>8)&255)*(1-a*.68f)+255*f),0,255);
-        int blue = MathHelper.clamp((int)(((abgr>>16)&255)*(1-a*.35f)+255*f),0,255);
+        float r=lightMist;
+        boolean paletteEnabled=lightPalette!=null;
+        if (r <= 0 && !paletteEnabled) return abgr;
+        float skylight=sky/15f*(1-block/19f);
+        float a=r*skylight*.13f, f=lightFlash*(sky/15f)*.43f;
+        float rr=1-a,gg=1-a*.68f,bb=1-a*.35f;
+        if(paletteEnabled) {
+            var p=lightPalette;
+            float w=p.twilight()*(1-.80f*r)*skylight;
+            float purple=p.violet()*skylight;
+            rr+=w*(.07f+.05f*(1-p.dawn()))+.028f*purple;
+            gg-=w*.028f+purple*.045f;
+            bb-=w*(.065f+.055f*(1-p.dawn()));bb+=purple*.045f;
+        }
+        int red = MathHelper.clamp((int)((abgr & 255)*rr+255*f),0,255);
+        int green = MathHelper.clamp((int)(((abgr>>8)&255)*gg+255*f),0,255);
+        int blue = MathHelper.clamp((int)(((abgr>>16)&255)*bb+255*f),0,255);
         return (abgr & 0xff000000) | blue<<16 | green<<8 | red;
     }
 }

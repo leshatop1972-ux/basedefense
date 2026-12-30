@@ -3,10 +3,14 @@ package com.lesha_top1972.basedefense.client.weather;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.lesha_top1972.basedefense.client.fog.FogVisuals;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.option.CloudRenderMode;
+import com.lesha_top1972.basedefense.weather.SkyPalette;
+import net.minecraft.client.world.ClientWorld;
 import net.minecraft.client.gl.ShaderProgram;
 import net.minecraft.client.render.*;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 
@@ -14,27 +18,46 @@ import org.joml.Matrix4f;
 public final class WeatherSky {
     static ShaderProgram program;
     private static float driftX,driftZ;
+    private static ClientWorld paletteWorld;
+    private static long paletteTime,paletteCelestial;
+    private static float paletteDelta,paletteRain;
+    private static SkyPalette.Sample cached;
     static void tick() { driftX+=WeatherClient.windX(1)*.00048f; driftZ+=WeatherClient.windZ(1)*.00048f; }
-    static void reset(){driftX=driftZ=0;}
+    static void reset(){driftX=driftZ=0;paletteWorld=null;cached=null;}
     // Integrated movement prevents noise jumping when gust strength changes.
     public static float fogDriftX(){return driftX*12f;}
     public static float fogDriftZ(){return driftZ*12f;}
     private static final int[][] FACES={{0,1,3,2},{5,4,6,7},{4,0,2,6},{1,5,7,3},{2,3,7,6},{4,5,1,0}};
-    public static boolean replaceClouds(float d) {
+    public static boolean enabled() {
         return program!=null && WeatherClient.quality()>0 &&
-                ((WeatherClient.active() && WeatherClient.rain(d)>.055f)||FogVisuals.fog(d)>.035f);
+                (WeatherClient.active()||FogVisuals.fog(1)>.001f);
     }
-    public static float day(float d) {
+    private static boolean cameraAllows(Camera camera) {
+        return camera.getSubmersionType()==CameraSubmersionType.NONE &&
+                (!(camera.getFocusedEntity() instanceof LivingEntity entity) ||
+                  (!entity.hasStatusEffect(StatusEffects.BLINDNESS)&&!entity.hasStatusEffect(StatusEffects.DARKNESS)));
+    }
+    public static boolean replaceClouds(float d) {
+        return enabled() && cameraAllows(MinecraftClient.getInstance().gameRenderer.getCamera());
+    }
+    public static SkyPalette.Sample palette(float d) {
         var w=MinecraftClient.getInstance().world;
-        if(w==null)return 0;
-        return MathHelper.clamp((float)(Math.cos(w.getSkyAngle(d)*Math.PI*2)*.89+.26),.015f,1);
+        if(w==null)return SkyPalette.sample(0,0,0);
+        float rain=WeatherClient.rain(d);
+        long time=w.getTime(),celestial=w.getTimeOfDay();
+        if(cached==null||w!=paletteWorld||time!=paletteTime||celestial!=paletteCelestial||d!=paletteDelta||rain!=paletteRain) {
+            cached=SkyPalette.sample(w.getSkyAngle(d),rain,time);
+            paletteWorld=w;paletteTime=time;paletteCelestial=celestial;paletteDelta=d;paletteRain=rain;
+        }
+        return cached;
     }
+    public static float day(float d) {return palette(d).day();}
     public static float time(float d) {
         var w=MinecraftClient.getInstance().world;
         return w==null?0:((w.getTime()%240000L)+d)/20f;
     }
     public static void render(MatrixStack matrices,Camera camera,float d) {
-        if(camera.getSubmersionType()!=CameraSubmersionType.NONE || (!replaceClouds(d)&&(!WeatherClient.active()||WeatherClient.rain(d)<.055f))) return;
+        if(!cameraAllows(camera) || (!replaceClouds(d)&&(!WeatherClient.active()||WeatherClient.rain(d)<.055f))) return;
         Matrix4f mat=matrices.peek().getPositionMatrix();
         RenderSystem.depthMask(false); RenderSystem.disableDepthTest(); RenderSystem.disableCull();
         RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.setShaderColor(1,1,1,1);
@@ -44,8 +67,14 @@ public final class WeatherSky {
                 Vec3d cam=camera.getPos();
                 Vec3d fog=FogVisuals.sceneColor();
                 float r=WeatherClient.rain(d);
+                var palette=palette(d);
                 program.getUniform("Rain").set(r);
-                program.getUniform("Day").set(day(d));
+                program.getUniform("Day").set(palette.day());
+                program.getUniform("Twilight").set(palette.twilight());
+                program.getUniform("StormViolet").set(palette.violet());
+                program.getUniform("SunDir").set(palette.sunX(),palette.sunY(),0f);
+                program.getUniform("MoonPhase").set((float)MinecraftClient.getInstance().world.getMoonPhase());
+                program.getUniform("Clouds").set(MinecraftClient.getInstance().options.getCloudRenderModeValue()==CloudRenderMode.OFF?0f:1f);
                 program.getUniform("StormFlash").set(WeatherClient.flash(d));
                 program.getUniform("Clock").set(time(d));
                 program.getUniform("CameraXZ").set((float)(cam.x%16384)/450f,(float)(cam.z%16384)/450f);
@@ -53,9 +82,6 @@ public final class WeatherSky {
                 program.getUniform("Detail").set((float)WeatherClient.quality());
                 program.getUniform("Horizon").set((float)fog.x,(float)fog.y,(float)fog.z);
                 program.getUniform("Eternal").set(FogVisuals.fog(d));
-                var world=MinecraftClient.getInstance().world;
-                double solar=world.getSkyAngle(d)*Math.PI*2;
-                program.getUniform("SunDir").set((float)-Math.sin(solar),(float)Math.cos(solar),0f);
                 BufferBuilder b=Tessellator.getInstance().getBuffer();
                 b.begin(VertexFormat.DrawMode.QUADS,VertexFormats.POSITION_COLOR);
                 for(int[] face:FACES) for(int corner:face) {

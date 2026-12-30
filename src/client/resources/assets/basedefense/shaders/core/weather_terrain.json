@@ -125,15 +125,6 @@
       ]
     },
     {
-      "name": "WeatherWind",
-      "type": "float",
-      "count": 2,
-      "values": [
-        0,
-        0
-      ]
-    },
-    {
       "name": "WeatherOrigin",
       "type": "float",
       "count": 3,
@@ -198,6 +189,22 @@
       "values": [
         0,
         1,
+        0
+      ]
+    },
+    {
+      "name": "Twilight",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0
+      ]
+    },
+    {
+      "name": "StormViolet",
+      "type": "float",
+      "count": 1,
+      "values": [
         0
       ]
     }

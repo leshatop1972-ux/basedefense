@@ -685,7 +685,7 @@
   "options.basedefense.weather.cinematic": "Кино",
   "commands.basedefense.fogpreview.on": "Включён локальный предпросмотр Вечного тумана. Мобы не создаются.",
   "commands.basedefense.fogpreview.clear": "Локальный предпросмотр выключен; настоящие события не изменены.",
-  "options.basedefense.weather.tooltip": "Обычная: облака, мокрые материалы и глубинная дымка. Кино: более детальный туман и облака. Лёгкая: без дополнительных шейдеров, меньше частиц. Скорость не меняется.",
+  "options.basedefense.weather.tooltip": "Обычная: небо во все времена суток, облака, вода, мокрые поверхности и глубинная дымка. Кино: дополнительная детализация и лучи на рассвете/закате. Лёгкая: без дополнительных шейдеров.",
   "subtitles.basedefense.weather.thunder": "Раскат грома",
   "subtitles.basedefense.weather.thunder_distant": "Далёкий гром"
 }

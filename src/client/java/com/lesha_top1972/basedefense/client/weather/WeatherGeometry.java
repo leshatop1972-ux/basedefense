@@ -8,7 +8,6 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.*;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.util.math.BlockPos;
@@ -22,7 +21,7 @@ import java.util.List;
 
 /** Bounded, local rendering. No real puddle blocks or chunk mutation; never loads chunks. */
 public final class WeatherGeometry {
-    private record Column(int x,int y,int z, float brightness, boolean flat, boolean leaves, boolean water, boolean grass, int foliage, int edgeY, long seed,PuddleField.Patch patch) {}
+    private record Column(int x,int y,int z, float brightness, boolean flat, boolean leaves, boolean water, int foliage, int edgeY, long seed,PuddleField.Patch patch) {}
     private record Segment(Vec3d a,Vec3d b,double width) {}
     private record Bolt(List<Segment> segments,int age) {}
     private record Leaf(Vec3d prev,Vec3d pos,int age,float rotation,int rgb,float size) {}
@@ -166,9 +165,8 @@ public final class WeatherGeometry {
         boolean leaves=ground.isIn(BlockTags.LEAVES);
         boolean water=!ground.getFluidState().isEmpty();
         BlockState top=w.getBlockState(pos);
-        boolean grass=top.isOf(Blocks.GRASS)||top.isOf(Blocks.TALL_GRASS)||top.isOf(Blocks.FERN)||top.isOf(Blocks.LARGE_FERN);
         boolean flat=!leaves&&!water&&ground.isFullCube(w,pos.down())&&top.isAir();
-        int foliage=leaves?biome.getFoliageColor():grass?biome.getGrassColorAt(x,z):0;
+        int foliage=leaves?biome.getFoliageColor():0;
         float lum=.18f+.82f*Math.max(w.getLightLevel(LightType.BLOCK,pos),w.getLightLevel(LightType.SKY,pos)*sky)/15f;
         long seed=hash(x,z);
         int edgeY=y;
@@ -178,7 +176,7 @@ public final class WeatherGeometry {
         }
         PuddleField.Patch patch=flat?PuddleField.at(x,z):null;
         if(patch!=null&&!patch.mayTouch(x,z))patch=null;
-        return new Column(x,y,z,MathHelper.clamp(lum,.16f,1),flat,leaves,water,grass,foliage,edgeY,seed,patch);
+        return new Column(x,y,z,MathHelper.clamp(lum,.16f,1),flat,leaves,water,foliage,edgeY,seed,patch);
     }
 
     static void render(WorldRenderContext ctx) {
@@ -232,7 +230,6 @@ public final class WeatherGeometry {
                 }
             }
             for(Leaf leaf:leaves) leaf(b,mat,cam,leaf,d);
-            if(quality>0 && !TerrainWeatherShader.available() && WeatherClient.wind()>.30) grass(b,mat,cam,time,d);
             if(quality>0 && rain>.24f) runoff(b,mat,cam,time,rain);
             BufferRenderer.drawWithGlobalProgram(b.end());
             if (quality>0 && WetShader.program!=null && wet>.486f) {
@@ -323,29 +320,6 @@ public final class WeatherGeometry {
         vert(b,m,cam,left.x,left.y,left.z,red*.7f,green*.7f,blue*.7f,alpha);
         vert(b,m,cam,c.x,c.y,c.z,red,green,blue,alpha);
         vert(b,m,cam,right.x,right.y,right.z,red*1.12f,green*1.12f,blue*1.12f,alpha);
-    }
-    private static void grass(BufferBuilder b,Matrix4f m,Vec3d cam,float time,float d) {
-        for(Column col:columns) {
-            if(!col.grass||Math.hypot(col.x-cam.x,col.z-cam.z)>9||Math.abs(col.y-cam.y)>5) continue;
-            float gust=WeatherClient.wind();
-            float r=((col.foliage>>16)&255)/255f*col.brightness,g=((col.foliage>>8)&255)/255f*col.brightness,bl=(col.foliage&255)/255f*col.brightness;
-            for(int i=0;i<3;i++) {
-                long h=col.seed+i*137839321L;
-                double x=col.x+.24+unit(h,8)*.52,z=col.z+.24+unit(h,24)*.52;
-                float wave=.7f+.3f*(float)Math.sin(time*.23+x*.4+z*.27);
-                double bendX=WeatherClient.windX(d)*wave*.65,bendZ=WeatherClient.windZ(d)*wave*.65;
-                double w=.022+unit(h,34)*.015,len=.37+unit(h,44)*.26;
-                double xx=x+bendX*.35,zz=z+bendZ*.35, yy=col.y+len*.55;
-                vert(b,m,cam,x-w,col.y+.01,z,r*.65f,g*.65f,bl*.65f,.7f*gust);
-                vert(b,m,cam,x+w,col.y+.01,z,r*.65f,g*.65f,bl*.65f,.7f*gust);
-                vert(b,m,cam,xx+w*.6,yy,zz,r,g,bl,.80f*gust);
-                vert(b,m,cam,xx-w*.6,yy,zz,r,g,bl,.80f*gust);
-                vert(b,m,cam,xx-w*.6,yy,zz,r,g,bl,.8f*gust);
-                vert(b,m,cam,xx+w*.6,yy,zz,r,g,bl,.8f*gust);
-                vert(b,m,cam,x+bendX,col.y+len*(1-.23*gust),z+bendZ,r*1.1f,g*1.1f,bl*1.1f,.8f*gust);
-                vert(b,m,cam,x+bendX,col.y+len*(1-.23*gust),z+bendZ,r*1.1f,g*1.1f,bl*1.1f,.8f*gust);
-            }
-        }
     }
     static float boltFlash() {
         float f=0;

@@ -67,7 +67,7 @@ final class WeatherAudio {
                 loops[i]=null;
                 if (targets[i]>.015f) { loops[i]=new Loop(EVENTS[i]); manager.play(loops[i]); }
             }
-            if (loops[i]!=null) loops[i].target=targets[i]*(.90f-.25f*heavy)*(1-.48f*Math.min(1,thunderDuck/35f));
+            if (loops[i]!=null) loops[i].target=targets[i]*.80f*(.90f-.25f*heavy)*(1-.48f*Math.min(1,thunderDuck/35f));
         }
         for (int i=pending.size()-1;i>=0;i--) {
             Pending p=pending.get(i);
