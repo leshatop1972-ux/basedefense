@@ -10,6 +10,30 @@ interface StormArt extends ImpactArt {
     Ink HAZE=new Ink(0x091529,0x496397,0x79b6d6,0xbce6ff);
     Vec3d SKY=new Vec3d(0,1,0);
 
+    // Two overlapping tapered arcs. The inner white lip runs ahead of the
+    // broken blue edge, then the plane tips over as the point comes down.
+    private void wheel(Vec3d center,Vec3d along,Vec3d vertical,double phase,double radius,double power){
+        if(power<.015)return;
+        Vec3d a=null,b=null,c=null,d=null;
+        for(int k=0;k<=42;k++){
+            double s=k/42.,theta=phase-s*5.48;
+            Vec3d ray=along.multiply(cos(theta)).add(vertical.multiply(sin(theta)));
+            double w=power*pow(sin(PI*s),.76)*(.55+.51*s);
+            Vec3d edge=center.add(ray.multiply(radius*(.93+.1*s)));
+            Vec3d inner=edge.subtract(ray.multiply(w*(.39+.09*sin(s*49))));
+            Vec3d hot=edge.subtract(ray.multiply(.165*w));
+            Vec3d rim=edge.add(ray.multiply(.08*w));
+            if(k>0){
+                int opacity=max(1,(int)(249*power))<<24;
+                gradient(a,inner,hot,b,((int)(70*power+1)<<24)|0x001b57,((int)(70*power+1)<<24)|0x001b57,opacity|0x306aff,opacity|0x306aff);
+                quad(b,hot,edge,c,power,0xe9ffff);
+                gradient(c,edge,rim,d,opacity|0x9adfff,opacity|0x9adfff,0x012755ff,0x012755ff);
+                if(s>.21 && s<.89)quad(d,rim,rim.add(ray.multiply(.021)),d.add(ray.multiply(.021)),power*.89,0xbdeaff);
+            }
+            a=inner;b=hot;c=edge;d=rim;
+        }
+    }
+
     default void wind(Vec3d feet,Vec3d dir,Vec3d point,float t){
         Vec3d side=SKY.crossProduct(dir);
         double breath=pulse(t,2,15,18)+pulse(t,75,92,95);
@@ -23,7 +47,20 @@ interface StormArt extends ImpactArt {
                 quad(at,at.add(SKY.multiply(.022)),at.add(axis.multiply(.18)),at,breath*sin(f*PI),0xa9efff);
             }
         }
-        double spin=pulse(t,21,50,75);
+        // Air pulled backwards by each acceleration, including a missed thrust.
+        double rush=pulse(t,14,18,23)+pulse(t,56,60,64)+pulse(t,90,94,101);
+        if(rush>.015){
+            for(int k=0;k<19;k++){
+                double angle=k*2.4,progress=(t*.29+.618*k)%1;
+                Vec3d radial=side.multiply(cos(angle)).add(SKY.multiply(sin(angle)));
+                Vec3d head=feet.add(0,1,0).add(radial.multiply(.57+.39*progress))
+                        .add(dir.multiply(.9-3.6*progress));
+                Vec3d tail=head.subtract(dir.multiply((.44+1.52*rush)*(.6+.39*cos(k))));
+                Vec3d width=radial.multiply(.045*rush*sin(PI*progress));
+                quad(head,head.add(width),tail,tail.add(width.multiply(-.13)),rush*(1-progress),k%3==0?0xffffff:0x739aff);
+            }
+        }
+        double spin=pulse(t,18,46,75);
         if(spin>.001){
             // Tapered helix. Leave open water between the three turns for the hands.
             for(int j=0;j<3;j++){
@@ -43,10 +80,15 @@ interface StormArt extends ImpactArt {
                 }
             }
         }
-        if(t>52 && t<70){
+        if(t>51 && t<78){
             Vec3d hub=feet.add(0,1,0);
-            sickle(ICE,hub,dir,SKY,side,1.79,.67,t-52,17,1.2-(t-52)*.32);
-            sickle(HAZE,hub,dir,SKY,side,1.96,.29,t-54,16,4.34-(t-54)*.32);
+            double flip=KatanaMotion.smooth((t-61)/7);
+            Vec3d plane=SKY.multiply(cos(flip*1.32)).add(side.multiply(sin(flip*1.32)));
+            double phase=1.28-(t-51)*.54;
+            double power=pulse(t,51,58,67)+.87*pulse(t,64,68,78);
+            wheel(hub,dir,plane,phase,1.69+.45*flip,power);
+            wheel(hub,dir,plane,phase+PI,1.87+.51*flip,.63*power);
+            sickle(ICE,hub,dir,side.add(0,.18,0),SKY,2.22,.48,t-67,10,-1.7);
         }
         pressure(HAZE,feet.add(0,.03,0),dir,side,SKY,.83,t-69,10,26);
     }
@@ -56,7 +98,7 @@ interface StormArt extends ImpactArt {
         double f=1-age/12;
         Vec3d mid=from.lerp(to,.5).add(0,1,0);
         stroke(ICE,mid,dir,SKY,side,from.distanceTo(to)*.5+.73,.17*f,.24*f,f,1,4);
-        sickle(ICE,mid,dir,side.add(0,.24,0),SKY,1.79,.4,age,12,-1.86);
+        sickle(ICE,mid,dir,side.add(0,.24,0),SKY,2.17,.65,age,12,-1.86);
         drift(HAZE,mid.add(0,-.8,0),dir,side,SKY,1.39,age,12,5);
     }
 
@@ -65,7 +107,7 @@ interface StormArt extends ImpactArt {
         Vec3d side=SKY.crossProduct(dir);
         double f=max(0,1-t/(i==2?16:10));
         if(i==0){
-            stroke(ICE,at,dir.add(0,.14,0),SKY,side,2.51,.12,.24*f,f,1,3);
+            stroke(ICE,at,dir.add(0,.14,0),SKY,side,2.96,.12,.39*f,f,1,3);
             sickle(ICE,at,dir,side.add(0,.32,0),SKY,1.53,.34,t,11,-.93);
         }else if(i==1){
             sickle(ICE,at,dir,SKY.negate(),side,1.87,.54,t,14,-1.64);
@@ -74,14 +116,27 @@ interface StormArt extends ImpactArt {
             pressure(ICE,at.add(0,-.84,0),dir,side,SKY,1.14,t-2,13,15);
         }else{
             // Three diagonal notches peel off the straight, sustained spear line.
-            stroke(ICE,at,dir,SKY,side,3.54+.41*(1-f),0,.44*f*f,f,1,77);
+            stroke(ICE,at,dir,SKY,side,4.54+.41*(1-f),0,.51*f*f,f,1,77);
             stroke(ICE,at,dir,side,SKY,3.05,0,.27*f,f,1,64);
             for(int k=-1;k<=1;k++){
                 double d=t-(k+1)*.81;
                 if(d<0 || d>11)continue;
                 Vec3d p=at.add(dir.multiply(k*.71+d*.069));
                 Vec3d diagonal=dir.multiply(.56).add(0,-.86,0);
-                stroke(ICE,p,diagonal,dir,side,1.38+.31*cos(k),0,.19*(1-d/11),1-d/11,min(1,.63+d*.47),k+4);
+                stroke(ICE,p,diagonal,dir,side,1.65+.31*cos(k),0,.29*(1-d/11),1-d/11,min(1,.63+d*.47),k+4);
+            }
+            // A shock cone runs past the target while the central line hangs in the air.
+            if(t<12){
+                double q=t/12;
+                Vec3d front=at.add(dir.multiply(.25+2.7*q));
+                for(int k=0;k<26;k++){
+                    double a=k*2*PI/26;
+                    Vec3d ray=side.multiply(cos(a)).add(SKY.multiply(sin(a)));
+                    Vec3d lip=front.add(ray.multiply(.41+.78*q));
+                    Vec3d tail=lip.add(ray.multiply(.38+.26*sin(13*a+.6))).subtract(dir.multiply(.83+.23*sin(k)));
+                    quad(front,lip,tail,front,.28*(1-q),0x72aaff);
+                    quad(lip,lip.add(dir.multiply(.12)),tail,lip,.93*(1-q),0xf0ffff);
+                }
             }
             sickle(ICE,at,side,SKY,dir,1.27,.33,t-1,14,-1.7);
             sickle(ICE,at,side,SKY,dir,1.5,.23,t-2,15,1.46);

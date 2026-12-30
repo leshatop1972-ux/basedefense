@@ -1,6 +1,7 @@
 package com.lesha_top1972.basedefense.client.weapon;
 
 import com.google.gson.Gson;
+import com.lesha_top1972.basedefense.skill.StormWing;
 import com.lesha_top1972.basedefense.client.skill.StageAccess;
 import com.lesha_top1972.basedefense.studio.QuadStream;
 import net.minecraft.util.math.Vec3d;
@@ -14,9 +15,12 @@ import static com.lesha_top1972.basedefense.client.weapon.KatanaMotion.*;
 /** Two buffered chains in place with the shoulder camera and ideal, stationary contacts. */
 final class SpearStage {
     private static Vec3d position(double gap,float t){
-        double run=Math.min(2.91,Math.max(0,gap-1.45));
-        double z=Math.min(run,Math.max(0,t-14)*.97);
-        z+=(gap+2.082-run)*smooth(t-17)-.172*smooth(t-54);
+        double z=0;
+        for(int i=15;i<=Math.min(94,Math.ceil(t));i++){
+            double step=i==18?gap+2.082+StormWing.COAST-z:
+                    Math.signum(gap-z)*StormWing.stride(i,Math.abs(gap-z)-.3);
+            z+=step*Math.min(1,t-i+1);
+        }
         return new Vec3d(0,0,z);
     }
 
@@ -54,7 +58,7 @@ final class SpearStage {
                 row.put("left",StageAccess.arm(r.chest(),r.left(),r.lead(),1,-v[11]*.00102f,.46f*StormMotion.release(t)-.25f*elbow));
                 row.put("legs",new float[]{hip,legs.angle(),legs.roll(),1-lift*.85f});
                 row.put("heel",v[13]);
-                row.put("scissor",.38f*pulse(t,41,48,54)-.32f*pulse(t,55,61,69));
+                row.put("scissor",StormMotion.scissor(t));
                 var feet=pos.add(0,lift,0);
                 var tip=StormFx.stormPoint(r.point(SpearMotion.LENGTH),feet,yaw);
                 row.put("tip",new double[]{tip.x,tip.z,tip.y});

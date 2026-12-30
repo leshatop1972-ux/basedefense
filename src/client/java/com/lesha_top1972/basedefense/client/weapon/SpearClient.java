@@ -209,7 +209,7 @@ public final class SpearClient {
             pm.rightLeg.yaw-=pivot*.16f*set;
             pm.leftLeg.pivotY-=set*(st.stage==7?1.8f:.76f);
         }
-        if(storm)scissor=.38f*pulse(t,41,48,54)-.32f*pulse(t,55,61,69);
+        if(storm)scissor=StormMotion.scissor(t);
         pm.leftLeg.pitch-=.97f*tuck-1.65f*scissor;
         pm.rightLeg.pitch+=.53f*tuck-1.73f*scissor;
         pm.leftLeg.roll-=.12f*tuck;

@@ -13,6 +13,17 @@ public final class StormWingCheck {
             check(Math.abs(3*StormWing.damage(sd)-30-.5*Math.max(0,sd))<.00001,"spirit "+sd);
         check(Skill.STORM_WING.spiritOnUse==0 && Skill.STORM_WING.cooldown==500,"cost");
         check(Skill.byOrdinal(5)==Skill.METAL_RING && Skill.byId("storm_wing")==Skill.STORM_WING,"ids");
+        // Unobstructed, stationary enemy. Model distance from the near face.
+        double gap=1.782+StormWing.COAST;
+        for(int t=58;t<=94;t++){
+            double step=StormWing.stride(t,gap);
+            gap-=step;
+            if(t==60)check(Math.abs(gap-1.61)<.001,"wheel reach");
+            if(t==78)check(gap>3.2 && gap<=3.36,"rebound");
+            if(t==94)check(step>.75 && Math.abs(gap-1.76)<.001,"final burst");
+        }
+        check(StormWing.stride(76,4)==0 && StormWing.stride(94,.7)==0,"range limits");
+        check(StormWing.pivot(24)==0 && StormWing.pivot(30)==180,"pivot");
         var hits=STORM.start();
         for(int t=0;t<STORM.duration();t++){
             int expected=t==18?0:t==60?1:t==94?2:-1;

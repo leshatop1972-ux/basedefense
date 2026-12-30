@@ -14,8 +14,8 @@ public record CombatShade(int divisor,int rim,int inner,int tint) {
             float d=t-com.lesha_top1972.basedefense.skill.SkillTimeline.STORM.hit(i);
             hit+=(.62f+.19f*i)*(ease((d+4)/4)-ease(d/5));
         }
-        return new CombatShade(3,((int)((78*hold+82*focus+49*hit)*strength)<<24)|0x071335,
-                0x000a2242,((int)((27*hit+13*focus)*strength)<<24)|0x071941);
+        return new CombatShade(3,((int)((91*hold+92*focus+58*hit)*strength)<<24)|0x071335,
+                0x000a2242,((int)((32*hit+13*focus)*strength)<<24)|0x071941);
     }
     public static CombatShade ring(float t){
         float weight=0;

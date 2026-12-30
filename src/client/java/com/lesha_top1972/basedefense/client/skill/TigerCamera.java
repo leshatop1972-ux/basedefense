@@ -108,21 +108,22 @@ final class TigerCamera {
                        Vec3d lag,double height,double width,double tangent,double aspect,float strength){
         float draw=ease(t/13)-ease((t-13)/5),pass=ease((t-13)/5)-ease((t-19)/12);
         float rise=ease((t-37)/16)-ease((t-60)/12);
-        float aim=ease((t-72)/18)-ease((t-91)/4);
+        float sweep=ease((t-62)/5)-ease((t-69)/9);
+        float aim=ease((t-73)/14)-ease((t-92)/3);
         float pierce=ease((t-91)/4)-ease((t-100)/15);
         float kick=0;
         for(int i=0;i<3;i++){
             float d=t-com.lesha_top1972.basedefense.skill.SkillTimeline.STORM.hit(i);
             if(d>=0 && d<6)kick+=(.5f+.25f*i)*(float)Math.sin(d*2.43)*(1-ease(d/6));
         }
-        float yaw=axis+side*(84+strength*(19*draw+10*pass+18*ease((t-20)/15)-16*rise-24*aim-9*pierce))+avoid;
-        float pitch=5+strength*(7*draw-6*pass-9*rise+7*aim-5*pierce+2.1f*kick);
-        Vec3d center=mix(actor,foe,.48+strength*(.08*pass-.14*rise-.19*aim+.1*pierce))
+        float yaw=axis+side*(84+strength*(19*draw+6*pass+21*ease((t-23)/9)-21*rise+9*sweep-35*aim-12*pierce))+avoid;
+        float pitch=5+strength*(8*draw-9*pass-11*rise+10*sweep+5*aim-6*pierce+3.1f*kick);
+        Vec3d center=mix(actor,foe,.48+strength*(.11*pass-.13*rise-.16*aim+.14*pierce))
                 .add(lag.multiply(.46*strength)).add(0,1.04+.85*rise+.26*Math.max(0,height-2)+.07*kick*strength,0);
         double h=tangent*.82,w=h*aspect,y=Math.toRadians(yaw),p=Math.toRadians(pitch);
         double fit=Math.max(fit(actor,2.14+1.68*rise,.86+.45*rise,center,y,p,w,h),
                 fit(foe,height,width*.5+.27,center,y,p,w,h));
-        return new Frame(center,yaw,pitch,(float)Math.max(fit,4.34+strength*(1.17*pass-.61*draw+1.05*rise-1.04*aim+1.02*pierce+.18*kick)));
+        return new Frame(center,yaw,pitch,(float)Math.max(fit,4.34+strength*(1.36*pass-.72*draw+.84*rise+.38*sweep-1.28*aim+1.39*pierce+.32*kick)));
     }
 
     static Frame rift(float t,float axis,int side,float avoid,Vec3d actor,Vec3d foe,

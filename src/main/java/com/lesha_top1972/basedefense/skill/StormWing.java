@@ -36,7 +36,7 @@ public final class StormWing {
 
     public static float damage(int spirit){return 10+.5f*Math.max(0,spirit)/STORM.count();}
     public static float pivot(float age){
-        float u=Math.max(0,Math.min(1,(age-22)/12));
+        float u=Math.max(0,Math.min(1,(age-24)/6));
         return 180*u*u*(3-2*u);
     }
     private static StormWing fail(ServerPlayerEntity p,String why){
@@ -72,13 +72,39 @@ public final class StormWing {
         return cast;
     }
 
+    // Signed steps in blocks. The camera and offline rig follow this same acceleration.
+    public static double stride(int t,double gap){
+        double cap=switch(t){
+            case 15,58,92 -> .16;
+            case 16 -> .61;
+            case 17 -> 1.36;
+            case 59 -> .47;
+            case 60 -> 1.21;
+            case 93 -> .39;
+            case 94 -> 1.56;
+            case 73,74,75,76 -> -.19;
+            case 77,78 -> -.46;
+            default -> 0;
+        };
+        if(cap<0)return Math.max(cap,Math.min(0,gap-3.36));
+        return Math.min(cap,Math.max(0,gap-(t<18?1.15:t<=60?1.61:1.76)));
+    }
+    public static final double COAST=.96;
+
     private SeveranceSequence.Pass pass(ServerPlayerEntity p){
         Vec3d from=p.getPos();
         if(!CounterStep.supported(world,p,from))return null;
         var route=SeveranceSequence.plan(from,target.getPos(),target.getWidth(),Vec3d.fromPolar(0,p.getYaw()));
         if(route==null)return null;
         Vec3d end=CounterStep.sweep(world,p,from,route.step(),target);
-        return end.squaredDistanceTo(from.add(route.step()))<1e-6?route:null;
+        if(end.squaredDistanceTo(from.add(route.step()))>=1e-6)return null;
+        // Keep the original landing available in tight rooms. Test from the real
+        // bounding box, so the optional extension never skips a ledge or wall.
+        if(route.step().length()+COAST>SeveranceSequence.MAX_PASS)return route;
+        var longer=route.step().add(route.axis().multiply(COAST));
+        Vec3d landing=CounterStep.sweep(world,p,from,longer,target);
+        return landing.squaredDistanceTo(from.add(longer))<1e-6
+                ?new SeveranceSequence.Pass(route.axis(),longer):route;
     }
 
     private void move(ServerPlayerEntity p,Vec3d to){
@@ -107,11 +133,11 @@ public final class StormWing {
             heading=p.getYaw();
             move(p,from.add(route.step()));
             mark(p,from,p.getPos(),-1);
-        }else if((t>=15 && t<18) || (t>=55 && t<=60) || (t>=90 && t<=94)){
+        }else if((t>=15 && t<18) || t>=58){
             Vec3d d=target.getPos().subtract(from).multiply(1,0,1);
             double gap=d.length()-target.getWidth()*.5;
-            double travel=Math.min(t<18?.97:.55,gap-(t<18?1.15:t<=60?1.61:1.84));
-            if(travel>.01 && CounterStep.supported(world,p,from)){
+            double travel=stride(t,gap);
+            if(Math.abs(travel)>.01 && CounterStep.supported(world,p,from)){
                 Vec3d to=CounterStep.sweep(world,p,from,d.normalize().multiply(travel));
                 if(from.squaredDistanceTo(to)>.0001)move(p,to);
             }

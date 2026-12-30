@@ -50,14 +50,14 @@ final class StrengthFx {
             var p=client.player;
             if (s==null || p==null || s.world!=client.world || p.getId()!=s.actor || !p.isAlive()) return;
             boolean slice=SkillClient.sliceAge(p.getId())>=0;
-            double limit=slice?SeveranceSequence.MAX_PASS+.1:8;
+            double limit=(slice || SkillClient.stormAge(p.getId())>=0)?SeveranceSequence.MAX_PASS+.1:8;
             if (p.squaredDistanceTo(s.end)>limit*limit || SkillClient.cinematicAge(p.getId())<0) {
                 steps.clear();
                 return;
             }
             p.setPosition(s.end);
             p.setYaw(p.getYaw()+net.minecraft.util.math.MathHelper.wrapDegrees(s.yaw-p.getYaw()));
-            if(slice) {
+            if(slice || SkillClient.stormAge(p.getId())>=0) {
                 SkillView.cutYaw=s.yaw;
                 p.setHeadYaw(p.getYaw());
             }
