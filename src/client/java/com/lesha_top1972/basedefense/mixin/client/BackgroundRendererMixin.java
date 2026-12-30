@@ -49,9 +49,11 @@ public abstract class BackgroundRendererMixin {
         if (FogVisuals.fog(tickDelta)<=0 && mist>0 && fogType == BackgroundRenderer.FogType.FOG_TERRAIN) {
             float end=RenderSystem.getShaderFogEnd();
             float start=RenderSystem.getShaderFogStart();
-            float limit=Math.max(20, 100-75*mist*mist);
-            RenderSystem.setShaderFogEnd(Math.min(end,limit));
-            RenderSystem.setShaderFogStart(Math.min(start,limit*.19f));
+            // Preserve the player's render-distance. Weather only nudges the far haze.
+            float strength=mist*mist;
+            float limit=end*(1f-.16f*strength);
+            RenderSystem.setShaderFogEnd(limit);
+            RenderSystem.setShaderFogStart(Math.min(start*(1f-.20f*strength),limit*.95f));
         }
         if (FogVisuals.fog(tickDelta) <= 0f) return;
         RenderSystem.setShaderFogStart(FogVisuals.fogStart(tickDelta, RenderSystem.getShaderFogStart()));

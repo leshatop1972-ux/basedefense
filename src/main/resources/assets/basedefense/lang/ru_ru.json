@@ -683,7 +683,7 @@
   "options.basedefense.weather.light": "Лёгкая",
   "options.basedefense.weather.normal": "Обычная",
   "options.basedefense.weather.cinematic": "Кино",
-  "options.basedefense.weather.tooltip": "Кино добавляет блики и рябь; лёгкая сокращает число капель и частиц. Серверный эффект передвижения не изменяется.",
+  "options.basedefense.weather.tooltip": "Обычная: живые облака, мокрые поверхности, рябь и ветер. Кино: выше детализация. Лёгкая: без дополнительных шейдеров; меньше частиц. Скорость не меняется.",
   "subtitles.basedefense.weather.thunder": "Раскат грома",
   "subtitles.basedefense.weather.thunder_distant": "Далёкий гром"
 }

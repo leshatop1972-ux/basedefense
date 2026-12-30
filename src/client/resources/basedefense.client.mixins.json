@@ -22,7 +22,9 @@
     "WeatherRendererMixin",
     "WeatherLightmapMixin",
     "WeatherOptionsMixin",
-    "WeatherSoundMixin"
+    "WeatherSoundMixin",
+    "WeatherSkyMixin",
+    "WeatherTerrainMixin"
   ],
   "injectors": {
     "defaultRequire": 1

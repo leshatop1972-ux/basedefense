@@ -22,7 +22,7 @@ final class WeatherAudio {
     private static final Loop[] loops = new Loop[EVENTS.length];
     private static final List<Pending> pending = new ArrayList<>();
     private static float leaves, wood, metal, shelter;
-    private static int roofTick;
+    private static int roofTick, thunderCooldown, thunderDuck;
     private record Pending(Vec3d pos, int ticks, boolean distant) {}
     static void reset() {
         var manager = MinecraftClient.getInstance().getSoundManager();
@@ -30,29 +30,31 @@ final class WeatherAudio {
             if (loops[i]!=null) manager.stop(loops[i]);
             loops[i]=null;
         }
-        pending.clear(); leaves=wood=metal=shelter=0; roofTick=0;
+        pending.clear(); leaves=wood=metal=shelter=0; roofTick=thunderCooldown=thunderDuck=0;
     }
     static void thunder(Vec3d pos, boolean distant) {
         MinecraftClient c = MinecraftClient.getInstance();
         if (c.player == null || !WeatherClient.active() || pending.size() >= 12) return;
         double distance = pos.distanceTo(c.gameRenderer.getCamera().getPos());
         // The real-world distance is compressed to give readable echo across Minecraft's render distances.
-        int delay = (int)Math.min(90, distance / 7.0);
-        pending.add(new Pending(pos,delay,distant || distance > 65));
+        int delay = (int)Math.min(58, distance / 9.0);
+        pending.add(new Pending(pos,delay,distant || distance > 135));
     }
     static void tick(MinecraftClient c) {
         if (c.options.getSoundVolume(SoundCategory.WEATHER)<=0) { if (java.util.Arrays.stream(loops).anyMatch(java.util.Objects::nonNull) || !pending.isEmpty()) reset(); return; }
         if (++roofTick % 8 == 0) scanRoof(c);
-        float r = WeatherClient.localRain(), e=WeatherClient.exposure(), w=WeatherClient.wind();
+        float r = WeatherClient.localRain(), e=WeatherClient.exposure(), w=WeatherClient.wind()*Math.max(0,Math.min(1,r*2));
+        if(thunderCooldown>0) thunderCooldown--;
+        if(thunderDuck>0) thunderDuck--;
         float heavy = Math.max(0,(r-.55f)/.45f);
         float[] targets = {
-                r * (.18f + .47f*e) * (1-.65f*heavy),
+                r*(.14f+.86f*r) * (.16f + .64f*e) * (1-.65f*heavy),
                 heavy * (.10f + .65f*e),
-                w * (.10f + .62f*e),
-                (.14f+ .60f*r)*leaves*(.3f+.7f*w),
-                r * wood * .58f,
-                r * metal * .55f,
-                r * shelter * .46f
+                w * (.05f + .56f*e),
+                r*leaves*(.15f+.60f*w),
+                r*r * wood * .58f,
+                r*r * metal * .55f,
+                r*r * shelter * .46f
         };
         var manager=c.getSoundManager();
         for (int i=0;i<loops.length;i++) {
@@ -60,18 +62,19 @@ final class WeatherAudio {
                 loops[i]=null;
                 if (targets[i]>.015f) { loops[i]=new Loop(EVENTS[i]); manager.play(loops[i]); }
             }
-            if (loops[i]!=null) loops[i].target=targets[i]*(.90f-.29f*heavy);
+            if (loops[i]!=null) loops[i].target=targets[i]*(.90f-.25f*heavy)*(1-.48f*Math.min(1,thunderDuck/35f));
         }
         for (int i=pending.size()-1;i>=0;i--) {
             Pending p=pending.get(i);
             if (p.ticks>0) { pending.set(i,new Pending(p.pos,p.ticks-1,p.distant)); continue; }
             pending.remove(i);
             double distance=p.pos.distanceTo(c.gameRenderer.getCamera().getPos());
-            if (distance>340) continue;
-            float volume=(float)Math.max(.12, .98-distance/350) * (.54f+.46f*e)*.64f;
+            if (distance>340 || thunderCooldown>0) continue;
+            thunderCooldown=145; thunderDuck=125;
+            float volume=(float)(1.24-Math.min(.36,distance/750)) * (.68f+.32f*e);
             Vec3d ear=c.gameRenderer.getCamera().getPos(), dir=p.pos.subtract(ear).normalize();
-            // Spatial source compressed to 8-24 blocks; natural distance attenuation is set above.
-            Vec3d source=ear.add(dir.multiply(Math.min(24,distance*.25)));
+            // Spatial source compressed to 4–8 blocks; natural distance attenuation is set above.
+            Vec3d source=ear.add(dir.multiply(Math.min(8,distance*.08)));
             SoundEvent event=p.distant?WeatherSounds.THUNDER_DISTANT:WeatherSounds.THUNDER;
             manager.play(new PositionedSoundInstance(event,SoundCategory.WEATHER,volume,.94f+c.world.random.nextFloat()*.12f,
                     net.minecraft.util.math.random.Random.create(),source.x,source.y,source.z));
@@ -94,7 +97,7 @@ final class WeatherAudio {
                 break;
             }
             if (roofY>center.getY()+14) s+=1f/9;
-            // Nearby foliage rustles even before rain begins.
+            // Nearby foliage is measured; the audio gain is zero without precipitation.
             if (c.world.getBlockState(new BlockPos(sample.getX(),roofY,sample.getZ())).isIn(BlockTags.LEAVES)) l+=.04f;
         }
         leaves+=(Math.min(1,l)-leaves)*.33f; wood+=(Math.min(1,w)-wood)*.33f;

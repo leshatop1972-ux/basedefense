@@ -28,8 +28,8 @@ public final class Atmosphere extends PersistentState {
     private static final UUID SLOW = UUID.fromString("75dba738-616e-4b85-a946-a918f4c53920");
     private final java.util.Map<ServerPlayerEntity, Vec3d> previousPositions = new java.util.WeakHashMap<>();
     private float rain, wet;
-    private int age, manualTicks, nextThunder = 300;
-    private boolean heavy, wasRain;
+    private int age, manualTicks, nextThunder = 25, stormHold;
+    private boolean heavy, wasRain, wasThunder, stormActive;
     private long seed;
     private WeatherModel.Mode mode = WeatherModel.Mode.AUTO;
 
@@ -37,6 +37,7 @@ public final class Atmosphere extends PersistentState {
         Atmosphere a = new Atmosphere();
         a.rain = WeatherModel.clamp(nbt.getFloat("Rain")); a.wet = WeatherModel.clamp(nbt.getFloat("Wet"));
         a.age = Math.max(0, nbt.getInt("Age")); a.wasRain = nbt.getBoolean("WasRain"); a.heavy = nbt.getBoolean("Heavy");
+        a.stormHold=Math.max(0,nbt.getInt("StormHold")); a.wasThunder=nbt.getBoolean("WasThunder");
         a.seed = nbt.getLong("Seed"); a.manualTicks = Math.max(0, nbt.getInt("ManualTicks"));
         try { a.mode = WeatherModel.Mode.valueOf(nbt.getString("Mode")); } catch (IllegalArgumentException ignored) {}
         if(a.manualTicks==0) a.mode=WeatherModel.Mode.AUTO;
@@ -45,6 +46,7 @@ public final class Atmosphere extends PersistentState {
     @Override public NbtCompound writeNbt(NbtCompound nbt) {
         nbt.putFloat("Rain", rain); nbt.putFloat("Wet", wet); nbt.putInt("Age", age);
         nbt.putBoolean("WasRain", wasRain); nbt.putBoolean("Heavy", heavy);
+        nbt.putInt("StormHold",stormHold); nbt.putBoolean("WasThunder",wasThunder);
         nbt.putLong("Seed", seed); nbt.putInt("ManualTicks", manualTicks); nbt.putString("Mode", mode.name());
         return nbt;
     }
@@ -82,20 +84,28 @@ public final class Atmosphere extends PersistentState {
         if (raining && !wasRain) { age = 0; heavy = world.getRandom().nextFloat() < .24f; }
         wasRain = raining; age = raining ? Math.min(age + 1, 240000) : 0;
         if (manualTicks > 0 && (--manualTicks == 0 || (manualTicks < 11800 && ((mode == WeatherModel.Mode.CLEAR && raining) || (mode != WeatherModel.Mode.CLEAR && mode != WeatherModel.Mode.AUTO && !raining))))) { mode = WeatherModel.Mode.AUTO; manualTicks=0; }
-        float target = WeatherModel.rainTarget(mode, raining, world.isThundering(), heavy, age);
+        boolean thunder=world.isThundering();
+        if(raining && thunder && !wasThunder) stormHold=3000;
+        wasThunder=thunder;
+        if(!raining) stormHold=0;
+        else if(stormHold>0) stormHold--;
+        float target = WeatherModel.rainTarget(mode, raining, thunder || stormHold>0, heavy, age);
         rain = WeatherModel.approach(rain, target, .0025f); wet = WeatherModel.wetness(wet, rain);
         markDirty();
-        if (WeatherModel.storm(rain) > .45f && --nextThunder <= 0) {
-            nextThunder = 220 + world.getRandom().nextInt(360);
+        boolean inStorm=target>=.98f && rain>=.72f;
+        if(inStorm&&!stormActive) nextThunder=18+world.getRandom().nextInt(30);
+        stormActive=inStorm;
+        if (inStorm && --nextThunder <= 0) {
+            nextThunder = 105 + world.getRandom().nextInt(105);
             // Shared, non-damaging atmospheric lightning; no loading chunks or block changes.
             // One storm front per group of nearby players.
             java.util.List<ServerPlayerEntity> unserved = new java.util.ArrayList<>(world.getPlayers());
             while (!unserved.isEmpty()) {
                 ServerPlayerEntity p = unserved.remove(0);
                 double angle = world.getRandom().nextDouble() * Math.PI * 2;
-                double distance = 65 + world.getRandom().nextDouble() * 90;
+                double distance = 72 + world.getRandom().nextDouble() * 78;
                 double x = p.getX() + Math.cos(angle) * distance, z = p.getZ() + Math.sin(angle) * distance;
-                double y = Math.max(p.getY() + 20, 105); long boltSeed = world.getRandom().nextLong();
+                double y = p.getY() + 58 + world.getRandom().nextDouble()*34; long boltSeed = world.getRandom().nextLong();
                 java.util.List<ServerPlayerEntity> group = new java.util.ArrayList<>();
                 group.add(p);
                 unserved.removeIf(other -> { if (other.squaredDistanceTo(p) < 180 * 180) { group.add(other); return true; } return false; });

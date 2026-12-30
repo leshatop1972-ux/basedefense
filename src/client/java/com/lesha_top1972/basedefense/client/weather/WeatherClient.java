@@ -40,7 +40,7 @@ public final class WeatherClient {
             client.execute(() -> {
                 if (client.getNetworkHandler() == handler && active() && client.player != null) {
                     Vec3d pos = new Vec3d(x,y,z);
-                    WeatherGeometry.bolt(pos, seed); WeatherAudio.thunder(pos, true);
+                    WeatherGeometry.bolt(pos, seed); WeatherAudio.thunder(pos, false);
                     flash = Math.max(flash, .65f);
                 }
             });
@@ -53,7 +53,7 @@ public final class WeatherClient {
         WorldRenderEvents.LAST.register(WeatherGeometry::render);
     }
     private static void reset() {
-        WeatherAudio.reset(); WeatherGeometry.reset(); flash = prevFlash = 0;
+        WeatherAudio.reset(); WeatherGeometry.reset(); WeatherSky.reset(); flash = prevFlash = 0;
         exposure = biomeRain = 1;
     }
     private static void tick(MinecraftClient c) {
@@ -61,8 +61,9 @@ public final class WeatherClient {
         if (!active() || c.player == null) return;
         prevRain = rain; prevWet = wet; prevX = wx; prevZ = wz; prevFlash = flash;
         rain = WeatherModel.approach(rain, targetRain, .012f); wet = WeatherModel.approach(wet, targetWet, .004f);
-        wx += (targetX - wx) * .10f; wz += (targetZ - wz) * .10f;
-        flash *= .72f;
+        wx += (targetX - wx) * .15f; wz += (targetZ - wz) * .15f;
+        if(rain<.055f) wx=wz=0;
+        flash *= .79f;
         flash=Math.max(flash,WeatherGeometry.boltFlash());
         BlockPos pos = BlockPos.ofFloored(c.gameRenderer.getCamera().getPos());
         if (c.world.getTime() % 5 == 0) {
@@ -71,7 +72,7 @@ public final class WeatherClient {
             exposure += (e - exposure) * .40f;
             biomeRain += ((Atmosphere.rainyBiome(c.world,pos) ? 1f : 0) - biomeRain) * .35f;
         }
-        WeatherGeometry.tick(c); WeatherAudio.tick(c);
+        WeatherSky.tick(); WeatherGeometry.tick(c); WeatherAudio.tick(c);
     }
     public static void realThunder(double x,double y,double z) { WeatherAudio.thunder(new Vec3d(x,y,z),false); }
     public static boolean active() {
@@ -81,8 +82,8 @@ public final class WeatherClient {
     public static int quality() {
         if (WeatherOptions.quality == WeatherOptions.Quality.LIGHT) return 0;
         MinecraftClient c = MinecraftClient.getInstance();
-        if (c.options.getParticles().getValue() == ParticlesMode.MINIMAL) return 0;
         if (WeatherOptions.quality == WeatherOptions.Quality.CINEMATIC) return 2;
+        if (c.options.getParticles().getValue() == ParticlesMode.MINIMAL) return 0;
         return c.options.getGraphicsMode().getValue() == GraphicsMode.FAST ? 0 : 1;
     }
     public static float rain(float d) { return active() ? MathHelper.lerp(d,prevRain,rain) : 0; }
@@ -92,6 +93,8 @@ public final class WeatherClient {
     public static float wind() { return (float)Math.sqrt(wx*wx+wz*wz); }
     public static float exposure() { return exposure; }
     public static float localRain() { return rain(1) * biomeRain; }
+    public static float wetLocal(float d) { return wet(d)*biomeRain; }
+    public static float precipitationBiome() { return biomeRain; }
     public static float flash(float d) {
         return active() && !MinecraftClient.getInstance().options.getHideLightningFlashes().getValue() ? MathHelper.lerp(d,prevFlash,flash) : 0;
     }
@@ -100,15 +103,15 @@ public final class WeatherClient {
         float r = mist(d);
         if (r <= 0) return color;
         double grey = color.x*.24+color.y*.56+color.z*.20;
-        Vec3d cold = new Vec3d(grey*.58,grey*.71,grey*.82);
-        Vec3d tinted = color.lerp(cold, r*.75);
-        return tinted.lerp(new Vec3d(.68,.74,.84),flash(d)*.38);
+        Vec3d cold = new Vec3d(grey*.88,grey*.97,grey*1.08);
+        Vec3d tinted = color.lerp(cold, r*.38);
+        return tinted.lerp(new Vec3d(.72,.80,.92),flash(d)*.26);
     }
     public static int lightColor(int abgr, int block, int sky) {
         float r = mist(1);
         if (r <= 0) return abgr;
-        float a = r * (sky / 15f) * (1 - block / 19f) * .30f;
-        float f = flash(1) * (sky / 15f) * .25f;
+        float a = r * (sky / 15f) * (1 - block / 19f) * .13f;
+        float f = flash(1) * (sky / 15f) * .43f;
         int red = MathHelper.clamp((int)((abgr & 255)*(1-a)+255*f),0,255);
         int green = MathHelper.clamp((int)(((abgr>>8)&255)*(1-a*.68f)+255*f),0,255);
         int blue = MathHelper.clamp((int)(((abgr>>16)&255)*(1-a*.35f)+255*f),0,255);

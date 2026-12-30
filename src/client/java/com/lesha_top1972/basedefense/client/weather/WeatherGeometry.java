@@ -2,6 +2,7 @@ package com.lesha_top1972.basedefense.client.weather;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.lesha_top1972.basedefense.weather.Atmosphere;
+import com.lesha_top1972.basedefense.weather.PuddleField;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.*;
@@ -20,9 +21,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Bounded, local rendering. No real puddle blocks or chunk mutation; never loads chunks. */
-final class WeatherGeometry {
-    private record Column(int x,int y,int z, float brightness, boolean flat, boolean leaves, boolean water, boolean grass, int foliage, int edgeY, long seed) {}
-    private record Bolt(Vec3d pos,long seed,int age) {}
+public final class WeatherGeometry {
+    private record Column(int x,int y,int z, float brightness, boolean flat, boolean leaves, boolean water, boolean grass, int foliage, int edgeY, long seed,PuddleField.Patch patch) {}
+    private record Segment(Vec3d a,Vec3d b,double width) {}
+    private record Bolt(List<Segment> segments,int age) {}
     private record Leaf(Vec3d prev,Vec3d pos,int age,float rotation,int rgb,float size) {}
     private static final List<Leaf> leaves=new ArrayList<>();
     private static final List<Column> columns=new ArrayList<>();
@@ -33,7 +35,41 @@ final class WeatherGeometry {
     private static int gridX,gridZ,gridSize;
     private static final java.util.Random rng=new java.util.Random(912747);
     static void reset() { columns.clear(); bolts.clear(); leaves.clear(); grid=new Column[0];gridSize=0; lastX=lastZ=Integer.MIN_VALUE; lastQuality=-1; ticks=0; }
-    static void bolt(Vec3d p,long seed) { if(bolts.size()<8) bolts.add(new Bolt(p,seed,0)); }
+    static void bolt(Vec3d p,long seed) {
+        if(bolts.size()>=5) return;
+        java.util.Random rnd=new java.util.Random(seed);
+        List<Segment> segments=new ArrayList<>();
+        double yaw=rnd.nextDouble()*Math.PI*2;
+        Vec3d axis=new Vec3d(Math.cos(yaw),0,Math.sin(yaw));
+        Vec3d side=new Vec3d(-axis.z,0,axis.x);
+        Vec3d node=p.subtract(axis.multiply(105)).add(0,22,0);
+        // Broad cloud-to-cloud crawler, with several independent downward forks.
+        for(int i=0;i<15;i++) {
+            Vec3d next=node.add(axis.multiply(12+rnd.nextDouble()*7)).add(side.multiply((rnd.nextDouble()-.5)*23)).add(0,(rnd.nextDouble()-.5)*15,0);
+            jagged(segments,node,next,1.02,rnd,2);
+            if(i==2||i==5||i==8||i==11||i==13) {
+                Vec3d q=next;
+                int steps=4+rnd.nextInt(4);
+                double sign=(i%2==0?1:-1);
+                for(int j=0;j<steps;j++) {
+                    Vec3d n=q.add(side.multiply(sign*(6+rnd.nextDouble()*17))).add(axis.multiply((rnd.nextDouble()-.4)*12)).add(0,-(8+rnd.nextDouble()*15),0);
+                    jagged(segments,q,n,.65*(1-j/(float)(steps+1)),rnd,1);
+                    if(j==1||j==3) {
+                        Vec3d tip=n.add(side.multiply(sign*(8+rnd.nextDouble()*20))).add(0,-17-rnd.nextDouble()*15,0);
+                        jagged(segments,n,tip,.28,rnd,2);
+                    }
+                    q=n;
+                }
+            }
+            node=next;
+        }
+        bolts.add(new Bolt(List.copyOf(segments),0));
+    }
+    private static void jagged(List<Segment> out,Vec3d a,Vec3d b,double width,java.util.Random r,int depth) {
+        if(depth==0) {out.add(new Segment(a,b,width));return;}
+        Vec3d mid=a.lerp(b,.48).add((r.nextDouble()-.5)*4.5,(r.nextDouble()-.5)*3.0,(r.nextDouble()-.5)*4.5);
+        jagged(out,a,mid,width,r,depth-1);jagged(out,mid,b,width,r,depth-1);
+    }
     private static long hash(int x,int z) { long h=x*0x632BE59BD9B4E019L ^ z*0x9E3779B97F4A7C15L; h^=h>>>30;h*=0xBF58476D1CE4E5B9L;return h^(h>>>27); }
     private static float unit(long h,int shift) { return ((h>>>shift)&65535)/65535f; }
     static void tick(MinecraftClient c) {
@@ -41,10 +77,11 @@ final class WeatherGeometry {
         if (!WeatherClient.active()) { reset(); return; }
         for(int i=bolts.size()-1;i>=0;i--) {
             Bolt bolt=bolts.get(i);
-            if(bolt.age>=9) bolts.remove(i); else bolts.set(i,new Bolt(bolt.pos,bolt.seed,bolt.age+1));
+            if(bolt.age>=34) bolts.remove(i); else bolts.set(i,new Bolt(bolt.segments,bolt.age+1));
         }
         Vec3d camera=c.gameRenderer.getCamera().getPos();
         int cx=MathHelper.floor(camera.x),cz=MathHelper.floor(camera.z),q=WeatherClient.quality();
+        if (rainInactive() && leaves.isEmpty()) { columns.clear(); grid=new Column[0];gridSize=0;lastX=Integer.MIN_VALUE; return; }
         if (Math.abs((long)cx-lastX)>3 || Math.abs((long)cz-lastZ)>3 || q!=lastQuality || ticks%20==0) {
             rebuild(c.world,cx,cz,q); lastX=cx;lastZ=cz;lastQuality=q;
         }
@@ -59,12 +96,12 @@ final class WeatherGeometry {
             else leaves.set(i,new Leaf(old,next,leaf.age+1,leaf.rotation+.10f,leaf.rgb,leaf.size));
         }
         if(columns.isEmpty()) return;
-        int trials=q==0?8:q==1?18:30;
+        int trials=Math.max(2,(int)((q==0?8:q==1?18:30)*Math.max(.20f,rain)));
         for(int i=0;i<trials;i++) {
             Column col=columns.get(rng.nextInt(columns.size()));
             if(Math.abs(col.y-camera.y)>14 || Math.hypot(col.x-camera.x,col.z-camera.z)>14) continue;
             double x=col.x+.12+rng.nextDouble()*.76,z=col.z+.12+rng.nextDouble()*.76;
-            if (rain>.08 && rng.nextFloat()<rain*.9 && (col.flat || col.water)) {
+            if (rain>.07 && rng.nextFloat()<rain*rain*.92 && (col.flat || col.water)) {
                 c.world.addParticle(ParticleTypes.RAIN,x,col.y+.045,z,0,0,0);
                 if (q>0 && rain>.65 && rng.nextBoolean()) c.world.addParticle(ParticleTypes.SPLASH,x,col.y+.07,z,WeatherClient.windX(1)*.09,.12,WeatherClient.windZ(1)*.09);
             }
@@ -80,6 +117,7 @@ final class WeatherGeometry {
         }
     }
 
+    private static boolean rainInactive() { return WeatherClient.rain(1)<.04f&&WeatherClient.wet(1)<.045f; }
     private static void rebuild(ClientWorld w,int cx,int cz,int q) {
         columns.clear();
         int radius=q==0?10:q==1?15:20;
@@ -106,7 +144,7 @@ final class WeatherGeometry {
                 int dx=(seed&1)==0?1:-1;
                 if(w.isChunkLoaded((x+dx)>>4,z>>4)) edgeY=w.getTopY(Heightmap.Type.MOTION_BLOCKING,x+dx,z);
             }
-            Column col=new Column(x,y,z,MathHelper.clamp(lum,.16f,1),flat,leaves,water,grass,foliage,edgeY,seed);
+            Column col=new Column(x,y,z,MathHelper.clamp(lum,.16f,1),flat,leaves,water,grass,foliage,edgeY,seed,flat?PuddleField.at(x,z):null);
             columns.add(col); grid[(x-gridX)*gridSize+z-gridZ]=col;
         }
     }
@@ -128,8 +166,8 @@ final class WeatherGeometry {
             if(wet>.05) for(Column col:columns) {
                 double dx=col.x+.5-cam.x,dz=col.z+.5-cam.z;
                 float dist=(float)Math.sqrt(dx*dx+dz*dz);
-                if(col.flat && dist<(quality==0?10:quality==1?14:18) && Math.abs(col.y-cam.y)<12)
-                    puddle(b,mat,cam,col,time,wet,rain,dist,quality);
+                if((quality==0 || WetShader.program==null) && puddleAllowed(col,wet) && dist<(quality==0?10:quality==1?14:18) && Math.abs(col.y-cam.y)<12)
+                    puddle(b,mat,cam,col,wet,dist);
             }
             if(rain>.08) for(Column col:columns) {
                 float dx=(float)(col.x+.5-cam.x),dz=(float)(col.z+.5-cam.z);
@@ -140,9 +178,10 @@ final class WeatherGeometry {
                 for(int i=0;i<count;i++) {
                     long h=col.seed+i*0x9E3779B97F4A7C15L;
                     float gate=unit(h,9);
-                    if(gate>rain+.16f) continue;
-                    float len=.30f+unit(h,26)*.82f+rain*.62f;
-                    float speed=.53f+unit(h,42)*.42f+rain*.26f;
+                    float density=MathHelper.clamp((rain-.045f)/.955f,0,1);
+                    if(gate>density*density*.86f+density*.07f) continue;
+                    float len=.15f+unit(h,26)*(.24f+rain*.68f)+rain*.36f;
+                    float speed=.34f+unit(h,42)*.42f+rain*.38f;
                     float cycle=19+unit(h,0)*5;
                     float fall=(time*speed+unit(h,16)*cycle)%cycle;
                     float y=(float)(cam.y+11)-fall;
@@ -151,31 +190,28 @@ final class WeatherGeometry {
                     Column surface=surface(x,z);
                     if(surface==null || y<Math.max(surface.y,cam.y-9) || y>cam.y+10) continue;
                     double tiltX=WeatherClient.windX(d)*len*.63,tiltZ=WeatherClient.windZ(d)*len*.63;
-                    double width=(.009+unit(h,22)*.014)*(1+dist*.045);
-                    float alpha=(.16f+.35f*rain)*(.36f+.64f*fade)*col.brightness;
+                    double width=(.0035+unit(h,22)*.0055+rain*.0035)*(1+dist*.023);
+                    float alpha=(.085f+.25f*rain)*(.39f+.61f*fade)*col.brightness;
                     streak(b,mat,cam,x,y,z,x-tiltX,y+len,z-tiltZ,width,dx,dz,.68f,.78f,.86f,alpha);
                 }
             }
             for(Leaf leaf:leaves) leaf(b,mat,cam,leaf,d);
-            if(quality>0 && WeatherClient.wind()>.30) grass(b,mat,cam,time,d);
+            if(quality>0 && !TerrainWeatherShader.available() && WeatherClient.wind()>.30) grass(b,mat,cam,time,d);
             if(quality>0 && rain>.24f) runoff(b,mat,cam,time,rain);
-            if(!MinecraftClient.getInstance().options.getHideLightningFlashes().getValue()) for(Bolt bolt:bolts) drawBolt(b,mat,cam,bolt,d);
             BufferRenderer.drawWithGlobalProgram(b.end());
-            if (quality==2 && WetShader.program!=null && wet>.12f) {
+            if (quality>0 && WetShader.program!=null && wet>.42f) {
                 RenderSystem.setShader(()->WetShader.program);
+                WetShader.update(d,rain);
                 b.begin(VertexFormat.DrawMode.QUADS,VertexFormats.POSITION_COLOR_TEXTURE);
                 for(Column col:columns) {
                     double dist=Math.hypot(col.x+.5-cam.x,col.z+.5-cam.z);
-                    if(!col.flat || dist>17 || Math.abs(col.y-cam.y)>10) continue;
-                    float fill=MathHelper.clamp((wet-(.20f+unit(col.seed,10)*.58f))*3.8f,0,1);
-                    if(fill<.02f) continue;
-                    float rx=(.23f+unit(col.seed,27)*.24f)*(.45f+.55f*fill), rz=(.20f+unit(col.seed,45)*.28f)*(.45f+.55f*fill);
-                    float x=(float)(col.x+.5-cam.x), y=(float)(col.y+.015-cam.y),z=(float)(col.z+.5-cam.z);
-                    float a=fill*.43f*(1-(float)dist/22), l=col.brightness;
-                    b.vertex(mat,x-rx,y,z-rz).color(.28f*l,.37f*l,.45f*l,a).texture(0,0).next();
-                    b.vertex(mat,x+rx,y,z-rz).color(.28f*l,.37f*l,.45f*l,a).texture(1,0).next();
-                    b.vertex(mat,x+rx,y,z+rz).color(.28f*l,.37f*l,.45f*l,a).texture(1,1).next();
-                    b.vertex(mat,x-rx,y,z+rz).color(.28f*l,.37f*l,.45f*l,a).texture(0,1).next();
+                    if(!puddleAllowed(col,wet) || dist>(quality==1?14:19) || Math.abs(col.y-cam.y)>12) continue;
+                    PuddleField.Patch patch=col.patch;
+                    float fill=patch.fill(wet);
+                    puddleVertex(b,mat,cam,col,patch,col.x,col.z,fill,rain);
+                    puddleVertex(b,mat,cam,col,patch,col.x+1,col.z,fill,rain);
+                    puddleVertex(b,mat,cam,col,patch,col.x+1,col.z+1,fill,rain);
+                    puddleVertex(b,mat,cam,col,patch,col.x,col.z+1,fill,rain);
                 }
                 BufferRenderer.drawWithGlobalProgram(b.end());
             }
@@ -187,37 +223,41 @@ final class WeatherGeometry {
         int ix=MathHelper.floor(x)-gridX,iz=MathHelper.floor(z)-gridZ;
         return ix>=0 && iz>=0 && ix<gridSize && iz<gridSize ? grid[ix*gridSize+iz] : null;
     }
-    private static void puddle(BufferBuilder b,Matrix4f m,Vec3d cam,Column c,float t,float wet,float rain,float dist,int q) {
-        float seed=unit(c.seed,10);
-        float fill=MathHelper.clamp((wet-(.20f+seed*.58f))*3.8f,0,1);
-        if(fill<.02) return;
-        double x=c.x+.5,z=c.z+.5,y=c.y+.008;
-        float a=fill*(.30f+.16f*rain)*MathHelper.clamp(1-dist/22,0,1);
-        float light=c.brightness;
-        float rx=(.23f+unit(c.seed,27)*.24f)*(.45f+.55f*fill),rz=(.20f+unit(c.seed,45)*.28f)*(.45f+.55f*fill);
-        int n=q==0?6:10;
-        for(int i=0;i<n;i++) {
-            double angle=i*Math.PI*2/n,next=(i+1)*Math.PI*2/n;
-            double r1=.83+.17*Math.sin(i*2.73+seed*11),r2=.83+.17*Math.sin((i+1)%n*2.73+seed*11);
-            double ax=x+Math.cos(angle)*rx*r1,az=z+Math.sin(angle)*rz*r1;
-            double bx=x+Math.cos(next)*rx*r2,bz=z+Math.sin(next)*rz*r2;
-            vert(b,m,cam,x,y,z,.19f*light,.28f*light,.34f*light,a);
-            vert(b,m,cam,ax,y,az,.11f*light,.19f*light,.23f*light,a*.52f);
-            vert(b,m,cam,bx,y,bz,.11f*light,.19f*light,.23f*light,a*.52f);
-            vert(b,m,cam,x,y,z,.19f*light,.28f*light,.34f*light,a);
+    private static boolean puddleAllowed(Column c,float wet) {
+        if(c.patch==null||c.patch.fill(wet)<.04f) return false;
+        PuddleField.Patch p=c.patch;
+        // Keep the basin on one exposed, contiguous level; never wet isolated crenellations.
+        Column center=surface(p.x(),p.z());
+        if(center==null||!center.flat||center.y!=c.y) return false;
+        int neighbors=0;
+        for(int x=-1;x<=1;x++) for(int z=-1;z<=1;z++) {
+            if(Math.abs(x)+Math.abs(z)!=1) continue;
+            Column n=surface(c.x+x+.5,c.z+z+.5);
+            if(n!=null&&n.flat&&n.y==c.y) neighbors++;
         }
-        // Thin reflection at grazing angles plus expanding ripples; no expensive scene reflection.
-        float view=(float)Math.abs(cam.y-y)/(dist+1);
-        float sheen=(1-MathHelper.clamp(view,0,1))*a*.90f;
-        double sx=x-rx*.60,ex=x+rx*.63,sz=z+rz*.23;
-        flatQuad(b,m,cam,sx,y+.002,sz,ex,sz+.028,.56f*light,.68f*light,.76f*light,sheen);
-        if(q>0 && rain>.12) {
-            float f=(t*.045f+seed*3)%1;
-            float radius=(.035f+f*.21f)*fill;
-            float alpha=(1-f)*rain*a;
-            for(int i=0;i<8;i++) {
-                double a1=i*Math.PI/4,a2=(i+1)*Math.PI/4;
-                ring(b,m,cam,x,y+.004,z,radius,a1,a2,.012,.62f*light,.74f*light,.84f*light,alpha);
+        if(neighbors<2) return false;
+        for(int i=0;i<=2;i++) for(int j=0;j<=2;j++)
+            if(PuddleField.Patch.edge(p.u(c.x+i*.5,c.z+j*.5),p.v(c.x+i*.5,c.z+j*.5),p.fill(wet))>-.12) return true;
+        return false;
+    }
+    private static void puddleVertex(BufferBuilder b,Matrix4f m,Vec3d cam,Column c,PuddleField.Patch p,double x,double z,float fill,float rain) {
+        double y=c.y+.004,dx=x-cam.x,dz=z-cam.z,dy=y-cam.y;
+        float grazing=(float)(1-Math.abs(dy)/Math.max(.001,Math.sqrt(dx*dx+dz*dz+dy*dy)));
+        b.vertex(m,(float)dx,(float)dy,(float)dz).color(c.brightness,grazing,rain,fill)
+                .texture((float)p.u(x,z),(float)p.v(x,z)).next();
+    }
+    private static void puddle(BufferBuilder b,Matrix4f m,Vec3d cam,Column c,float wet,float dist) {
+        PuddleField.Patch p=c.patch; float fill=p.fill(wet);
+        // Same continuous field in low quality; 4x4 tessellation joins across block edges.
+        int density=4;
+        for(int i=0;i<density;i++) for(int j=0;j<density;j++) {
+            for(int k=0;k<4;k++) {
+                double x=c.x+(i+(k==1||k==2?1:0))/(double)density;
+                double z=c.z+(j+(k>=2?1:0))/(double)density;
+                float edge=(float)PuddleField.Patch.edge(p.u(x,z),p.v(x,z),fill);
+                float a=MathHelper.clamp(edge*8,0,1)*fill*.45f;
+                float l=c.brightness;
+                vert(b,m,cam,x,c.y+.004,z,.27f*l,.36f*l,.43f*l,a);
             }
         }
     }
@@ -273,43 +313,46 @@ final class WeatherGeometry {
     }
     static float boltFlash() {
         float f=0;
-        for(Bolt b:bolts) f=Math.max(f,switch(b.age){case 0,1->.60f;case 3,4->.32f;case 6->.14f;default->0;});
+        for(Bolt b:bolts) f=Math.max(f,lightningPulse(b.age));
         return f;
     }
-    private static void drawBolt(BufferBuilder b,Matrix4f m,Vec3d cam,Bolt bolt,float d) {
-        float a=switch(bolt.age) { case 0,1 -> .85f; case 3,4 -> .48f; case 6 -> .20f; default -> .035f; };
-        java.util.Random r=new java.util.Random(bolt.seed);
-        Vec3d p=bolt.pos.add(0,65,0);
-        for(int i=0;i<11;i++) {
-            Vec3d end=p.add((r.nextDouble()-.5)*9,-6-r.nextDouble()*4,(r.nextDouble()-.5)*7);
-            boltSeg(b,m,cam,p,end,.24,a);
-            if(i==2||i==5) {
-                Vec3d q=end;
-                for(int j=0;j<3;j++){Vec3d next=q.add((r.nextDouble()-.5)*16,-5-r.nextDouble()*6,(r.nextDouble()-.5)*9);boltSeg(b,m,cam,q,next,.10,a*.75f);q=next;}
-            }
-            p=end;
-        }
+    private static float lightningPulse(float age) {
+        // Multiple broad sheet flashes, a sustained crawler and long, low afterglow.
+        float a=(float)(Math.exp(-Math.pow((age-1.5)/1.8,2))*.82+Math.exp(-Math.pow((age-6)/2.1,2))*.56
+                +Math.exp(-Math.pow((age-12)/2.4,2))*.66+Math.exp(-Math.pow((age-20)/3.4,2))*.37);
+        return MathHelper.clamp(a,0,1);
     }
-    private static void boltSeg(BufferBuilder b,Matrix4f m,Vec3d cam,Vec3d p,Vec3d q,double width,float a) {
-        double dx=p.x-cam.x,dz=p.z-cam.z;
-        streak(b,m,cam,p.x,p.y,p.z,q.x,q.y,q.z,width*3,dx,dz,.42f,.62f,1,a*.19f);
-        streak(b,m,cam,p.x,p.y,p.z,q.x,q.y,q.z,width,dx,dz,.86f,.94f,1,a);
+    public static void renderSkyLightning(Matrix4f m,Vec3d cam,float d) {
+        if(bolts.isEmpty()||MinecraftClient.getInstance().options.getHideLightningFlashes().getValue()) return;
+        BufferBuilder b=Tessellator.getInstance().getBuffer();
+        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+        RenderSystem.enableBlend(); RenderSystem.blendFunc(com.mojang.blaze3d.platform.GlStateManager.SrcFactor.SRC_ALPHA,com.mojang.blaze3d.platform.GlStateManager.DstFactor.ONE);
+        b.begin(VertexFormat.DrawMode.QUADS,VertexFormats.POSITION_COLOR);
+        for(Bolt bolt:bolts) {
+            float age=bolt.age+d, pulse=lightningPulse(age), linger=.20f*Math.max(0,1-age/34);
+            for(Segment seg:bolt.segments) {
+                Vec3d a=seg.a.subtract(cam),q=seg.b.subtract(cam);
+                if(a.lengthSquared()<.01||q.lengthSquared()<.01) continue;
+                Vec3d p1=a.normalize().multiply(35),p2=q.normalize().multiply(35);
+                Vec3d tangent=p2.subtract(p1);
+                Vec3d side=tangent.crossProduct(p1).normalize();
+                if(side.lengthSquared()<.01) continue;
+                double width=Math.max(.021,seg.width*35/Math.max(45,a.length())*.42);
+                skyRibbon(b,m,p1,p2,side.multiply(width*5),.22f,.40f,.80f,(pulse+linger)*.13f);
+                skyRibbon(b,m,p1,p2,side.multiply(width*2.1),.52f,.72f,1,(pulse+linger)*.33f);
+                skyRibbon(b,m,p1,p2,side.multiply(width),.87f,.94f,1,Math.min(1,.18f+1.75f*pulse)*Math.max(.15f,1-age/37));
+            }
+        }
+        BufferRenderer.drawWithGlobalProgram(b.end());RenderSystem.defaultBlendFunc();
+    }
+    private static void skyRibbon(BufferBuilder b,Matrix4f m,Vec3d a,Vec3d q,Vec3d side,float r,float g,float bl,float alpha) {
+        for(Vec3d v:new Vec3d[]{a.add(side),a.subtract(side),q.subtract(side),q.add(side)})
+            b.vertex(m,(float)v.x,(float)v.y,(float)v.z).color(r,g,bl,MathHelper.clamp(alpha,0,1)).next();
     }
     private static void streak(BufferBuilder b,Matrix4f m,Vec3d cam,double x,double y,double z,double tx,double ty,double tz,double width,double dx,double dz,float r,float g,float bl,float a) {
         double n=Math.max(.01,Math.hypot(dx,dz)),ox=dz/n*width,oz=-dx/n*width;
         vert(b,m,cam,x-ox,y,z-oz,r,g,bl,a*.5f); vert(b,m,cam,x+ox,y,z+oz,r,g,bl,a);
         vert(b,m,cam,tx+ox,ty,tz+oz,r,g,bl,a*.33f);vert(b,m,cam,tx-ox,ty,tz-oz,r,g,bl,0);
-    }
-    private static void ring(BufferBuilder b,Matrix4f m,Vec3d c,double x,double y,double z,float r,double a,double t,double width,float red,float green,float blue,float alpha) {
-        double inner=Math.max(0,r-width);
-        vert(b,m,c,x+Math.cos(a)*r,y,z+Math.sin(a)*r,red,green,blue,alpha);
-        vert(b,m,c,x+Math.cos(t)*r,y,z+Math.sin(t)*r,red,green,blue,alpha);
-        vert(b,m,c,x+Math.cos(t)*inner,y,z+Math.sin(t)*inner,red,green,blue,0);
-        vert(b,m,c,x+Math.cos(a)*inner,y,z+Math.sin(a)*inner,red,green,blue,0);
-    }
-    private static void flatQuad(BufferBuilder b,Matrix4f m,Vec3d c,double x,double y,double z,double ex,double ez,float r,float g,float bl,float a) {
-        vert(b,m,c,x,y,z,r,g,bl,0);vert(b,m,c,ex,y,z,r,g,bl,a);
-        vert(b,m,c,ex,y,ez,r,g,bl,a);vert(b,m,c,x,y,ez,r,g,bl,0);
     }
     private static void vert(BufferBuilder b,Matrix4f m,Vec3d c,double x,double y,double z,float r,float g,float bl,float a) {
         b.vertex(m,(float)(x-c.x),(float)(y-c.y),(float)(z-c.z)).color(MathHelper.clamp(r,0,1),MathHelper.clamp(g,0,1),MathHelper.clamp(bl,0,1),MathHelper.clamp(a,0,1)).next();
