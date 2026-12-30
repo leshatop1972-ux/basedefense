@@ -12,6 +12,7 @@ final class WetShader {
         if (FabricLoader.getInstance().isModLoaded("iris") || FabricLoader.getInstance().isModLoaded("optifabric")) return;
         CoreShaderRegistrationCallback.EVENT.register(ctx -> {
             ctx.register(new Identifier("basedefense","weather_wet"),VertexFormats.POSITION_COLOR_TEXTURE,p->program=p);
+            ctx.register(new Identifier("basedefense","weather_clouds"),VertexFormats.POSITION_COLOR,WeatherSky::registerCloud);
             ctx.register(new Identifier("basedefense","weather_sky"),VertexFormats.POSITION_COLOR,p->WeatherSky.program=p);
             ctx.register(new Identifier("basedefense","weather_fog"),VertexFormats.POSITION_TEXTURE,p->FogPass.program=p);
             ctx.register(new Identifier("basedefense","weather_fog_composite"),VertexFormats.POSITION_TEXTURE,p->FogPass.composite=p);

@@ -14,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class WeatherSkyMixin {
     @Inject(method="renderSky(Lnet/minecraft/client/util/math/MatrixStack;Lorg/joml/Matrix4f;FLnet/minecraft/client/render/Camera;ZLjava/lang/Runnable;)V",at=@At("TAIL"))
     private void basedefense$cloudFront(MatrixStack stack,Matrix4f projection,float d,Camera camera,boolean thickFog,Runnable fog,CallbackInfo ci) {
+        WeatherSky.startFrame();
         if(!thickFog) WeatherSky.render(stack,camera,d);
     }
     @Inject(method="renderClouds(Lnet/minecraft/client/util/math/MatrixStack;Lorg/joml/Matrix4f;FDDD)V",at=@At("HEAD"),cancellable=true)

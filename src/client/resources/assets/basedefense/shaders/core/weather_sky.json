@@ -10,7 +10,11 @@
     "Position",
     "Color"
   ],
-  "samplers": [],
+  "samplers": [
+    {
+      "name": "Sampler0"
+    }
+  ],
   "uniforms": [
     {
       "name": "ModelViewMat",
@@ -100,23 +104,6 @@
       ]
     },
     {
-      "name": "Drift",
-      "type": "float",
-      "count": 2,
-      "values": [
-        0,
-        0
-      ]
-    },
-    {
-      "name": "Detail",
-      "type": "float",
-      "count": 1,
-      "values": [
-        1
-      ]
-    },
-    {
       "name": "Horizon",
       "type": "float",
       "count": 3,
@@ -169,10 +156,19 @@
       ]
     },
     {
-      "name": "Clouds",
+      "name": "CloudLayer",
       "type": "float",
       "count": 1,
       "values": [
+        0
+      ]
+    },
+    {
+      "name": "TargetSize",
+      "type": "float",
+      "count": 2,
+      "values": [
+        1,
         1
       ]
     }
