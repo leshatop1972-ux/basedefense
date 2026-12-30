@@ -6,6 +6,17 @@ import static com.lesha_top1972.basedefense.client.skill.TigerCamera.ease;
 /** ARGB at the rim, transparent inner stop and full-frame tint, in draw order. */
 public record CombatShade(int divisor,int rim,int inner,int tint) {
     private static final int[] RUSH={17,48,72}, HEAVY={0,3,4};
+    public static CombatShade storm(float t,float strength){
+        float hold=ease(t/15)-ease((t-96)/18);
+        float focus=ease((t-78)/15)-ease((t-94)/5);
+        float hit=0;
+        for(int i=0;i<3;i++){
+            float d=t-com.lesha_top1972.basedefense.skill.SkillTimeline.STORM.hit(i);
+            hit+=(.62f+.19f*i)*(ease((d+4)/4)-ease(d/5));
+        }
+        return new CombatShade(3,((int)((78*hold+82*focus+49*hit)*strength)<<24)|0x071335,
+                0x000a2242,((int)((27*hit+13*focus)*strength)<<24)|0x071941);
+    }
     public static CombatShade ring(float t){
         float weight=0;
         for(int i=0;i<3;i++){

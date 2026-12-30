@@ -37,7 +37,9 @@ public final class SpearRender {
         var mesh=new Mesh(buffers.getBuffer(RenderLayer.getEntityCutoutNoCull(WHITE)),m.peek().getPositionMatrix(),m.peek().getNormalMatrix(),light,overlay);
         mesh.build();
         m.pop();
-        if(st.stage>=0)wind(m,buffers,st);
+        float storm=com.lesha_top1972.basedefense.client.skill.SkillClient.stormAge(p.getId());
+        if(storm>=0 && !p.isInvisible())StormFx.storm(p,st.rig,storm);
+        else if(st.stage>=0)wind(m,buffers,st);
         m.pop();
         return true;
     }

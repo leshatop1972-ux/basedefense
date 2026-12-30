@@ -3,6 +3,7 @@ package com.lesha_top1972.basedefense.skill;
 /** Shared clip markers, in server ticks. One immutable definition per action.
  * Each cast owns its own cursor. Client scrubbing never dispatches hits. */
 public final class SkillTimeline {
+    public static final SkillTimeline STORM = new SkillTimeline(120,18,60,94);
     public static final SkillTimeline RING = new SkillTimeline(86, 20, 44, 64);
     public static final SkillTimeline COUNTER = new SkillTimeline(36, 17);
     private final int duration;

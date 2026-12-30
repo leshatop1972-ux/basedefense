@@ -77,12 +77,13 @@ def check(skill):
     tiger = skill=="strength"
     spear = skill=="spear"
     ring = skill=="metal_ring"
+    storm = skill=="storm_wing"
     rift = skill=="space_rift"
     hits = take["hits"]
     assert take["skill"]==skill and take["fps"]==60
-    assert len(frames)==(394 if spear else 259 if ring else 532 if tiger else 313 if rift else 256)
-    assert hits==([12,36,72,114,162,198,222,258,300,348] if spear else [60,132,192] if ring else [144,186,222,312,441] if tiger else [204] if rift else [51,69,87,105,123,144,162,180,198,216])
-    parts = ("body","head","spear") if spear else ("body","head","hammer") if ring else ("body","head","cleaver") if tiger else ("body","head","katana","saya")
+    assert len(frames)==(361 if storm else 394 if spear else 259 if ring else 532 if tiger else 313 if rift else 256)
+    assert hits==([54,180,282] if storm else [12,36,72,114,162,198,222,258,300,348] if spear else [60,132,192] if ring else [144,186,222,312,441] if tiger else [204] if rift else [51,69,87,105,123,144,162,180,198,216])
+    parts = ("body","head","spear") if spear or storm else ("body","head","hammer") if ring else ("body","head","cleaver") if tiger else ("body","head","katana","saya")
     for i,row in enumerate(frames):
         assert all(math.isfinite(x) for v in row.values() for x in (v if isinstance(v,list) else [v]))
         for part in parts:
@@ -91,6 +92,12 @@ def check(skill):
             p = row[hand]
             assert math.dist(p[:3],p[3:6])>3 and math.dist(p[3:6],p[6:9])>4
         x,z,yaw = row["root"]
+        if storm:
+            assert 0<=yaw<=180 and 0<=row["lift"]<=1.13
+            if i in hits: assert z>take["target"]
+            if i==hits[1]: assert row["lift"]>.8
+            if i==hits[2]: assert row["tip"][1]<take["target"]
+            continue
         if spear:
             assert x==0 and z==0 and 0<=row["lift"]<=1.05
             if i in hits: assert row["lift"]==0
@@ -133,7 +140,7 @@ def check(skill):
             buf = file.read(n*64)
             assert len(buf)==n*64
             for color,*coords in struct.iter_unpack(">I3f",buf):
-                if not tiger and not ring and not spear and len(counts)<=start:
+                if not tiger and not ring and not spear and not storm and len(counts)<=start:
                     assert (23 if rift else 28)<=len(counts)-1<=(62 if rift else 50) and abs(coords[1])<2.4
                 assert (tiger or color>>24) and all(abs(c)<50 for c in coords)
         assert not file.read(1)
@@ -141,6 +148,9 @@ def check(skill):
     if tiger:
         assert counts[hits[-1]+36]>0 and not any(counts[hits[-1]+45:])
         assert frames[hits[1]]["root"][0]<frames[hits[2]]["root"][0]
+    elif storm:
+        assert not any(counts[:6]) and counts[156]>0 and counts[288]>counts[276]
+        assert not any(counts[348:])
     elif spear:
         assert not any(counts[:hits[0]]) and not any(counts[hits[-1]+39:])
         assert counts[hits[9]]>counts[hits[0]]
@@ -170,19 +180,19 @@ def check(skill):
     for i,row in enumerate(measures):
         assert int(row["frame"])==i and math.isfinite(float(row["tip_speed"]))
         assert all(0<=float(row[k])<=1 for k in ("Action","Side","Reverse","Overhead"))
-    windows=([(f"Удар {j+1}",f-5,f+5) for j,f in enumerate(hits)] if tiger or ring or spear else [("Проход",63,71),("Подъём",72,134),("Ножны",135,204)] if rift else [
+    windows=([(f"Удар {j+1}",f-5,f+5) for j,f in enumerate(hits)] if tiger or ring or spear or storm else [("Проход",63,71),("Подъём",72,134),("Ножны",135,204)] if rift else [
         ("Рывок",start-3,start+4),("Верхняя стойка",hits[1],hits[4]),
         ("Возврат",back-3,back+7),("Боковая стойка",hits[6],hits[9])])
     visibility(measures,windows)
     fits=json.loads((out/"fittings.json").read_text())
-    assert set(fits)==({"spear"} if spear else {"hammer"} if ring else {"cleaver","drum"} if tiger else {"katana","saya"})
+    assert set(fits)==({"spear"} if spear or storm else {"hammer"} if ring else {"cleaver","drum"} if tiger else {"katana","saya"})
     assert all(len(v)>0 and len(v)%4==0 for v in fits.values())
     assert (out/(skill+".blend")).stat().st_size>0
     print(skill,"OK",len(frames),"samples,",sum(counts),"quads")
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--skill",choices=["severance","strength","space_rift","metal_ring","spear","all"],default="severance")
+    parser.add_argument("--skill",choices=["severance","strength","space_rift","metal_ring","spear","storm_wing","all"],default="severance")
     args=parser.parse_args()
-    for skill in (["severance","strength","space_rift","metal_ring","spear"] if args.skill=="all" else [args.skill]):
+    for skill in (["severance","strength","space_rift","metal_ring","spear","storm_wing"] if args.skill=="all" else [args.skill]):
         check(skill)

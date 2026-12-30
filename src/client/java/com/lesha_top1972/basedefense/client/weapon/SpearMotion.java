@@ -250,15 +250,17 @@ final class SpearMotion {
         Rig r=solve(v,hip,depth,armor);
         float free=release(stage,time);
         if(free<=0)return r;
-        Rig pose=flourish(r,free,0,v[10]);
-        if(stage==5 || stage==7){
-            // Throw the open arm back for balance on the single-handed drive.
-            Vector3f counter=r.chest.transform(new Vector3f(2,4,6.8f)).add(r.left);
-            float u=smooth(free);
-            Vector3f side=r.chest.transform(new Vector3f(1,0,0));
-            pose.lead.set(r.lead).lerp(counter,u).fma(16*u*(1-u),side);
-            limit(pose.lead,r.left);
-        }
+        return stage==5 || stage==7 ? drive(r,free,v[10]) : flourish(r,free,0,v[10]);
+    }
+
+    static Rig drive(Rig r,float free,float grip){
+        Rig pose=flourish(r,free,0,grip);
+        // Throw the open arm back for balance on the single-handed drive.
+        Vector3f counter=r.chest.transform(new Vector3f(2,4,6.8f)).add(r.left);
+        float u=smooth(free);
+        Vector3f side=r.chest.transform(new Vector3f(1,0,0));
+        pose.lead.set(r.lead).lerp(counter,u).fma(16*u*(1-u),side);
+        limit(pose.lead,r.left);
         return pose;
     }
     private static void limit(Vector3f p,Vector3f center){

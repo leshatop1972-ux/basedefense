@@ -13,6 +13,61 @@ import static com.lesha_top1972.basedefense.client.weapon.KatanaMotion.*;
 
 /** Two buffered chains in place with the shoulder camera and ideal, stationary contacts. */
 final class SpearStage {
+    private static Vec3d position(double gap,float t){
+        double run=Math.min(2.91,Math.max(0,gap-1.45));
+        double z=Math.min(run,Math.max(0,t-14)*.97);
+        z+=(gap+2.082-run)*smooth(t-17)-.172*smooth(t-54);
+        return new Vec3d(0,0,z);
+    }
+
+    static void storm(Path out,double gap,boolean armor,int side,int sub)throws Exception{
+        var mesh=new Fittings();
+        new SpearRender.Mesh(mesh,new org.joml.Matrix4f(),new org.joml.Matrix3f(),0,0).build();
+        Files.writeString(out.resolveSibling("fittings.json"),new Gson().toJson(Map.of("spear",mesh.rows)));
+        var frames=new ArrayList<Map<String,Object>>();
+        var hits=new ArrayList<Integer>();
+        var timeline=com.lesha_top1972.basedefense.skill.SkillTimeline.STORM;
+        for(int j=0;j<timeline.count();j++)hits.add(sub*timeline.hit(j));
+        Vec3d foe=new Vec3d(0,0,gap);
+        try(var stream=new QuadStream(out.resolveSibling("impact.bin"))){
+            var brush=new ImpactTrack(stream);
+            for(int f=0;f<=timeline.duration()*sub;f++){
+                float t=f/(float)sub;
+                float yaw=com.lesha_top1972.basedefense.skill.StormWing.pivot(t),lift=StormMotion.lift(t);
+                var pos=position(gap,t);
+                var v=StormMotion.pose(t);
+                var legs=step(v[12],1,0,1,false);
+                float hip=12+legs.drop();
+                var r=StormMotion.rig(v,hip,0,armor?.55f:0,t);
+                var row=new LinkedHashMap<String,Object>();
+                row.put("root",new double[]{0,pos.z,yaw});
+                row.put("lift",lift);
+                row.put("camera",StageAccess.storm(t,pos,position(gap,t-3),foe,side,yaw));
+                row.put("shade",com.lesha_top1972.basedefense.client.skill.CombatShade.storm(t,1).channels());
+                row.put("body",poseAt(r.neck(),r.chest().getNormalizedRotation(new Quaternionf())));
+                float glance=37*pulse(t,20,24,34)-25*pulse(t,34,40,47);
+                row.put("head",poseAt(r.neck(),new Quaternionf().rotateY(Math.max(v[1]-83,Math.min(glance,v[1]+83))*DEG)
+                        .rotateX((v[2]*.23f+21*lift)*DEG)));
+                row.put("spear",poseAt(r.butt(),r.rotation()));
+                float elbow=Math.max(-.2f,Math.min(.45f,v[8]/80));
+                row.put("right",StageAccess.arm(r.chest(),r.right(),r.rear(),-1,v[11]*.0017f,elbow));
+                row.put("left",StageAccess.arm(r.chest(),r.left(),r.lead(),1,-v[11]*.00102f,.46f*StormMotion.release(t)-.25f*elbow));
+                row.put("legs",new float[]{hip,legs.angle(),legs.roll(),1-lift*.85f});
+                row.put("heel",v[13]);
+                row.put("scissor",.38f*pulse(t,41,48,54)-.32f*pulse(t,55,61,69));
+                var feet=pos.add(0,lift,0);
+                var tip=StormFx.stormPoint(r.point(SpearMotion.LENGTH),feet,yaw);
+                row.put("tip",new double[]{tip.x,tip.z,tip.y});
+                brush.wind(feet,Vec3d.fromPolar(0,yaw),tip,t);
+                if(t>=18 && t<30)brush.wake(position(gap,17),position(gap,18),t-18);
+                for(int k=0;k<3;k++)brush.impact(foe.add(0,.9,0),new Vec3d(0,0,k==0?1:-1),k,t-timeline.hit(k));
+                stream.flushFrame();
+                frames.add(row);
+            }
+        }
+        Files.writeString(out,new Gson().toJson(new Export.Take("storm_wing",sub*20,gap,armor,1,hits,frames)));
+    }
+
     static void export(Path out,double gap,boolean armor,int side,int sub)throws Exception{
         var mesh=new Fittings();
         new SpearRender.Mesh(mesh,new org.joml.Matrix4f(),new org.joml.Matrix3f(),0,0).build();

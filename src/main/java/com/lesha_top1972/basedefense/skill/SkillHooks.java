@@ -54,6 +54,7 @@ public final class SkillHooks {
         // Only the committed strike and its tremor burst can resolve through a new daze.
         Skills.Active cast = Skills.active(attacker);
         if (cast == null) return true;
+        if (cast.storm != null) return !cast.storm.striking;
         if (cast.ring != null) return !cast.ring.striking;
         if (cast.slice != null) return !cast.slice.striking;
         return cast.test == null || !cast.test.striking;

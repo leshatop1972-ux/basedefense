@@ -20,7 +20,7 @@ public final class CombatScreen extends Screen {
     private static final int INK=0xff111419, BASE=0xff1c2026, RULE=0xff41464c,
             PAPER=0xfff1eee5, MUTED=0xffb4bbc1, GOLD=0xffffbc63, RED=0xffff806a;
     private static final String[] RANK={"—","I","II","III","IV"};
-    private static final String[] NAMES={"Блок","Блок-Тремор","Проверка на прочность","Разрезание","Разлом пространства","Металлический звон"};
+    private static final String[] NAMES={"Блок","Блок-Тремор","Проверка на прочность","Разрезание","Разлом пространства","Металлический звон","Крыло бури"};
     private static final Identifier MARKS = new Identifier("basedefense","textures/fx/status_marks.png");
     private static final String PROVOKE="Провокация тремора расходует 10 Тремора, оглушает на 6 с и наносит 1 урона за каждую единицу Тремора-ожога.";
     private record Book(UUID token, Hand hand, String key, Skill first, Skill second) {}
@@ -94,7 +94,7 @@ public final class CombatScreen extends Screen {
     }
     private static int rank(Skill skill) { return SkillClient.levels[skill.ordinal()]; }
     private static int tint(Skill skill) {
-        return switch(skill) { case BLOCK -> GOLD; case BLOCK_TREMOR -> RED; case STRENGTH_TEST -> 0xffff9448; case SEVERANCE -> 0xffe47a35; case METAL_RING, SPACE_RIFT -> 0xff77caff; };
+        return switch(skill) { case BLOCK -> GOLD; case BLOCK_TREMOR -> RED; case STRENGTH_TEST -> 0xffff9448; case SEVERANCE -> 0xffe47a35; case STORM_WING, METAL_RING, SPACE_RIFT -> 0xff77caff; };
     }
     private static void icon(DrawContext d,Skill skill,int x,int y,int size) {
         d.drawTexture(new Identifier("basedefense","textures/gui/skill/"+skill.id+".png"),
@@ -183,18 +183,18 @@ public final class CombatScreen extends Screen {
         } else {
             label(d,slot<3?"БОЕВЫЕ НАВЫКИ":"ПАССИВНЫЕ НАВЫКИ",24,46,GOLD);
             right(d,"СЛОТ "+(slot+1),230,46,MUTED);
-            int y=65;
+            int y=65, pitch=listPitch();
             for (Skill skill:Skill.values()) {
                 if (!listed(skill)) continue;
-                boolean hover=over(22,y,212,29);
+                boolean hover=over(22,y,212,pitch-2);
                 if (focus==null) focus=skill;
-                d.fill(22,y,234,y+29,hover?RULE:INK);
-                if (focus==skill) d.fill(22,y,24,y+29,tint(skill));
-                icon(d,skill,28,y+1,27);
-                label(d,NAMES[skill.ordinal()],71,y+4,PAPER);
+                d.fill(22,y,234,y+pitch-2,hover?RULE:INK);
+                if (focus==skill) d.fill(22,y,24,y+pitch-2,tint(skill));
+                icon(d,skill,28,y+1,pitch-4);
+                label(d,NAMES[skill.ordinal()],71,y+3,PAPER);
                 int pos=java.util.Arrays.asList(SkillClient.SLOTS).indexOf(skill.id);
-                label(d,"Ур. "+RANK[rank(skill)]+(pos<0?"":"    В слоте "+(pos+1)),71,y+17,tint(skill));
-                y+=31;
+                label(d,"Ур. "+RANK[rank(skill)]+(pos<0?"":"    В слоте "+(pos+1)),71,y+pitch-13,tint(skill));
+                y+=pitch;
             }
             if (y==65) center(d,"Нет изученных навыков",128,139,MUTED);
             label(d,"<   Назад",24,263,over(20,252,95,28)?GOLD:PAPER);
@@ -205,6 +205,12 @@ public final class CombatScreen extends Screen {
             center(d,slot>=3?"Пассивные навыки":"Карточка навыка",368,142,GOLD);
             center(d,slot>=3?"Пока нет доступных навыков":"Изучай навыки с помощью книг",368,163,MUTED);
         }
+    }
+
+    private int listPitch() {
+        int count=0;
+        for(Skill skill:Skill.values())if(listed(skill))count++;
+        return Math.min(31,187/Math.max(1,count));
     }
 
     private boolean listed(Skill skill) { return rank(skill)>0 && skill.passive()==(slot>=3); }
@@ -220,7 +226,7 @@ public final class CombatScreen extends Screen {
         d.fill(x,y,x+CARD,y+2,color);
         icon(d,skill,x+6,y+6,54);
         label(d,NAMES[skill.ordinal()],x+67,y+11,PAPER);
-        label(d,skill==Skill.SPACE_RIFT?"АТАКА":(skill==Skill.STRENGTH_TEST || skill==Skill.SEVERANCE || skill==Skill.METAL_RING)?"АТАКА  /  СЕРИЯ":skill==Skill.BLOCK?"ЗАЩИТА":"ЗАЩИТА  /  ОТВЕТ",x+67,y+27,color);
+        label(d,skill==Skill.SPACE_RIFT?"АТАКА":(skill==Skill.STORM_WING || skill==Skill.STRENGTH_TEST || skill==Skill.SEVERANCE || skill==Skill.METAL_RING)?"АТАКА  /  СЕРИЯ":skill==Skill.BLOCK?"ЗАЩИТА":"ЗАЩИТА  /  ОТВЕТ",x+67,y+27,color);
         right(d,RANK[level],x+CARD-10,y+27,PAPER);
         label(d,"КД "+skill.cooldown/20+" с     СД "+skill.spiritOnUse,x+67,y+44,MUTED);
         label(d,"ОСОБЕННОСТИ",x+10,y+71,color);
@@ -234,6 +240,13 @@ public final class CombatScreen extends Screen {
             case BLOCK_TREMOR -> {
                 label(d,"АТАКИ  /  БАЗОВЫЙ УРОН",x+10,y+108,color);
                 row(d,x,y+121,1,10,PAPER,COUNTER_TREMOR,PROVOCATION);
+            }
+            case STORM_WING -> {
+                label(d,"Копьё",x+10,y+83,PAPER);
+                label(d,"+0,5 к серии за ед. СД выше 0",x+10,y+95,color);
+                if(over(x+8,y+92,216,14))hint="СД при запуске. Бонус делится поровну между тремя ударами.";
+                label(d,"АТАКИ  /  БАЗОВЫЙ УРОН",x+10,y+108,color);
+                for(int i=0;i<3;i++)row(d,x,y+121+i*16,i+1,10,PAPER);
             }
             case METAL_RING -> {
                 label(d,"Двуручный молот",x+10,y+85,PAPER);
@@ -362,11 +375,11 @@ public final class CombatScreen extends Screen {
             }
         } else if (button==0) {
             if (over(20,252,95,28)) { slot=-1; focus=null; return true; }
-            int top=65;
+            int top=65, pitch=listPitch();
             for (Skill skill:Skill.values()) {
                 if (!listed(skill)) continue;
-                if (over(22,top,212,29)) { focus=skill; return true; }
-                top+=31;
+                if (over(22,top,212,pitch-2)) { focus=skill; return true; }
+                top+=pitch;
             }
             if (focus!=null && over(260,254,216,23)) equip(slot,focus.id);
         }

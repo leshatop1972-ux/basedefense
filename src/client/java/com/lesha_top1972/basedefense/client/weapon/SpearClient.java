@@ -133,6 +133,8 @@ public final class SpearClient {
     public static float fov(){return STEADY.fov();}
     public static void bank(MatrixStack m){}
     public static void face(AbstractClientPlayerEntity p,MatrixStack m,float yaw,float delta){
+        float storm=SkillClient.stormAge(p.getId());
+        if(storm>=0 && poses(p))m.translate(0,StormMotion.lift(storm),0);
         if(!poses(p) || SkillClient.casting(p.getId()))return;
         var st=state(p);
         float turn=MathHelper.wrapDegrees(yaw-MathHelper.lerpAngleDegrees(delta,p.prevHeadYaw,p.headYaw));
@@ -149,11 +151,14 @@ public final class SpearClient {
         if(!(model instanceof PlayerEntityModel<?> pm) || !(entity instanceof AbstractClientPlayerEntity p) || !poses(p))return;
         var st=states.computeIfAbsent(p,k->new State());
         float delta=MinecraftClient.getInstance().getTickDelta(),t=st.age();
+        float age=SkillClient.stormAge(p.getId());
+        boolean storm=age>=0;
+        if(storm)t=age;
         float speed=Math.min(1,p.limbAnimator.getSpeed(delta));
         float cycle=p.limbAnimator.getPos(delta)*.6662f;
         st.aim=MathHelper.clamp(p.getPitch(delta),-27,31);
-        float[] v=st.keys(t,speed,cycle,p.isSprinting()?1:0,st.aim);
-        float w=st.weight(t);
+        float[] v=storm?StormMotion.pose(t):st.keys(t,speed,cycle,p.isSprinting()?1:0,st.aim);
+        float w=storm?1:st.weight(t);
         float plant=p.isOnGround()?w:0;
         var legs=step(v[12],plant,speed,p.isOnGround()?1:0,p.isInSneakingPose());
         float hip=(pm.leftLeg.pivotY+pm.rightLeg.pivotY)*.5f+legs.drop();
@@ -162,9 +167,9 @@ public final class SpearClient {
         st.depth=depth;
         st.armor=p.getEquippedStack(EquipmentSlot.CHEST).isEmpty()?0:.55f;
         if(st.crouched)v[2]+=10;
-        var r=SpearMotion.perform(v,hip,depth,st.armor,st.stage,t);
+        var r=storm?StormMotion.rig(v,hip,depth,st.armor,t):SpearMotion.perform(v,hip,depth,st.armor,st.stage,t);
         st.rig=r;
-        float free=SpearMotion.release(st.stage,t);
+        float free=storm?StormMotion.release(t):SpearMotion.release(st.stage,t);
         float elbow=MathHelper.clamp(v[8]/80,-.2f,.45f)*w;
         st.arms.pose(pm,r.chest(),r.right(),r.left(),r.rear(),r.lead(),v[11]*.0017f,elbow,.46f*free-.25f*elbow);
         pm.body.setPivot(r.neck().x,r.neck().y,r.neck().z);
@@ -173,10 +178,14 @@ public final class SpearClient {
         // Lead the turn with the eyes and limit neck twist at the ends of broad cuts.
         float glance=st.stage==1?24:st.stage==4?-24:st.stage==5?17:0;
         float look=glance*pulse(t,0,st.stage==5?4:2,st.stage==5?8:5);
-        if(st.stage>=6){
+        if(!storm && st.stage>=6){
             float d=t-beat(st.stage).hit();
             look=(st.stage==6?-24:st.stage==8?29:st.stage==9?-34:12)*pulse(d,-8,-3,0);
             pm.head.pitch+=v[2]*.18f*DEG*w;
+        }
+        if(storm){
+            look=37*pulse(t,20,24,34)-25*pulse(t,34,40,47);
+            pm.head.pitch=(v[2]*.23f+21*StormMotion.lift(t))*DEG;
         }
         pm.head.yaw=w*DEG*MathHelper.clamp(look,v[1]-83,v[1]+83);
         pm.hat.copyTransform(pm.head);
@@ -189,10 +198,10 @@ public final class SpearClient {
         // Pivot both feet slightly into the sweep instead of twisting the spine alone.
         float hips=(v[1]-44)*.32f*DEG*plant;
         pm.leftLeg.yaw+=hips;pm.rightLeg.yaw+=hips;
-        float tuck=SpearMotion.lift(st.stage,t);
+        float tuck=storm?StormMotion.lift(t)*.85f:SpearMotion.lift(st.stage,t);
         float scissor=st.stage==5?pulse(t,2.35f,5,8.7f):0;
         if(st.stage==9)scissor=-.39f*pulse(t,3.5f,7,10.8f);
-        if(st.stage>=6){
+        if(!storm && st.stage>=6){
             float d=t-beat(st.stage).hit();
             float set=plant*pulse(d,-5,-2,1);
             float pivot=st.stage==6 || st.stage==9?-1:1;
@@ -200,6 +209,7 @@ public final class SpearClient {
             pm.rightLeg.yaw-=pivot*.16f*set;
             pm.leftLeg.pivotY-=set*(st.stage==7?1.8f:.76f);
         }
+        if(storm)scissor=.38f*pulse(t,41,48,54)-.32f*pulse(t,55,61,69);
         pm.leftLeg.pitch-=.97f*tuck-1.65f*scissor;
         pm.rightLeg.pitch+=.53f*tuck-1.73f*scissor;
         pm.leftLeg.roll-=.12f*tuck;

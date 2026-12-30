@@ -17,9 +17,19 @@ final class SpearImpact {
     private static final ArrayDeque<Hit> hits=new ArrayDeque<>();
     private static ClientWorld level;
     private static void bind(ClientWorld world){
+        StormFx.bind(world);
         if(level!=world){hits.clear();level=world;}
     }
+    private record Air(SeveranceFx.RenderBrush brush) implements StormArt {
+        public void quad(Vec3d a,Vec3d b,Vec3d c,Vec3d d,double alpha,int rgb){
+            brush.quad(a,b,c,d,alpha,rgb);
+        }
+        public void gradient(Vec3d a,Vec3d b,Vec3d c,Vec3d d,int ca,int cb,int cc,int cd){
+            brush.gradient(a,b,c,d,ca,cb,cc,cd);
+        }
+    }
     static void init(){
+        StormFx.init();
         ClientPlayNetworking.registerGlobalReceiver(SpearCombat.IMPACT,(client,h,b,s)->{
             int clip=b.readByte();
             var at=new Vec3d(b.readDouble(),b.readDouble(),b.readDouble());
@@ -35,10 +45,11 @@ final class SpearImpact {
         ClientPlayConnectionEvents.DISCONNECT.register((h,c)->bind(null));
         WorldRenderEvents.AFTER_ENTITIES.register(ctx->{
             bind(ctx.world());
-            if(hits.isEmpty() || ctx.consumers()==null)return;
+            if((hits.isEmpty() && StormFx.empty()) || ctx.consumers()==null)return;
             var eye=ctx.camera().getPos();
             var brush=new SeveranceFx.RenderBrush(ctx.matrixStack(),ctx.consumers().getBuffer(RenderLayer.getEntityTranslucentEmissive(WHITE)));
             float now=SpearClient.now();
+            if(!StormFx.empty())StormFx.draw(new Air(brush),eye,now);
             for(var it=hits.iterator();it.hasNext();){
                 Hit hit=it.next();
                 float age=now-hit.birth;

@@ -56,6 +56,7 @@ public final class SpearCombat {
         }
     }
     public static boolean holding(PlayerEntity p){return p.getMainHandStack().getItem() instanceof SpearItem;}
+    static boolean swinging(ServerPlayerEntity p){return ACTIVE.containsKey(p);}
     private static boolean ready(ServerPlayerEntity p){
         return holding(p) && p.isAlive() && !p.isSpectator() && !p.isUsingItem() && !p.isSleeping()
                 && !p.isSwimming() && !p.isFallFlying() && !p.hasVehicle() && !Skills.busy(p)

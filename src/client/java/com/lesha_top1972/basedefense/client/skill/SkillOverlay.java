@@ -41,6 +41,9 @@ final class SkillOverlay {
         int w = ctx.getScaledWindowWidth();
         int h = ctx.getScaledWindowHeight();
         float time = c.player.age + tickDelta;
+        float storm=SkillClient.stormAge(c.player.getId());
+        if(storm>=0 && c.currentScreen==null && c.getCameraEntity()==c.player)
+            shade(ctx,w,h,CombatShade.storm(storm,Math.min(1,MotionStudio.cameraStrength())));
         float slice=SkillClient.sliceAge(c.player.getId());
         if(slice>=0 && c.currentScreen==null && c.getCameraEntity()==c.player){
             shade(ctx,w,h,SkillClient.rift(c.player.getId())?CombatShade.rift(slice,Math.min(1,MotionStudio.cameraStrength())):CombatShade.severance(slice,Math.min(1,MotionStudio.cameraStrength())));

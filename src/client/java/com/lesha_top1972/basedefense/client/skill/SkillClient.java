@@ -108,7 +108,7 @@ public final class SkillClient {
             int id = buf.readVarInt();
             int skill = buf.readVarInt();
             int duration = buf.readVarInt();
-            boolean aimed=skill==Skill.METAL_RING.ordinal() || skill==Skill.STRENGTH_TEST.ordinal() || skill==Skill.SEVERANCE.ordinal() || skill==Skill.SPACE_RIFT.ordinal();
+            boolean aimed=skill==Skill.STORM_WING.ordinal() || skill==Skill.METAL_RING.ordinal() || skill==Skill.STRENGTH_TEST.ordinal() || skill==Skill.SEVERANCE.ordinal() || skill==Skill.SPACE_RIFT.ordinal();
             int foe=aimed?buf.readVarInt():-1;
             var aim=foe<0?null:new net.minecraft.util.math.Vec3d(buf.readDouble(),buf.readDouble(),buf.readDouble());
             client.execute(() -> {
@@ -258,13 +258,18 @@ public final class SkillClient {
         return a!=null && a.skill==Skill.SPACE_RIFT.ordinal() && a.released<0 && now()<a.end;
     }
 
+    public static float stormAge(int id) {
+        Anim a=ANIMS.get(id);
+        return a!=null && a.skill==Skill.STORM_WING.ordinal() && a.released<0 && now()<a.end ? age(id) : -1;
+    }
+
     public static float sliceAge(int id) {
         Anim a=ANIMS.get(id);
         return rift(id) || a!=null && a.skill==Skill.SEVERANCE.ordinal() && a.released<0 && now()<a.end ? age(id) : -1;
     }
 
     public static float cinematicAge(int id) {
-        return Math.max(ringAge(id),Math.max(sliceAge(id),testAge(id)));
+        return Math.max(Math.max(stormAge(id),ringAge(id)),Math.max(sliceAge(id),testAge(id)));
     }
 
     public static float ringAge(int id) {

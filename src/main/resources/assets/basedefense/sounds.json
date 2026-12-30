@@ -1,4 +1,10 @@
 {
+  "skill.storm_wing.draw": {"sounds": ["basedefense:skill/storm_wing/draw"], "subtitle": "subtitles.basedefense.storm_wing.draw"},
+  "skill.storm_wing.slice": {"sounds": ["basedefense:skill/storm_wing/slice"], "subtitle": "subtitles.basedefense.storm_wing.slice"},
+  "skill.storm_wing.spiral": {"sounds": ["basedefense:skill/storm_wing/spiral"], "subtitle": "subtitles.basedefense.storm_wing.spiral"},
+  "skill.storm_wing.wheel": {"sounds": ["basedefense:skill/storm_wing/wheel"], "subtitle": "subtitles.basedefense.storm_wing.wheel"},
+  "skill.storm_wing.focus": {"sounds": ["basedefense:skill/storm_wing/focus"], "subtitle": "subtitles.basedefense.storm_wing.focus"},
+  "skill.storm_wing.pierce": {"sounds": ["basedefense:skill/storm_wing/pierce"], "subtitle": "subtitles.basedefense.storm_wing.pierce"},
   "item.spear.rise": {"sounds": ["basedefense:item/spear/rise"], "subtitle": "subtitles.basedefense.spear.rise"},
   "item.spear.coil": {"sounds": ["basedefense:item/spear/coil"], "subtitle": "subtitles.basedefense.spear.coil"},
   "item.spear.return": {"sounds": ["basedefense:item/spear/return"], "subtitle": "subtitles.basedefense.spear.return"},

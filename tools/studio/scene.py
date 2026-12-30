@@ -101,7 +101,7 @@ for side in (-1,1):
 # Read the same ordered quads and normalized atlas UVs as FpMesh.
 model_id = "cleaver" if strength else "katana"
 ring = take["skill"]=="metal_ring"
-spear = take["skill"]=="spear"
+spear = take["skill"] in ("spear","storm_wing")
 if ring or spear:
     model_id = "spear" if spear else "hammer"
 else:
@@ -211,6 +211,10 @@ def limb(frame,label,sign,data):
     else:
         h.y -= heel
         direction = Q((0,0,1),-sign*roll) @ Q((0,1,0),0 if strength else (-.035 if sign>0 else .075)*plant) @ Q((1,0,0),-sign*stride)
+        if "scissor" in data:
+            tuck=data["lift"]*.85
+            bend=-.97*tuck+1.65*data["scissor"] if sign>0 else .53*tuck-1.73*data["scissor"]
+            direction @= Q((1,0,0),bend)
         end = h+direction @ V((0,12,0))
         knee = (h+end)/2
     segment(thigh,frame,h,knee,V((1,0,0)))

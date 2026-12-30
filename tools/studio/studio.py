@@ -40,6 +40,10 @@ def mix(take):
             cues.append((f-(15 if i in (1,2) else 18),"drive" if i==3 else "cut",[1,1.26,1.09,1,.82][i],1))
             cues.append((f,"break" if i==4 else "hit",[1.1,1.1,1.1,.76,.82][i],1))
         folder = "skill/strength_test"
+    elif take["skill"]=="storm_wing":
+        folder="skill/storm_wing"
+        cues=[(0,"draw",1,.72),(87,"spiral",1,.72),(231,"focus",1,.72)]
+        cues.extend((f,n,1,.72) for f,n in zip(h,("slice","wheel","pierce")))
     elif take["skill"]=="spear":
         folder="item/spear"
         gold=take["target"]-.3>=3
@@ -82,7 +86,7 @@ def mix(take):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     global OUT
-    parser.add_argument("--skill",choices=["severance","strength","space_rift","metal_ring","spear"],default="severance")
+    parser.add_argument("--skill",choices=["severance","strength","space_rift","metal_ring","spear","storm_wing"],default="severance")
     parser.add_argument("--light",choices=["studio","day","night"],default="studio",
                         help="Neutral floor, bright test platform or low blue ambient light")
     parser.add_argument("--moving",action="store_true",help="Approaching target in strength or space_rift")
@@ -97,9 +101,9 @@ def main():
     parser.add_argument("--clean",action="store_true",help="Hide impact meshes for the optional movie")
     parser.add_argument("--direction",choices=["live","base","arc","fracture"],default="live")
     opts = parser.parse_args()
-    if opts.direction!="live" and opts.skill in ("strength","metal_ring","spear"):
+    if opts.direction!="live" and opts.skill in ("strength","metal_ring","spear","storm_wing"):
         parser.error("These directions require a katana")
-    if opts.moving and opts.skill in ("severance","metal_ring","spear"):
+    if opts.moving and opts.skill in ("severance","metal_ring","spear","storm_wing"):
         parser.error("--moving requires --skill strength or space_rift")
     OUT = ROOT/"build/studio"/opts.skill
     if opts.direction!="live":OUT=OUT/"takes"/opts.direction

@@ -38,7 +38,7 @@ public abstract class LivingEntityRendererMixin {
         if (t<0 || !p.isAlive()) return;
         float yaw=net.minecraft.util.math.MathHelper.lerpAngleDegrees(delta,p.prevHeadYaw,p.headYaw);
         float turn=net.minecraft.util.math.MathHelper.wrapDegrees(bodyYaw-yaw);
-        int length=com.lesha_top1972.basedefense.client.skill.SkillClient.ringAge(p.getId())>=0?86:com.lesha_top1972.basedefense.client.skill.SkillClient.rift(p.getId())?com.lesha_top1972.basedefense.skill.SeveranceSequence.RIFT_LENGTH:com.lesha_top1972.basedefense.client.skill.SkillClient.sliceAge(p.getId())>=0
+        int length=com.lesha_top1972.basedefense.client.skill.SkillClient.stormAge(p.getId())>=0?com.lesha_top1972.basedefense.skill.Skill.STORM_WING.duration:com.lesha_top1972.basedefense.client.skill.SkillClient.ringAge(p.getId())>=0?86:com.lesha_top1972.basedefense.client.skill.SkillClient.rift(p.getId())?com.lesha_top1972.basedefense.skill.SeveranceSequence.RIFT_LENGTH:com.lesha_top1972.basedefense.client.skill.SkillClient.sliceAge(p.getId())>=0
                 ?com.lesha_top1972.basedefense.skill.SeveranceSequence.LENGTH:com.lesha_top1972.basedefense.skill.TestSequence.LENGTH;
         float weight=Math.min(1,Math.min(t/6,(length-t)/7));
         m.multiply(net.minecraft.util.math.RotationAxis.POSITIVE_Y.rotationDegrees(turn*weight));

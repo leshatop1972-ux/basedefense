@@ -77,6 +77,9 @@ public final class SkillView {
                             float follow=Math.copySign(Math.max(0,Math.abs(error)-13),error)*.12f;
                             axis+=Math.max(-2.5f,Math.min(2.5f,follow));
                         }
+                        float storm=SkillClient.stormAge(owner.getId());
+                        if(storm>=0 && storm<17)cutYaw=yaw;
+                        if(storm>=17 && storm<34)yaw=cutYaw+com.lesha_top1972.basedefense.skill.StormWing.pivot(storm);
                         if(age<0 && SkillClient.sliceAge(owner.getId())>=(SkillClient.rift(owner.getId())?21:16)) yaw=cutYaw;
                         owner.setYaw(owner.getYaw()+net.minecraft.util.math.MathHelper.wrapDegrees(yaw-owner.getYaw()));
                         c.player.setHeadYaw(owner.getYaw());
@@ -132,6 +135,9 @@ public final class SkillView {
         if (SkillClient.ringAge(owner.getId())>=0)
             return TigerCamera.ring(t,previousAxis+(axis-previousAxis)*delta,side,turn,actor,foe,lag,foeHeight,foeWidth,
                     Math.tan(Math.toRadians(c.options.getFov().getValue()*.5)),Math.max(.4,aspect),MotionStudio.cameraStrength());
+        if (SkillClient.stormAge(owner.getId())>=0)
+            return TigerCamera.storm(t,axis,side,turn,actor,foe,lag,foeHeight,foeWidth,
+                    Math.tan(Math.toRadians(c.options.getFov().getValue()*.5)),Math.max(.4,aspect),MotionStudio.cameraStrength());
         if (SkillClient.rift(owner.getId()))
             return TigerCamera.rift(t,axis,side,turn,actor,foe,lag,foeHeight,foeWidth,
                     Math.tan(Math.toRadians(c.options.getFov().getValue()*.5)),Math.max(.4,aspect),MotionStudio.cameraStrength());
@@ -156,7 +162,7 @@ public final class SkillView {
         var scene=compose(MinecraftClient.getInstance(),t,delta,previousAvoidance+(avoidance-previousAvoidance)*delta);
         boolean front=saved==Perspective.THIRD_PERSON_FRONT;
         var frame=TigerCamera.transition(scene,t,eye,actor.getYaw(delta)+(front?180:0),
-                actor.getPitch(delta)*(front?-1:1),saved.isFirstPerson()?1.15f:4,SkillClient.sliceAge(actor.getId())>=0 || SkillClient.ringAge(actor.getId())>=0,SkillClient.ringAge(actor.getId())>=0?86:SkillClient.rift(actor.getId())?com.lesha_top1972.basedefense.skill.SeveranceSequence.RIFT_LENGTH:85);
+                actor.getPitch(delta)*(front?-1:1),saved.isFirstPerson()?1.15f:4,SkillClient.stormAge(actor.getId())>=0 || SkillClient.sliceAge(actor.getId())>=0 || SkillClient.ringAge(actor.getId())>=0,SkillClient.stormAge(actor.getId())>=0?Skill.STORM_WING.duration:SkillClient.ringAge(actor.getId())>=0?86:SkillClient.rift(actor.getId())?com.lesha_top1972.basedefense.skill.SeveranceSequence.RIFT_LENGTH:85);
         var ray=new RaycastContext(eye,frame.pivot(),RaycastContext.ShapeType.VISUAL,
                 RaycastContext.FluidHandling.NONE,actor);
         var hit=actor.getWorld().raycast(ray);

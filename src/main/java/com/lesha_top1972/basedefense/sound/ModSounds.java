@@ -174,6 +174,12 @@ public final class ModSounds {
     public static final SoundEvent RING_ONE = register("skill.metal_ring.one");
     public static final SoundEvent RING_TWO = register("skill.metal_ring.two");
     public static final SoundEvent RING_THREE = register("skill.metal_ring.three");
+    public static final SoundEvent STORM_DRAW = register("skill.storm_wing.draw");
+    public static final SoundEvent STORM_SLICE = register("skill.storm_wing.slice");
+    public static final SoundEvent STORM_SPIRAL = register("skill.storm_wing.spiral");
+    public static final SoundEvent STORM_WHEEL = register("skill.storm_wing.wheel");
+    public static final SoundEvent STORM_FOCUS = register("skill.storm_wing.focus");
+    public static final SoundEvent STORM_PIERCE = register("skill.storm_wing.pierce");
     public static final SoundEvent RIFT_SEAT = register("skill.space_rift.seat");
     public static final SoundEvent RIFT_DRAW = register("skill.space_rift.draw");
     public static final SoundEvent RIFT_PASS = register("skill.space_rift.pass");
