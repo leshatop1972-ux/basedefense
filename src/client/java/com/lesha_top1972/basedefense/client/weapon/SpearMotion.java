@@ -74,7 +74,57 @@ final class SpearMotion {
          {11.8f,84,18,4,3,5,-6, 92,3,9,5,25,1.1f,1},
          {13.9f,33,9,8,-2,6,-6, 98,-12,11,13,60,.76f,.25f},
          {16,13,2,-4,-1,4,-7, 89,23,9,11,14,.43f,0},
-         end(21)}
+         end(21)},
+        {GUARD, // Leave the overhead strike on the far hip. Sweep below the guard, stand up through it.
+         {2,103,18,10,-2,6,-6, 82,-11,10,12,29,.85f,.24f},
+         {3.8f,151,23,13,-1,6,-6, 79,-14,11,12,65,1.24f,.36f},
+         {5.3f,161,25,11,0,6,-6, 82,-14,10,10,81,1.32f,.74f},
+         {6.25f,134,20,6,2,5,-6, 85,-8,9,6,74,1.25f,1.08f},
+         {7,87,13,0,4,4,-5.8f, 87,0,8,3,61,1.07f,1.24f},
+         {8.3f,30,2,-9,2,3,-7, 94,25,9,5,43,.72f,1.45f},
+         {9.8f,4,-8,-12,0,2,-8, 95,43,8,8,30,.47f,1.28f},
+         {12,19,-3,-6,-1,3,-8, 90,35,9,11,22,.52f,.59f},
+         {15.4f,51,10,3,-1,6,-6, 82,6,10,12,6,.61f,0},
+         end(19)},
+        {GUARD, // Drop into a long fencing guard. Wind the point in a tightening cone before the drive.
+         {2.2f,27,3,-5,-1,3,-7, 94,28,9,11,12,.63f,.26f},
+         {4.4f,60,17,-11,-2,6,-6, 98,-9,11,14,-31,1.06f,.13f},
+         {6.5f,100,15,-6,-3,5,-6, 84,-7,11,16,-62,1.21f,.05f},
+         {8.4f,107,4,2,-3,4,-6, 83,8,10,16,-83,.89f,.38f},
+         {9.55f,89,3,2,-3,4,-6.5f, 89,1,10,15,-94,.82f,.74f},
+         {10.4f,87,13,0,1,4,-6, 87,0,9,8,-109,1.13f,1.42f},
+         {11,88,24,0,5,4,-5, 88,0,8,1.7f,-122,1.39f,1.72f},
+         {12.8f,89,26,2,5,4,-5, 89,0,8,1.7f,-132,1.4f,1.55f},
+         {15.3f,86,21,4,4,4,-5.5f, 86,3,9,4,-99,1.29f,.97f},
+         {19,70,10,6,-2,5,-6, 80,15,11,12,-34,.73f,.42f},
+         {22.5f,37,4,-2,-1,6,-6, 77,26,10,11,10,.4f,0},
+         end(26)},
+        {GUARD, // Regrip after the one-hand lunge. Lead with the elbow then scythe across at shoulder height.
+         {2,21,4,-6,-1,4,-7, 90,18,10,12,-15,.64f,.07f},
+         {3.7f,-19,-7,-12,0,2,-8, 94,32,8,10,-42,.54f,.82f},
+         {5.15f,-27,-4,-9,1,3,-7, 98,22,9,9,-70,.71f,1.12f},
+         {6.15f,19,10,-4,2,4,-6.6f, 97,11,9,6,-81,.97f,1.38f},
+         {7,86,17,0,4,4,-5.7f, 86,0,8,3,-90,1.16f,1},
+         {8.6f,146,23,9,2,6,-6, 79,-12,10,5,-113,1.29f,.65f},
+         {10,162,21,12,0,6,-6, 80,-10,10,8,-121,1.23f,.38f},
+         {12,134,15,8,-1,5,-6, 83,-4,11,11,-96,.91f,.14f},
+         {16,57,8,2,-2,5,-6, 80,6,10,11,-16,.48f,0},
+         end(19)},
+        {GUARD, // Spring off the planted front foot. Gather close during the turn, cast over the shoulder.
+         {2,119,17,7,-2,6,-6, 83,-8,11,13,-61,.94f,.33f},
+         {3.55f,143,24,11,-1,6,-6, 83,-12,11,14,-80,1.31f,.48f},
+         {5,91,9,5,-2,4,-7, 87,13,9,14,-64,.54f,1.25f},
+         {6.7f,45,-5,-11,-1,3,-8, 92,28,8,13,-32,.34f,1.68f},
+         {8.2f,16,-11,-9,-1,2,-8, 94,46,7,11,1,.39f,1.73f},
+         {9.4f,34,-9,-6,0,2,-8, 90,51,7,9,22,.56f,1.53f},
+         {10.23f,55,3,-3,1,3,-7.3f, 88,33,8,6,32,.95f,1.42f},
+         {11,87,22,0,4.7f,4,-5, 87,0,8,2,44,1.33f,1.24f},
+         {12.5f,113,28,9,3,6,-6, 82,-15,9,4,56,1.39f,.46f},
+         {14.5f,123,25,11,1,6,-6, 80,-13,10,6,66,1.3f,.14f},
+         {16.4f,110,19,9,0,6,-6, 82,-9,10,9,52,1.09f,.09f},
+         {19,76,12,4,-2,5,-6, 82,2,11,12,25,.72f,0},
+         {23,37,5,-1,-1,5,-6, 86,23,10,10,12,.36f,0},
+         end(26)}
     };
     // Ease through the exact contact pose, then spend the recovered time on the follow-through.
     // Root, legs and hands use the same local clock. Hit and buffered handoff stay on server time.
@@ -87,11 +137,18 @@ final class SpearMotion {
         return tick-.76f*d*(1-smooth(u));
     }
     // Unwrapped model-space yaw. Finish the turn before buffered input can take over.
+    static float framing(int stage,float t){
+        if(stage<0)return 0;
+        var b=beat(stage);
+        float width=stage==0?.18f:stage==7 || stage==9?.76f:stage>=6?.58f:.42f;
+        return width*smooth(t/(stage>=6?6:4))*smooth((b.length()-t)/7);
+    }
     static float turn(int stage,float t){
         return switch(stage){
             case 1 -> 360*smooth((t-.35f)/5.9f);
             case 4 -> -360*smooth((t-.35f)/5.9f);
             case 5 -> 360*smooth((t-2.45f)/5.7f);
+            case 9 -> -360*smooth((t-3.3f)/6.8f);
             default -> 0;
         };
     }
@@ -100,10 +157,13 @@ final class SpearMotion {
             case 2 -> .86f*pulse(t,1.65f,5.85f,9);
             case 4 -> .23f*pulse(t,1.35f,2.95f,4.65f);
             case 5 -> .97f*pulse(t,2.35f,5.6f,9);
+            case 8 -> .16f*pulse(t,2.1f,4.4f,6.85f);
+            case 9 -> 1.04f*pulse(t,3.45f,7.65f,11);
             default -> 0;
         };
     }
     static float release(int stage,float t){
+        if(stage==7)return smooth((t-9.35f)/1.6f)*(1-smooth((t-13)/2.8f));
         if(stage==5)return smooth((t-7.55f)/1.4f)*(1-smooth((t-10)/2.4f));
         return 0;
     }
@@ -191,7 +251,7 @@ final class SpearMotion {
         float free=release(stage,time);
         if(free<=0)return r;
         Rig pose=flourish(r,free,0,v[10]);
-        if(stage==5){
+        if(stage==5 || stage==7){
             // Throw the open arm back for balance on the single-handed drive.
             Vector3f counter=r.chest.transform(new Vector3f(2,4,6.8f)).add(r.left);
             float u=smooth(free);

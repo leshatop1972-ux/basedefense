@@ -163,6 +163,12 @@ public final class ModSounds {
     public static final SoundEvent SPEAR_THRUST = register("item.spear.thrust");
     public static final SoundEvent SPEAR_SWEEP = register("item.spear.sweep");
     public static final SoundEvent SPEAR_DRIVE = register("item.spear.drive");
+    public static final SoundEvent SPEAR_RISE = register("item.spear.rise");
+    public static final SoundEvent SPEAR_COIL = register("item.spear.coil");
+    public static final SoundEvent SPEAR_RETURN = register("item.spear.return");
+    public static final SoundEvent SPEAR_VAULT = register("item.spear.vault");
+    public static final SoundEvent SPEAR_CHIME = register("item.spear.chime");
+    public static final SoundEvent SPEAR_PUNCH = register("item.spear.punch");
     public static final SoundEvent SPEAR_HIT = register("item.spear.hit");
     public static final SoundEvent RING_SWING = register("skill.metal_ring.swing");
     public static final SoundEvent RING_ONE = register("skill.metal_ring.one");

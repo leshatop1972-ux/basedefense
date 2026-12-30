@@ -127,6 +127,10 @@ public final class SpearView {
         float shoulderNow=MathHelper.lerp(delta,oldShoulder,shoulder);
         float zoomNow=MathHelper.lerp(delta,oldZoom,zoom);
         float room=KatanaMotion.smooth(MathHelper.lerp(delta,oldHeadroom,headroom));
+        if(SpearClient.active(c.player)){
+            var spear=SpearClient.state(c.player);
+            shoulderNow*=1+spear.framing(spear.age())*(1-zoomNow);
+        }
         if(BloodBladesClient.holdingLocal()){
             var blades=BloodBladesClient.state(c.player);
             if(blades!=null){

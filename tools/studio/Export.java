@@ -88,6 +88,10 @@ public final class Export {
         return data;
     }
     public static void main(String[] args)throws Exception{
+        if(args[4].equals("spear")){
+            SpearStage.export(Path.of(args[0]),Double.parseDouble(args[1]),Boolean.parseBoolean(args[2]),Integer.parseInt(args[3]),SUB);
+            return;
+        }
         if(args[4].equals("metal_ring")){
             RingStage.export(Path.of(args[0]),Double.parseDouble(args[1]),Boolean.parseBoolean(args[2]),Integer.parseInt(args[3]),SUB);
             return;

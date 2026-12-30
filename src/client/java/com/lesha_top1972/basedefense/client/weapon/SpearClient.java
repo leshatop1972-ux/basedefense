@@ -21,13 +21,19 @@ public final class SpearClient {
     private SpearClient(){}
     private static Perspective saved;
     private static int ticks;
+    static float now(){return ticks+MinecraftClient.getInstance().getTickDelta();}
     private static final Map<AbstractClientPlayerEntity,State> states=new WeakHashMap<>();
     static final class State {
         final SkillRig.WeaponArms arms=new SkillRig.WeaponArms();
         SpearMotion.Rig rig;
+        final HammerPath history=new HammerPath();
         int stage=-1,start;
         float[] entry;
-        float aim,armor,depth,entryWeight;
+        float aim,armor,depth,entryWeight,entryWidth;
+        float framing(float t){
+            float k=KatanaMotion.smooth(t/4);
+            return SpearMotion.framing(stage,t)+entryWidth*(1-k);
+        }
         boolean crouched,stepStopped;
         float age(){return SpearMotion.clock(stage,(ticks-start)+MinecraftClient.getInstance().getTickDelta());}
         float weight(float time){
@@ -41,6 +47,7 @@ public final class SpearClient {
     static State state(AbstractClientPlayerEntity p){return states.get(p);}
     public static void init(){
         SpearView.init();
+        SpearImpact.init();
         ClientPlayNetworking.registerGlobalReceiver(SpearCombat.ANIM,(c,h,b,s)->{
             int id=b.readVarInt(),stage=b.readByte(),age=b.readVarInt();
             c.execute(()->{
@@ -49,6 +56,7 @@ public final class SpearClient {
                 State st=states.computeIfAbsent(p,k->new State());
                 st.entry=age==0 && st.stage>=0 && st.age()<beat(st.stage).length()
                         ?st.keys(st.age(),0,0,0,0):null;
+                st.entryWidth=st.entry==null?0:st.framing(st.age());
                 st.entryWeight=st.entry==null?0:st.weight(st.age());
                 st.stage=stage;st.start=ticks-age;st.stepStopped=age!=0;
             });
@@ -59,7 +67,8 @@ public final class SpearClient {
             states.entrySet().removeIf(e->{
                 var p=e.getKey();var st=e.getValue();
                 if(p.getWorld()!=c.world || p.isRemoved() || !p.isAlive() || !SpearCombat.holding(p))return true;
-                if(st.stage>=0 && ticks-st.start>=beat(st.stage).length()){st.stage=-1;st.entry=null;st.entryWeight=0;}
+                st.history.push(new HammerPath.Root(p.getX(),p.getY(),p.getZ(),p.headYaw,p.getPitch()));
+                if(st.stage>=0 && ticks-st.start>=beat(st.stage).length()){st.stage=-1;st.entry=null;st.entryWeight=0;st.entryWidth=0;}
                 return false;
             });
             if(c.player!=null && c.player.isAlive() && c.world!=null && SkillClient.casting(c.player.getId()))return;
@@ -164,6 +173,11 @@ public final class SpearClient {
         // Lead the turn with the eyes and limit neck twist at the ends of broad cuts.
         float glance=st.stage==1?24:st.stage==4?-24:st.stage==5?17:0;
         float look=glance*pulse(t,0,st.stage==5?4:2,st.stage==5?8:5);
+        if(st.stage>=6){
+            float d=t-beat(st.stage).hit();
+            look=(st.stage==6?-24:st.stage==8?29:st.stage==9?-34:12)*pulse(d,-8,-3,0);
+            pm.head.pitch+=v[2]*.18f*DEG*w;
+        }
         pm.head.yaw=w*DEG*MathHelper.clamp(look,v[1]-83,v[1]+83);
         pm.hat.copyTransform(pm.head);
         pm.jacket.copyTransform(pm.body);
@@ -177,6 +191,15 @@ public final class SpearClient {
         pm.leftLeg.yaw+=hips;pm.rightLeg.yaw+=hips;
         float tuck=SpearMotion.lift(st.stage,t);
         float scissor=st.stage==5?pulse(t,2.35f,5,8.7f):0;
+        if(st.stage==9)scissor=-.39f*pulse(t,3.5f,7,10.8f);
+        if(st.stage>=6){
+            float d=t-beat(st.stage).hit();
+            float set=plant*pulse(d,-5,-2,1);
+            float pivot=st.stage==6 || st.stage==9?-1:1;
+            pm.leftLeg.yaw+=pivot*.26f*set;
+            pm.rightLeg.yaw-=pivot*.16f*set;
+            pm.leftLeg.pivotY-=set*(st.stage==7?1.8f:.76f);
+        }
         pm.leftLeg.pitch-=.97f*tuck-1.65f*scissor;
         pm.rightLeg.pitch+=.53f*tuck-1.73f*scissor;
         pm.leftLeg.roll-=.12f*tuck;

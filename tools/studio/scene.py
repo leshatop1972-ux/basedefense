@@ -101,8 +101,9 @@ for side in (-1,1):
 # Read the same ordered quads and normalized atlas UVs as FpMesh.
 model_id = "cleaver" if strength else "katana"
 ring = take["skill"]=="metal_ring"
-if ring:
-    model_id = "hammer"
+spear = take["skill"]=="spear"
+if ring or spear:
+    model_id = "spear" if spear else "hammer"
 else:
     mesh_data = json.loads((assets/"mesh"/(model_id+".json")).read_text())
     atlas = material(model_id+" atlas",(.72,.73,.79))
@@ -148,7 +149,7 @@ def details(name,obj):
     add(name+" fittings",obj,mesh)
 
 def weapon(name):
-    if ring:
+    if ring or spear:
         obj = add(name,actor)
         details(name,obj)
         return obj
@@ -177,7 +178,7 @@ if strength:
     drum.parent = parts["cleaver"]
     drum.scale = (1,1,1)
     drum.location = frames[0]["drum"]
-elif not ring:
+elif not ring and not spear:
     parts["saya"] = weapon("saya")
 limbs = {}
 for label in ("right","left"):
@@ -265,6 +266,7 @@ add("Sun",None,sun).rotation_quaternion = V((-.5,.5,-1)).to_track_quat("-Z","Y")
 for j,f in enumerate(take["hits"]):
     scene.timeline_markers.new("Cut %02d"%(j+1),frame=f)
 for j,f in enumerate(take["hits"]):
+    if spear: continue
     if ring or strength or j in (0,5):
         launch = (15 if j in (1,2) else 18) if strength else 21 if ring else 3
         scene.timeline_markers.new(f"Dash {j+1}",frame=63 if take["skill"]=="space_rift" else f-launch)
@@ -272,7 +274,7 @@ for j,f in enumerate(take["hits"]):
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from blade_metrics import measure
 from impact import bake
-trail = None if strength or ring else json.loads((assets/"fpanim/katana.json").read_text())["trail"]
+trail = None if strength or ring or spear else json.loads((assets/"fpanim/katana.json").read_text())["trail"]
 boxes = [ob for ob in scene.objects if ob.type=="MESH" and ob.parent in (body,head)]
 boxes += [ob for pair in limbs.values() for ob in pair[:2]]
 cams = [bpy.data.objects[n] for n in ("Action","Side","Reverse","Overhead")]
@@ -280,6 +282,8 @@ cams = [bpy.data.objects[n] for n in ("Action","Side","Reverse","Overhead")]
 bevel = fittings[model_id][288:] if strength else fittings[model_id][:192]
 if ring:
     bevel = [p for p in fittings[model_id] if p[1]>25 and abs(p[0])>7][:256]
+if spear:
+    bevel = fittings[model_id][-128:]
 samples = measure(scene,folder,parts[model_id],bevel,boxes,cams,trail)
 bake(folder,frames,samples,take["skill"]=="space_rift")
 from shade import install

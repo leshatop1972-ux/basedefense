@@ -10,7 +10,7 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.util.Arm;
 import net.minecraft.util.Identifier;
 import org.joml.Vector3f;
-import static com.lesha_top1972.basedefense.weapon.SpearSequence.beat;
+import static com.lesha_top1972.basedefense.weapon.SpearSequence.*;
 
 public final class SpearRender {
     private SpearRender(){}
@@ -34,7 +34,7 @@ public final class SpearRender {
         var base=st.rig.butt();
         m.translate(base.x,base.y,base.z);
         m.multiply(st.rig.rotation());
-        var mesh=new Mesh(buffers.getBuffer(RenderLayer.getEntityCutoutNoCull(WHITE)),m.peek(),light,overlay);
+        var mesh=new Mesh(buffers.getBuffer(RenderLayer.getEntityCutoutNoCull(WHITE)),m.peek().getPositionMatrix(),m.peek().getNormalMatrix(),light,overlay);
         mesh.build();
         m.pop();
         if(st.stage>=0)wind(m,buffers,st);
@@ -43,10 +43,10 @@ public final class SpearRender {
     }
 
     // Faceted ash shaft, overlapping leather windings, steel ferrules and a diamond-section point.
-    private record Mesh(VertexConsumer v,MatrixStack.Entry m,int light,int overlay) {
+    record Mesh(VertexConsumer v,org.joml.Matrix4f position,org.joml.Matrix3f normal,int light,int overlay) {
         void vertex(float x,float y,float z,int rgb,float nx,float ny,float nz){
-            v.vertex(m.getPositionMatrix(),x,y,z).color(rgb>>16,rgb>>8&255,rgb&255,255)
-             .texture(.5f,.5f).overlay(overlay).light(light).normal(m.getNormalMatrix(),nx,ny,nz).next();
+            v.vertex(position,x,y,z).color(rgb>>16,rgb>>8&255,rgb&255,255)
+             .texture(.5f,.5f).overlay(overlay).light(light).normal(normal,nx,ny,nz).next();
         }
         void band(float y,float top,float r,float end,int color,float skew){
             for(int i=0;i<8;i++){
@@ -97,21 +97,42 @@ public final class SpearRender {
 
     private static float[] silver(float a){return new float[]{.76f,.9f,1,a};}
     private static float[] blueSteel(float a){return new float[]{.09f,.26f,.38f,a};}
+    // Two tapered helices wind towards the steel socket. Only the weapon carries
+    // this light; a miss cannot create a world-space impact or a golden cue.
+    private static void coil(MatrixStack m,VertexConsumerProvider buffers,SpearClient.State st,float d){
+        var ink=new HammerRender.Ink(m.peek(),buffers.getBuffer(RenderLayer.getEntityTranslucentEmissive(WHITE)));
+        var r=st.rig;
+        float charge=KatanaMotion.pulse(d,-8,-.65f,3);
+        for(int strand=0;strand<2;strand++){
+            Vector3f a=null,b=null;
+            for(int i=0;i<=32;i++){
+                float u=i/32f,angle=strand*3.14159f+u*8.7f+d*(st.stage==7?.61f:-.47f);
+                var normal=r.rotation().transform(new Vector3f((float)Math.cos(angle),0,(float)Math.sin(angle)));
+                float spread=(float)Math.sin(Math.PI*u);
+                var p=r.point(18+u*24+charge*3).fma(1.62f+spread*(5.2f-3*charge),normal);
+                var q=new Vector3f(p).fma((.15f+.72f*charge)*spread,normal);
+                if(a!=null)ink.band(a,b,q,p,0x428cde,0xdafaff,charge*spread,charge*spread);
+                a=p;b=q;
+            }
+        }
+    }
     private static void wind(MatrixStack m,VertexConsumerProvider vcp,SpearClient.State st){
         float t=st.age(),d=t-beat(st.stage).hit();
-        boolean finish=st.stage%3==2;
-        if(d<(st.stage==5?-6.6f:-2.6f) || d>4)return;
-        float fade=KatanaMotion.pulse(d,-2.6f,0,4);
+        boolean finish=index(st.stage)==2 || finisher(st.stage);
+        if(finisher(st.stage) && d>=-8 && d<3)coil(m,vcp,st,d);
+        if(d<(st.stage==5 || st.stage==9?-7:-3.2f) || d>5)return;
+        float fade=KatanaMotion.pulse(d,-3.2f,0,5);
         float spin=switch(st.stage){
             case 5 -> KatanaMotion.pulse(t,2.6f,5.9f,8.4f);
+            case 9 -> KatanaMotion.pulse(t,3.5f,7.3f,10.4f);
             default -> 0;
         };
-        var out=AIR.translucent(vcp);
+        var out=vcp.getBuffer(RenderLayer.getEntityTranslucentEmissive(WHITE));
         var tip=st.rig.point(SpearMotion.LENGTH);
         var clear=silver(0);
-        if(st.stage==0){
+        if(st.stage==0 || st.stage==7){
             // Short axial streaks leave the point and the crosshair unobscured.
-            float amount=KatanaMotion.pulse(d,-1.55f,-.18f,1.35f);
+            float amount=KatanaMotion.pulse(d,-2.15f,-.18f,2.65f);
             if(amount<=0)return;
             for(int i=0;i<3;i++){
                 float angle=i*2.094395f+.42f;
@@ -127,24 +148,37 @@ public final class SpearRender {
         // Reconstruct the cutting edge in the current root's frame.
         float alpha=Math.max(fade,.68f*spin);
         // Retain the cut after contact even when the next displayed frame is late.
-        float span=spin>fade?1.22f:(st.stage%3==1?1.75f:1.95f)+Math.min(1.45f,Math.max(0,d));
-        float width=spin>fade?5:st.stage==5?4:finish?12:9;
+        float span=spin>fade?1.22f:(index(st.stage)==1?2.05f:2.38f)+Math.min(1.45f,Math.max(0,d));
+        float width=spin>fade?7:st.stage==5?5:finish?14:10;
+        float ago=1-net.minecraft.client.MinecraftClient.getInstance().getTickDelta();
+        span=Math.min(span,st.history.available(ago));
+        if(span<.05f)return;
+        var current=st.history.sample(ago);
+        float raw=SpearClient.now()-st.start;
         Vector3f a=tip,b=st.rig.point(SpearMotion.LENGTH-width),rim=st.rig.point(41.95f);
         for(int i=1;i<=18;i++){
-            float u=i/18f,at=Math.max(0,t-u*span);
-            float[] keys=st.keys(at,0,0,0,st.aim);
+            float u=i/18f,delay=u*span;
+            float at=SpearMotion.clock(st.stage,Math.max(0,raw-delay));
+            var root=st.history.sample(ago+delay);
+            float aim=Math.max(-27,Math.min(31,st.aim+root.pitch()-current.pitch()));
+            float[] keys=st.keys(at,0,0,0,aim);
             if(st.crouched)keys[2]+=10;
             float hip=12+KatanaMotion.step(keys[12],1,0,1,st.crouched).drop();
             var past=SpearMotion.perform(keys,hip,st.depth,st.armor,st.stage,at);
-            float yaw=(SpearMotion.turn(st.stage,at)-SpearMotion.turn(st.stage,t))*KatanaMotion.DEG;
+            float yaw=(SpearMotion.turn(st.stage,at)-SpearMotion.turn(st.stage,t)+root.yaw()-current.yaw())*KatanaMotion.DEG;
             float dy=16*(SpearMotion.lift(st.stage,t)-SpearMotion.lift(st.stage,at));
-            var c=past.point(SpearMotion.LENGTH).rotateY(yaw).add(0,dy,0);
+            var c=past.point(SpearMotion.LENGTH).rotateY(yaw).add(root.inFrame(current,SpearMotion.turn(st.stage,t))).add(0,dy,0);
             var axis=new Vector3f(past.axis()).rotateY(yaw);
             var e=new Vector3f(c).fma(-width*(1-u),axis);
             var lip=new Vector3f(c).fma(-1.25f*(1-u),axis);
             float light=alpha*(1-u*u);
             AIR.quadA(out,m,rim,b,e,lip,blueSteel(.79f*light),clear,clear,blueSteel(.74f*light));
             AIR.quadA(out,m,a,rim,lip,c,silver(light),silver(.74f*light),silver(.7f*light),silver(light));
+            if(i%6!=0){
+                float gap=(1-u)*(finish?2.5f:1.6f);
+                AIR.quadA(out,m,new Vector3f(a).fma(gap,st.rig.axis()),a,c,new Vector3f(c).fma(gap,axis),
+                        clear,new float[]{.12f,.86f,1,.89f*light},silver(.76f*light),clear);
+            }
             a=c;b=e;rim=lip;
         }
         if(!finish || d< -1.25f || d>2.7f)return;
@@ -158,7 +192,7 @@ public final class SpearRender {
             var color=silver(.65f*KatanaMotion.pulse(d,-1.25f,0,2.7f));
             AIR.quadA(out,m,start,new Vector3f(outer).fma(.56f,radial),end,outer,clear,color,clear,color);
         }
-        if(st.stage==2 && d>0){
+        if((st.stage==2 || st.stage==9) && d>0){
             float radius=2+14*KatanaMotion.smooth(d/2.7f);
             Vector3f center=new Vector3f(tip).fma(d*2,dir);
             for(int j=0;j<24;j++){

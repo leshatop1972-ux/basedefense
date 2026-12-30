@@ -26,6 +26,7 @@ public final class SpearCombat {
     private SpearCombat(){}
     public static final Identifier INPUT=new Identifier(Basedefense.MOD_ID,"spear_input");
     public static final Identifier ANIM=new Identifier(Basedefense.MOD_ID,"spear_anim");
+    public static final Identifier IMPACT=new Identifier(Basedefense.MOD_ID,"spear_impact");
     private static final Map<ServerPlayerEntity,Chain> ACTIVE=new HashMap<>();
     // Advance on the opener, even if the last chain timed out. Never derive a pose from client time.
     private static final Set<UUID> SECOND=new HashSet<>();
@@ -42,6 +43,7 @@ public final class SpearCombat {
         boolean valid(ServerPlayerEntity p){
             return p.getServerWorld()==world && p.getMainHandStack()==stack && slot==p.getInventory().selectedSlot && ready(p);
         }
+        int animation(){return clip(stage,alternate);}
         void begin(ServerPlayerEntity p,int index,int now){
             if(index==0){
                 contacts.clear();
@@ -50,7 +52,7 @@ public final class SpearCombat {
             }
             start=now;stage=index;queued=false;
             broadcast(p,clip(index,alternate));
-            sound(p,ModSounds.SPEAR_GRIP,.55f,index==2?.8f:1.08f);
+            sound(p,ModSounds.SPEAR_GRIP,.243f,index==2 || index==4?.8f:1.08f);
         }
     }
     public static boolean holding(PlayerEntity p){return p.getMainHandStack().getItem() instanceof SpearItem;}
@@ -67,7 +69,7 @@ public final class SpearCombat {
             Chain c=ACTIVE.get(p);
             if(c==null){c=new Chain(p);ACTIVE.put(p,c);c.begin(p,0,now);return;}
             if(!c.valid(p))return;
-            int age=now-c.start,wait=beat(c.stage).next()-age;
+            int age=now-c.start,wait=beat(c.animation()).next()-age;
             if(wait<=0)c.begin(p,next(c.stage,age),now);
             else if(wait<=BUFFER)c.queued=true;
         }));
@@ -79,14 +81,18 @@ public final class SpearCombat {
                 if(!c.valid(p)){
                     broadcast(p,-1);it.remove();continue;
                 }
-                var beat=beat(c.stage);
+                var beat=beat(c.animation());
                 if(c.queued && age>=beat.next()){c.begin(p,next(c.stage,age),now);continue;}
                 if(age>Math.max(WINDOW,beat.length())){it.remove();continue;}
-                if(c.alternate && c.stage==2 && age==2)sound(p,ModSounds.SPEAR_SWEEP,.73f,.87f);
-                if(c.alternate && c.stage==2 && age==7)sound(p,ModSounds.SPEAR_THRUST,.83f,1.24f);
-                if(age==beat.hit()-(c.stage==2?4:3))
+                if(c.alternate && c.stage==2 && age==2)sound(p,ModSounds.SPEAR_SWEEP,.18f,.87f);
+                if(c.alternate && c.stage==2 && age==7)sound(p,ModSounds.SPEAR_THRUST,.14f,1.24f);
+                if(c.stage==3 && age==2)
+                    sound(p,c.alternate?ModSounds.SPEAR_RETURN:ModSounds.SPEAR_RISE,.88f,1);
+                if(c.stage==4 && age==3)
+                    sound(p,c.alternate?ModSounds.SPEAR_VAULT:ModSounds.SPEAR_COIL,.95f,1);
+                if(c.stage<3 && age==beat.hit()-(c.stage==2?4:3))
                     sound(p,switch(c.stage){case 1->ModSounds.SPEAR_SWEEP;case 2->ModSounds.SPEAR_DRIVE;default->c.alternate?ModSounds.SPEAR_SWEEP:ModSounds.SPEAR_THRUST;},
-                            .96f,c.alternate?(c.stage==1?1.29f:.92f):(c.stage==0?1.21f:c.stage==1?1.08f:.94f));
+                            .184f,c.alternate?(c.stage==1?1.29f:.92f):(c.stage==0?1.21f:c.stage==1?1.08f:.94f));
                 if(age==beat.hit())strike(p,c);
             }
         });
@@ -95,7 +101,7 @@ public final class SpearCombat {
                 var c=ACTIVE.get(p);
                 if(c!=null && c.valid(p)){
                     int age=p.getServer().getTicks()-c.start;
-                    if(age<beat(c.stage).length())send(viewer,p,clip(c.stage,c.alternate),age);
+                    if(age<beat(c.animation()).length())send(viewer,p,clip(c.stage,c.alternate),age);
                 }
             }
         });
@@ -123,6 +129,19 @@ public final class SpearCombat {
         p.getServerWorld().playSound(null,p.getX(),p.getY(),p.getZ(),event,SoundCategory.PLAYERS,volume,pitch);
     }
 
+    private static void impact(ServerPlayerEntity p,Vec3d at,int clip,boolean gold,boolean primary){
+        var buf=PacketByteBufs.create();
+        buf.writeByte(clip);
+        buf.writeDouble(at.x);buf.writeDouble(at.y);buf.writeDouble(at.z);
+        var ray=at.subtract(p.getEyePos());
+        if(ray.lengthSquared()<1e-8)ray=p.getRotationVector();
+        buf.writeFloat((float)Math.toDegrees(Math.atan2(-ray.y,ray.horizontalLength())));
+        buf.writeFloat((float)Math.toDegrees(Math.atan2(-ray.x,ray.z)));
+        buf.writeBoolean(gold);buf.writeBoolean(primary);
+        ServerPlayNetworking.send(p,IMPACT,buf);
+        for(var viewer:PlayerLookup.tracking(p))if(viewer!=p)ServerPlayNetworking.send(viewer,IMPACT,buf);
+    }
+
     private static void strike(ServerPlayerEntity p,Chain c){
         var world=c.world;
         Vec3d eye=p.getEyePos();
@@ -130,10 +149,10 @@ public final class SpearCombat {
         var candidates=world.getEntitiesByClass(LivingEntity.class,p.getBoundingBox().expand(REACH),
                 e->e.isAlive() && !e.isSpectator() && !e.isInvulnerable() && !BloodSwordCombat.excluded(p,e));
         if(candidates.isEmpty())return;
-        Map<LivingEntity,Double> hits=new HashMap<>();
+        Map<LivingEntity,Vec3d> hits=new HashMap<>();
         // Preserve nearest-body ordering. For a target under the reticle, use that exact
         // ray for the tip bonus, even if the sweep grazes a nearer corner of the box.
-        Map<LivingEntity,Double> center=new HashMap<>();
+        Map<LivingEntity,Vec3d> center=new HashMap<>();
         // Trace the blade fan against real block shapes. Both openers stop at the nearest body, the final cut pierces in a line.
         for(int angle=-arc;angle<=arc;angle+=3){
             Vec3d end=eye.add(Vec3d.fromPolar(p.getPitch(),p.getYaw()+angle).normalize().multiply(REACH+1e-6));
@@ -143,17 +162,18 @@ public final class SpearCombat {
                 var box=e.getBoundingBox();
                 var contact=box.contains(eye)?eye:box.raycast(eye,stop).orElse(null);
                 if(contact!=null){
-                    double distance=Math.min(REACH,eye.distanceTo(contact));
-                    hits.merge(e,distance,Math::min);
-                    if(angle==0)center.put(e,distance);
+                    hits.merge(e,contact,(a,b)->eye.squaredDistanceTo(a)<=eye.squaredDistanceTo(b)?a:b);
+                    if(angle==0)center.put(e,contact);
                 }
             }
         }
         boolean landed=false,tip=false;
-        for(var hit:hits.entrySet().stream().sorted(Map.Entry.comparingByValue()).toList()){
+        int shown=0;
+        for(var hit:hits.entrySet().stream().sorted(Comparator.comparingDouble(h->eye.squaredDistanceTo(h.getValue()))).toList()){
             var e=hit.getKey();
             if(!e.isAlive() || !c.valid(p))continue;
-            double d=center.getOrDefault(e,hit.getValue());
+            var point=center.getOrDefault(e,hit.getValue());
+            double d=Math.min(REACH,eye.distanceTo(point));
             float amount=damage(d)+EnchantmentHelper.getAttackDamage(c.stack,e.getGroup());
             // Let the follow-up connect only inside our own previous damage window.
             int now=p.getServer().getTicks();
@@ -168,13 +188,15 @@ public final class SpearCombat {
                 int fire=EnchantmentHelper.getFireAspect(p);
                 if(fire>0)e.setOnFireFor(4*fire);
                 EnchantmentHelper.onTargetDamaged(p,e);
+                if(shown<4)impact(p,point,c.animation(),tipRange(d),shown++==0);
                 landed=true;tip|=tipRange(d);
                 world.spawnParticles(ParticleTypes.CRIT,e.getX(),e.getBodyY(.58),e.getZ(),tipRange(d)?8:3,.13,.16,.13,.07);
             }
             if(c.stage==0)break;
         }
         if(landed){
-            sound(p,ModSounds.SPEAR_HIT,tip?1:.8f,c.stage==2?.81f:tip?1.13f:1);
+            if(tip || c.stage==4)sound(p,tip?ModSounds.SPEAR_CHIME:ModSounds.SPEAR_PUNCH,.74f,c.stage==4?.86f:1);
+            else sound(p,ModSounds.SPEAR_HIT,.274f,c.stage==2?.81f:1);
             if(!p.getAbilities().creativeMode)c.stack.damage(1,p,user->user.sendToolBreakStatus(Hand.MAIN_HAND));
         }
     }

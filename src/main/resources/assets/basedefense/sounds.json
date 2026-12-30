@@ -1,4 +1,10 @@
 {
+  "item.spear.rise": {"sounds": ["basedefense:item/spear/rise"], "subtitle": "subtitles.basedefense.spear.rise"},
+  "item.spear.coil": {"sounds": ["basedefense:item/spear/coil"], "subtitle": "subtitles.basedefense.spear.coil"},
+  "item.spear.return": {"sounds": ["basedefense:item/spear/return"], "subtitle": "subtitles.basedefense.spear.return"},
+  "item.spear.vault": {"sounds": ["basedefense:item/spear/vault"], "subtitle": "subtitles.basedefense.spear.vault"},
+  "item.spear.chime": {"sounds": ["basedefense:item/spear/chime"], "subtitle": "subtitles.basedefense.spear.chime"},
+  "item.spear.punch": {"sounds": ["basedefense:item/spear/punch"], "subtitle": "subtitles.basedefense.spear.punch"},
   "skill.metal_ring.swing": {
     "sounds": [
       "basedefense:skill/metal_ring/swing"

@@ -42,18 +42,22 @@ public final class SpearMotionCheck {
             check((SpearView.tint(d)==0xffffcc50)==(damage(d)==9),"yellow cross matches damage");
         }
         check(damage(2.999)==5 && damage(3)==9 && damage(4.5)==9 && damage(4.501)==0,"tip range");
-        check(next(0,10)==1 && next(1,11)==2 && next(2,22)==0 && next(1,23)==0,"chain");
-        check(!validClip(-1) && !validClip(6),"reject invalid animation");
-        for(int i=0;i<6;i++){
-            check(clip(i%3,i>=3)==i && beat(i).hit()==beat(i%3).hit(),"shared combat clock");
-            check(beat(i).halfArc()==new int[]{0,90,0,36,90,0}[i],"attack geometry");
-            int previous=(i+5)%6;
+        check(next(0,10)==1 && next(1,11)==2 && next(2,22)==3 && next(3,12)==4 && next(4,19)==0 && next(1,23)==0,"chain");
+        check(!validClip(-1) && !validClip(10),"reject invalid animation");
+        int[] order={0,1,2,6,7,3,4,5,8,9};
+        for(int n=0;n<order.length;n++){
+            int i=order[n],stage=n%5;
+            check(index(i)==stage && validClip(i),"clip index");
+            check(next(stage,beat(i).next())==(stage+1)%5 && next(stage,WINDOW+1)==0,"buffer and timeout");
+            check(clip(stage,n>=5)==i && beat(i).hit()==beat(clip(stage,false)).hit(),"shared combat clock");
+            check(beat(i).halfArc()==new int[]{0,90,0,36,90,0,66,0,66,0}[i],"attack geometry");
+            int previous=order[(n+9)%10];
             var prior=SpearMotion.pose(previous,beat(previous).next(),null,0,0,0,0);
             var incoming=SpearMotion.pose(i,0,prior,0,0,0,0,1);
             for(int k=1;k<prior.length;k++)check(Math.abs(prior[k]-incoming[k])<.0001,"handoff "+i);
             check(SpearMotion.release(i,beat(i).next())==0,"grip reset");
             var b=beat(i);
-            check(b.hit()==new int[]{4,5,9}[i%3] && b.next()==new int[]{7,8,16}[i%3],"contact tempo");
+            check(b.hit()==new int[]{4,5,9,7,11}[stage] && b.next()==new int[]{7,8,16,12,19}[stage],"contact tempo");
             check(SpearMotion.lift(i,b.next())==0 && SpearMotion.turn(i,b.next())%360==0,"clean handoff");
             check(SpearMotion.lift(i,b.hit())==0,"landing");
             float before=-1;
@@ -73,7 +77,7 @@ public final class SpearMotionCheck {
                 check(b.forwardStep(t,1,1)==0 && b.forwardStep(t,1,-1)==0,"dodge");
                 check(b.step(t)<.36,"bounded substep");
             }
-            check(Math.abs(step-new double[]{.6,0,1.2}[i%3])<1e-6 && b.next()>b.hit(),"stride");
+            check(Math.abs(step-new double[]{.6,0,1.2,0,1.1}[stage])<1e-6 && b.next()>b.hit(),"stride");
             for(float armor:new float[]{0,.55f})for(int mode=0;mode<5;mode++){
                 float[] entry=mode==0?prior:null;
                 SpearMotion.Rig prev=null;
@@ -119,7 +123,7 @@ public final class SpearMotionCheck {
                     check(rotation<3,"no cutting arc "+rotation);
                 }
                 else if(i==2)check(rotation>2,"single overhead arc "+rotation);
-                else check(rotation>new double[]{4,6,0,4,6,6}[i],"swing coverage "+i);
+                else check(rotation>new double[]{4,6,0,4,6,6,3,1.3,4,6}[i],"swing coverage "+i+" "+rotation);
             }
         }
         var spin=SpearMotion.solve(SpearMotion.pose(-1,0,null,0,0,0,0),12,0,.55f);
