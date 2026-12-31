@@ -55,71 +55,24 @@ import java.util.Set;
 
 /**
  * Босс «Кровожад»: огромное (×1.3 модель, хитбокс 1.6×4.0) алое чудовище, 600 HP, две фазы (вторая — с 300 HP).
- * Модель и анимации — tools/bloodthirster_gen.py (проверка рывков — tools/anim_check.py), тайминги ниже
- * совпадают с анимациями (атаки растянуты на 20% — тяжелее и плавнее). Урон: +25% к первой версии и ещё +1,
- * дальность +1.2 блока.
- * <p>1‑я фаза (сгорбленный зверь, когти):</p>
- * <ul>
- *   <li>SWING — разворот, лапа высоко за головой и удар всем телом в землю: 11 (+ трещина вперёд);</li>
- *   <li>RIFT — «разрыв земли»: на дыбы, удар когтями в землю — по земле бежит волна кровавых гейзеров (10),
- *       второй удар — три волны веером;</li>
- *   <li>POUNCE — распрямляется во весь рост и прыгает в точку, где цель была за 0.3 с до прыжка: 20
- *       (успел убежать — увернулся).</li>
- * </ul>
- * <p>Смена фазы (TRANSFORM, 3 с, неуязвим): выпрямляется, венец из шипов, два огромных красно‑чёрных меча.</p>
- * <p>2‑я фаза:</p>
- * <ul>
- *   <li>SLASH — «жатва»: серия — разрез справа налево 9.75, взмах снизу вверх 9.75, оба меча сверху в землю 12
- *       (удары засчитываются по траектории лезвия — {@link #arcHit});</li>
- *   <li>THRUST — «пронзатель»: длинный выпад‑рывок с уколом 13.5 и вспарывающий взмах вверх 8.5 (подбрасывает);</li>
- *   <li>SUMMON — «зов выводка»: фонтан крови, из него 1 мелкий кровожад (раз в 2 мин);</li>
- *   <li>EGGS — «кровавая кладка»: земля вскипает кровью, 3 яйца (раз в 2 мин);</li>
- *   <li>EXEC — «багровая казнь» (мощная): взмывает и обрушивается мечами в точку цели — 21 и кольцо кровавых
- *       гейзеров, затем вырывает мечи широким разрезом в обе стороны — 11.</li>
- * </ul>
+ * Боевые приёмы и окна попаданий задаёт CrimsonDance. Отдельные действия — смена фазы,
+ * кладка и призыв выводка. Их номера сохранены для статусов сущности.
  * Скорость в бою ≈ бег игрока − 15% (во 2‑й фазе +7%). Раз в 7 с рядом появляется кровавая лужа.
  */
 public class BloodthirsterEntity extends HostileEntity implements BloodKin {
 
     public static final int NONE = -1;
-    public static final int SWING = 0;
-    public static final int RIFT = 1;
-    public static final int POUNCE = 2;
-    public static final int LAND = 3;
     public static final int TRANSFORM = 4;
-    public static final int SLASH = 5;
-    public static final int THRUST = 6;
     public static final int SUMMON = 7;
     public static final int EGGS = 8;
-    public static final int EXEC = 9;
-    public static final int EXEC_LAND = 10;
     public static final byte STATUS_BASE = 70;
 
     /** Длительности (тики), как у анимаций. */
-    public static final int SWING_TICKS = 57;
-    public static final int RIFT_TICKS = 62;
-    public static final int POUNCE_WINDUP = 29;
-    public static final int LAND_TICKS = 38;
     public static final int TRANSFORM_TICKS = 60;
     /** На этом тике смены фазы появляются мечи и венец (и меняется облик). */
     public static final int TRANSFORM_SWITCH = 44;
-    public static final int SLASH_TICKS = 101;
-    public static final int THRUST_TICKS = 69;
     public static final int SUMMON_TICKS = 66;
     public static final int EGGS_TICKS = 71;
-    public static final int EXEC_WINDUP = 29;
-    public static final int EXEC_LAND_TICKS = 57;
-
-    /** Урон (×1.25 к первой версии и ещё +1 каждой атаке). */
-    static final float DMG_SWING = 14f;
-    static final float DMG_RIFT = 13f;
-    static final float DMG_POUNCE = 23f;
-    static final float DMG_REAP = 12.75f;
-    static final float DMG_REAP_SLAM = 15f;
-    static final float DMG_THRUST = 16.5f;
-    static final float DMG_RIP = 11.5f;
-    static final float DMG_EXEC = 24f;
-    static final float DMG_EXEC_RIP = 14f;
     /** Шанс наложить/усилить «Кровотёк» за попадание. */
     static final float BLEED_CHANCE = 0.35f;
     /** Дополнительное лечение за каждое попадание (отдельно от вампиризма и регенерации). */
@@ -405,7 +358,7 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
     @Override
     public void handleStatus(byte status) {
         int a = status - STATUS_BASE;
-        if (a >= SWING && a <= EXEC_LAND) {
+        if (a == TRANSFORM || a == SUMMON || a == EGGS) {
             this.clientAction = a;
             this.clientActionAge = this.age;
         } else {
@@ -528,45 +481,6 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
         return e.getY() < this.getY() + up && e.getY() + e.getHeight() > this.getY() - 1.0;
     }
 
-    /** Удар конусом вперёд: reach — до края цели, halfAngle — половина угла. */
-    int coneHit(double reach, double halfAngle, float damage, double knock, double up, boolean multiHit) {
-        int n = 0;
-        for (LivingEntity e : this.victims(reach + 1)) {
-            double[] r = this.rel(e);
-            if (r[1] <= reach && Math.abs(r[0]) <= halfAngle + r[2] && this.heightOk(e, 6.0)) {
-                this.strike(e, damage, knock, up, multiHit);
-                n++;
-            }
-        }
-        return n;
-    }
-
-    /** Взмах клинка: попадает по всем, кого лезвие прошло между углами a0 и a1 (каждого — один раз за атаку). */
-    int arcHit(Set<Integer> hit, double reach, double a0, double a1, float damage, double knock, double up) {
-        double lo = Math.min(a0, a1);
-        double hi = Math.max(a0, a1);
-        int n = 0;
-        for (LivingEntity e : this.victims(reach + 1)) {
-            double[] r = this.rel(e);
-            if (r[1] <= reach && r[0] >= lo - r[2] && r[0] <= hi + r[2] && this.heightOk(e, 6.5) && hit.add(e.getId())) {
-                this.strike(e, damage, knock, up, true);
-                n++;
-            }
-        }
-        return n;
-    }
-
-    int radiusHit(double radius, float damage, double knock, double up, boolean multiHit) {
-        int n = 0;
-        for (LivingEntity e : this.victims(radius + 1)) {
-            if (this.rel(e)[1] <= radius && this.heightOk(e, 5.0)) {
-                this.strike(e, damage, knock, up, multiHit);
-                n++;
-            }
-        }
-        return n;
-    }
-
     void push(double radius, double knock, double up) {
         for (LivingEntity e : this.victims(radius)) {
             e.takeKnockback(knock, this.getX() - e.getX(), this.getZ() - e.getZ());
@@ -577,12 +491,6 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
 
     void sound(SoundEvent s, float vol, float pitch) {
         this.getWorld().playSound(null, this.getX(), this.getY(), this.getZ(), s, SoundCategory.HOSTILE, vol, pitch);
-    }
-
-    /** Брызги крови в точке перед собой на расстоянии d и высоте y. */
-    void bloodAhead(double d, double y, int count, double spread) {
-        Vec3d p = this.getPos().add(this.forward().multiply(d));
-        BloodFx.splash(this.getWorld(), p.x, this.getY() + y, p.z, count, spread);
     }
 
     void groundDust(double d, double radius, int count) {
@@ -715,15 +623,6 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
         }
     }
 
-    /** Дуга брызг и «следов взмаха» от угла a0 до a1 (градусы относительно взгляда, + — влево) радиусом r. */
-    void bloodArc(double a0, double a1, double r, double y, int steps) {
-        if (!(this.getWorld() instanceof ServerWorld s)) {
-            return;
-        }
-        com.lesha_top1972.basedefense.fx.Fx.arc(s, this.getPos(), this.getYaw(), a0, a1, r, y, steps,
-                com.lesha_top1972.basedefense.fx.Fx.F_BLOOD | com.lesha_top1972.basedefense.fx.Fx.F_SWEEP);
-    }
-
     /** Трещина по земле вперёд от точки d на длину len (пыль блоков + кровь). */
     void crackLine(double d, double len) {
         if (!(this.getWorld() instanceof ServerWorld s)) {
@@ -752,21 +651,6 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
         return this.getBoundingBox().expand(3.0, 1.5, 3.0);      // плащ и мечи выходят за хитбокс
     }
 
-    /** Волна кровавых гейзеров по земле («Разрыв земли»). */
-    static final class Wave {
-        Vec3d pos;
-        final Vec3d dir;
-        int life;
-        final Set<Integer> hit = new HashSet<>();
-
-        Wave(Vec3d pos, Vec3d dir, int life) {
-            this.pos = pos;
-            this.dir = dir;
-            this.life = life;
-        }
-    }
-
-    /** Бой: выбор атаки по расстоянию и фазе, тайминги ударов, прыжки, волны, смена фазы. */
     static class BrawlGoal extends Goal {
         private final BloodthirsterEntity boss;
         private int action = NONE;
@@ -774,19 +658,14 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
         private int cooldown = 40;
         private int lastAction = NONE;
         private int pathDelay;
-        private int pounceCd = 80;
-        private int riftCd = 60;
         private int side = 1;
         private int revelCd;
-        private int execCd = 200;
+        private int flourishCd;
         private int summonCd = 160;
         private int eggsCd = 260;
-        private Vec3d aim = Vec3d.ZERO;
-        private Vec3d leapVel = Vec3d.ZERO;
-        private Vec3d dashDir = Vec3d.ZERO;
         private List<BlockPos> spots = new ArrayList<>();
         private final Set<Integer> hitIds = new HashSet<>();
-        private final List<Wave> waves = new ArrayList<>();
+
 
         BrawlGoal(BloodthirsterEntity boss) {
             this.boss = boss;
@@ -804,7 +683,7 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
 
         @Override
         public boolean shouldContinue() {
-            return this.action != NONE || !this.waves.isEmpty() || valid(this.boss.getTarget());
+            return this.action != NONE || valid(this.boss.getTarget());
         }
 
         @Override
@@ -826,7 +705,6 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
             }
             this.boss.transforming = false;
             this.action = NONE;
-            this.waves.clear();
             this.boss.dataTracker.set(DANCE, 0L);
             this.boss.dataTracker.set(FACING, Float.MAX_VALUE);
         }
@@ -851,41 +729,21 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
         private int pick(double dist) {
             List<int[]> options = new ArrayList<>();
             BloodthirsterEntity b = this.boss;
-            if (!b.isPhase2()) {
-                if (dist < 7.2) {
-                    options.add(new int[]{SWING, 50});
-                }
-                if (this.riftCd <= 0 && dist < 12) {
-                    options.add(new int[]{RIFT, dist < 7.2 ? 30 : 45});
-                }
-                if (this.pounceCd <= 0 && dist > 3.5 && dist < 18) {
-                    options.add(new int[]{POUNCE, dist < 7.2 ? 12 : 50});
-                }
-                if (this.eggsCd <= 0 && dist < 22 && b.countNearby(BloodEggEntity.class, 32) < 6) {
-                    options.add(new int[]{EGGS, 20});
-                }
-            } else {
-                if (dist < 7.2) {
-                    options.add(new int[]{SLASH, 50});
-                    options.add(new int[]{THRUST, 15});
-                } else if (dist < 13) {
-                    options.add(new int[]{THRUST, 45});
-                }
-                if (this.execCd <= 0 && dist > 3.0 && dist < 18) {
-                    options.add(new int[]{EXEC, 35});
-                }
-                if (this.summonCd <= 0 && dist < 22 && b.countNearby(BloodlingEntity.class, 32) < 4) {
-                    options.add(new int[]{SUMMON, 25});
-                }
-                if (this.eggsCd <= 0 && dist < 22 && b.countNearby(BloodEggEntity.class, 32) < 6) {
-                    options.add(new int[]{EGGS, 25});
-                }
+            if (eggsCd <= 0 && dist < 22 && b.countNearby(BloodEggEntity.class, 32) < 6) {
+                options.add(new int[]{EGGS, b.isPhase2() ? 25 : 20});
+            }
+            if (b.isPhase2() && summonCd <= 0 && dist < 22 && b.countNearby(BloodlingEntity.class, 32) < 4) {
+                options.add(new int[]{SUMMON, 25});
+            }
+            if (flourishCd == 0 && dist > 6 && dist < 16) {
+                options.add(new int[]{FLOURISH.id(), dist > 10 ? 65 : 29});
             }
             if (dist < 8.3) options.add(new int[]{LASH.id(), 38});
             if (dist > 3 && dist < 11) options.add(new int[]{NEEDLE.id(), 34});
             if (dist < 5.3) options.add(new int[]{RETURN.id(), 29});
             if (dist > 3 && dist < 7) options.add(new int[]{FLANK.id(), 32});
             if (b.isPhase2()) {
+                if (dist < 5.6) options.add(new int[]{SCISSORS.id(), 42});
                 if (dist < 6.5) options.add(new int[]{CLEAVE.id(), 46});
                 if (dist < 9 && revelCd == 0) options.add(new int[]{REVEL.id(), 73});
             }
@@ -911,23 +769,14 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
 
         @Override
         public void tick() {
-            if (this.pounceCd > 0) {
-                this.pounceCd--;
-            }
-            if (this.riftCd > 0) {
-                this.riftCd--;
-            }
-            if (this.execCd > 0) {
-                this.execCd--;
-            }
             if (this.summonCd > 0) {
                 this.summonCd--;
             }
             if (this.eggsCd > 0) {
                 this.eggsCd--;
             }
+            if (flourishCd > 0) flourishCd--;
             if (revelCd > 0) revelCd--;
-            this.tickWaves();
             BloodthirsterEntity b = this.boss;
             LivingEntity target = b.getTarget();
             boolean hasTarget = valid(target);
@@ -986,97 +835,9 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
             }
         }
 
-        /** Волна гейзеров бежит по земле 0.75 блока за тик; задевает в радиусе 1.4 (каждого — один раз). */
-        private void tickWaves() {
-            BloodthirsterEntity b = this.boss;
-            for (int i = this.waves.size() - 1; i >= 0; i--) {
-                Wave w = this.waves.get(i);
-                w.pos = w.pos.add(w.dir.multiply(0.75));
-                BlockPos ground = b.groundSpot(w.pos.x, w.pos.z);
-                if (ground == null || --w.life <= 0) {
-                    this.waves.remove(i);
-                    continue;
-                }
-                double gy = ground.getY();
-                w.pos = new Vec3d(w.pos.x, gy, w.pos.z);
-                BloodFx.splash(b.getWorld(), w.pos.x, gy + 0.4, w.pos.z, 8, 0.35);
-                BloodFx.splash(b.getWorld(), w.pos.x, gy + 1.4, w.pos.z, 4, 0.2);
-                if (b.getWorld() instanceof ServerWorld s) {
-                    BlockState gs = b.getWorld().getBlockState(ground.down());
-                    if (!gs.isAir()) {
-                        s.spawnParticles(new BlockStateParticleEffect(ParticleTypes.BLOCK, gs), w.pos.x, gy + 0.1,
-                                w.pos.z, 10, 0.4, 0.1, 0.4, 0.3);
-                    }
-                }
-                if (w.life % 3 == 0) {
-                    b.getWorld().playSound(null, w.pos.x, gy, w.pos.z, SoundEvents.BLOCK_POINTED_DRIPSTONE_LAND,
-                            SoundCategory.HOSTILE, 0.8f, 0.6f);
-                }
-                for (LivingEntity e : b.getWorld().getEntitiesByClass(LivingEntity.class,
-                        new Box(w.pos, w.pos).expand(1.6, 2.5, 1.6),
-                        e -> e.isAlive() && !(e instanceof BloodKin) && !(e instanceof PlayerEntity p
-                                && (p.isCreative() || p.isSpectator())))) {
-                    double dx = e.getX() - w.pos.x;
-                    double dz = e.getZ() - w.pos.z;
-                    if (dx * dx + dz * dz <= 1.4 * 1.4 + e.getWidth() && w.hit.add(e.getId())) {
-                        b.strike(e, DMG_RIFT, 0.5, 0.65, true);
-                    }
-                }
-            }
-        }
-
-        private void wave(double angleDeg) {
-            BloodthirsterEntity b = this.boss;
-            float yaw = (b.getYaw() + (float) -angleDeg) * MathHelper.RADIANS_PER_DEGREE;
-            Vec3d dir = new Vec3d(-MathHelper.sin(yaw), 0, MathHelper.cos(yaw));
-            this.waves.add(new Wave(b.getPos().add(dir.multiply(2.6)), dir, 15));
-        }
-
-        private void dash(double speed) {
-            BloodthirsterEntity b = this.boss;
-            b.setVelocity(this.dashDir.x * speed, b.getVelocity().y, this.dashDir.z * speed);
-            b.velocityModified = true;
-        }
-
         private void brake() {
             Vec3d v = this.boss.getVelocity();
             this.boss.setVelocity(v.x * 0.5, v.y, v.z * 0.5);
-        }
-
-        /** Прыжок в точку aim: подъём vy, время полёта ≈ 2·vy/0.08 тиков. */
-        private void leapTo(double vy, double maxSpeed) {
-            BloodthirsterEntity b = this.boss;
-            Vec3d d = new Vec3d(this.aim.x - b.getX(), 0, this.aim.z - b.getZ());
-            double flight = 2 * vy / 0.08 - 1;
-            double speed = Math.min(maxSpeed, d.length() / flight);
-            this.leapVel = d.lengthSquared() > 0.01 ? d.normalize().multiply(speed) : Vec3d.ZERO;
-            b.setVelocity(this.leapVel.x, vy, this.leapVel.z);
-            b.velocityModified = true;
-        }
-
-        /** В полёте держим горизонтальную скорость; true — приземлился. */
-        private boolean flying(int sinceJump) {
-            BloodthirsterEntity b = this.boss;
-            Vec3d v = b.getVelocity();
-            b.setVelocity(this.leapVel.x, v.y, this.leapVel.z);
-            if ((b.isOnGround() && sinceJump > 3) || sinceJump > 70) {
-                b.setVelocity(0, b.getVelocity().y, 0);
-                return true;
-            }
-            return false;
-        }
-
-        /** Окно взмаха: на тиках t0..t1 лезвие проходит углы a0→a1 (линейно). */
-        private void sweep(int t, int t0, int t1, double a0, double a1, double reach, float dmg, double knock,
-                           double up) {
-            if (t < t0 || t > t1) {
-                return;
-            }
-            double f0 = (t - 1 - t0) / (double) (t1 - t0);
-            double f1 = (t - t0) / (double) (t1 - t0);
-            double from = a0 + (a1 - a0) * Math.max(0.0, f0);
-            double to = a0 + (a1 - a0) * f1;
-            this.boss.arcHit(this.hitIds, reach, from, to, dmg, knock, up);
         }
 
         // Проверяем пространство всей фигуры и опору под следующим шагом с запасом на инерцию.
@@ -1119,14 +880,19 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
                 if (!step(.32, 0)) brake();
             } else brake();
 
+            if (move == SCISSORS && t == 26) b.sound(SoundEvents.BLOCK_ANVIL_LAND, .42f, 1.65f);
             if (t == 3) b.sound(ModSounds.CRIMSON_DRAW, 1.15f, move == REVEL ? .66f : 1f);
+            // Оба клинка «Ножниц» сходятся одновременно. Один звук и одно попадание на цель.
+            int previousStart = -1;
             for (CrimsonDance.Cut cut : move.cuts) {
-                if (t == cut.start() - 2) {
+                boolean newSwing = cut.start() != previousStart;
+                previousStart = cut.start();
+                if (newSwing && t == cut.start() - 2) {
                     b.sound(cut.line() ? ModSounds.CRIMSON_PIERCE : ModSounds.CRIMSON_WHIP,
                             1.25f, move == CLEAVE ? .74f : 1f + (t % 5) * .045f);
                 }
                 if (t < cut.start() || t > cut.end()) continue;
-                if (t == cut.start()) hitIds.clear();
+                if (newSwing && t == cut.start()) hitIds.clear();
                 for (LivingEntity e : b.victims(cut.reach() + 1)) {
                     if (hitIds.contains(e.getId()) || !b.heightOk(e, move == RETURN ? 1.05 : 3.6)) continue;
                     double[] r = b.rel(e);
@@ -1141,6 +907,7 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
                 }
             }
             if (t >= move.length) {
+                if (move == FLOURISH) flourishCd = 105;
                 if (move == REVEL) revelCd = 320;
                 finish(move.recovery);
             }
@@ -1155,95 +922,6 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
                 return;
             }
             switch (this.action) {
-                case SWING -> {
-                    // разворот, лапа за головой (рёв на 17), удар всем телом в землю на 29, когти волочатся
-                    if (target != null && t < 22) {
-                        b.faceTarget(target);
-                    }
-                    if (t == 17) {
-                        b.sound(SoundEvents.ENTITY_RAVAGER_ROAR, 1.2f, 0.75f);
-                    }
-                    if (t == 29) {
-                        b.coneHit(7.0, 55, DMG_SWING, 1.4, 0.45, false);
-                        b.sound(SoundEvents.ENTITY_GENERIC_EXPLODE, 0.5f, 0.6f);
-                        b.sound(SoundEvents.ENTITY_RAVAGER_ATTACK, 1.3f, 0.6f);
-                        b.groundDust(3.8, 1.0, 30);
-                        b.crackLine(2.5, 4.5);
-                        b.bloodAhead(3.8, 0.6, 22, 0.9);
-                    }
-                    if (t >= SWING_TICKS) {
-                        this.finish(36);
-                    }
-                }
-                case RIFT -> {
-                    // на дыбы с рёвом, удар когтями в землю на 20 (волна вперёд), второй на 36 (три волны веером)
-                    if (target != null && (t < 17 || (t > 25 && t < 33))) {
-                        b.faceTarget(target);
-                    }
-                    if (t == 8) {
-                        b.sound(SoundEvents.ENTITY_RAVAGER_ROAR, 1.4f, 0.65f);
-                    }
-                    if (t == 20) {
-                        this.wave(0);
-                        b.groundDust(2.8, 1.4, 36);
-                        b.geyserRing(2.6);
-                        b.sound(SoundEvents.ENTITY_GENERIC_EXPLODE, 0.6f, 0.55f);
-                        b.radiusHit(4.0, DMG_RIFT, 1.0, 0.5, true);
-                    }
-                    if (t == 28) {
-                        b.sound(SoundEvents.ENTITY_RAVAGER_ROAR, 1.0f, 0.9f);
-                    }
-                    if (t == 36) {
-                        this.wave(-28);
-                        this.wave(0);
-                        this.wave(28);
-                        b.groundDust(2.8, 1.6, 44);
-                        b.geyserRing(3.2);
-                        b.sound(SoundEvents.ENTITY_GENERIC_EXPLODE, 0.8f, 0.5f);
-                        b.sound(SoundEvents.ENTITY_RAVAGER_ATTACK, 1.4f, 0.5f);
-                        b.radiusHit(4.0, DMG_RIFT, 1.0, 0.5, true);
-                    }
-                    if (t >= RIFT_TICKS) {
-                        this.riftCd = 160;
-                        this.finish(36);
-                    }
-                }
-                case POUNCE -> {
-                    // во весь рост с воплем (следит до 23), прыжок на 29 в запомненную точку
-                    if (t < 23 && target != null) {
-                        b.faceTarget(target);
-                    }
-                    if (t == 10) {
-                        b.sound(SoundEvents.ENTITY_RAVAGER_ROAR, 1.5f, 0.7f);
-                    }
-                    if (t == 23) {
-                        this.aim = target != null ? target.getPos() : b.getPos().add(b.forward().multiply(7));
-                    }
-                    if (t == POUNCE_WINDUP) {
-                        this.leapTo(0.85, 1.35);
-                        b.groundDust(0, 1.0, 24);
-                        b.sound(SoundEvents.ENTITY_RAVAGER_STEP, 1.6f, 0.5f);
-                    }
-                    if (t > POUNCE_WINDUP && this.flying(t - POUNCE_WINDUP)) {
-                        this.action = LAND;
-                        this.tick = 0;
-                        b.sendAction(LAND);
-                        b.radiusHit(4.6, DMG_POUNCE, 1.2, 0.5, false);
-                        b.groundDust(0, 1.8, 50);
-                        b.geyserRing(3.4);
-                        b.sound(SoundEvents.ENTITY_GENERIC_EXPLODE, 0.7f, 0.6f);
-                        b.sound(SoundEvents.ENTITY_RAVAGER_ATTACK, 1.4f, 0.5f);
-                    }
-                }
-                case LAND -> {
-                    if (t == 12) {
-                        b.sound(SoundEvents.ENTITY_RAVAGER_ROAR, 1.0f, 0.8f);
-                    }
-                    if (t >= LAND_TICKS) {
-                        this.pounceCd = 220;
-                        this.finish(30);
-                    }
-                }
                 case TRANSFORM -> {
                     b.getNavigation().stop();
                     if (t == 1) {
@@ -1274,93 +952,7 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
                         b.transforming = false;
                         this.summonCd = 160;
                         this.eggsCd = 300;
-                        this.execCd = 200;
                         this.finish(30);
-                    }
-                }
-                case SLASH -> {
-                    // «Жатва»: долгий замах правым мечом (0–28), разрез справа налево (29–38);
-                    // левый меч заводится назад‑вниз (39–47) и рассекает снизу вверх (48–57);
-                    // оба меча медленно поднимаются над головой (58–70) и обрушиваются в землю (77)
-                    if (target != null && (t < 26 || (t > 38 && t < 46) || (t > 58 && t < 70))) {
-                        b.faceTarget(target);
-                    }
-                    if (t == 12) {
-                        b.sound(SoundEvents.ENTITY_RAVAGER_ROAR, 0.9f, 1.1f);
-                    }
-                    if (t == 29 || t == 48) {
-                        b.sound(SoundEvents.ENTITY_PLAYER_ATTACK_SWEEP, 1.5f, t == 29 ? 0.45f : 0.55f);
-                    }
-                    if (t == 33) {
-                        b.bloodArc(-100, 70, 4.4, 1.8, 18);
-                    }
-                    this.sweep(t, 29, 38, -118, 72, 7.2, DMG_REAP, 1.0, 0.15);
-                    if (t == 44) {
-                        this.hitIds.clear();
-                    }
-                    this.sweep(t, 48, 57, 130, -70, 6.8, DMG_REAP, 0.8, 0.5);
-                    if (t == 52) {
-                        b.bloodArc(120, -60, 4.0, 2.6, 16);
-                    }
-                    if (t == 62) {
-                        b.sound(SoundEvents.ENTITY_WARDEN_ROAR, 0.8f, 1.4f);
-                    }
-                    if (t == 72) {
-                        b.sound(SoundEvents.ENTITY_PLAYER_ATTACK_SWEEP, 1.4f, 0.35f);
-                    }
-                    if (t == 77) {
-                        b.coneHit(7.6, 32, DMG_REAP_SLAM, 1.3, 0.65, true);
-                        b.crackLine(2.5, 6.0);
-                        b.groundDust(4.2, 1.4, 40);
-                        b.geyserRing(2.6);
-                        b.bloodAhead(4.4, 0.5, 30, 1.1);
-                        b.sound(SoundEvents.ENTITY_GENERIC_EXPLODE, 0.8f, 0.5f);
-                        b.sound(SoundEvents.ENTITY_RAVAGER_ATTACK, 1.4f, 0.55f);
-                    }
-                    if (t >= SLASH_TICKS) {
-                        this.finish(33);
-                    }
-                }
-                case THRUST -> {
-                    // «Пронзатель»: долго сжимается 0–28, выпад‑рывок 29–39 (укол), вспарывающий взмах вверх на 47
-                    if (target != null && t < 28) {
-                        b.faceTarget(target);
-                    }
-                    if (t == 14) {
-                        b.sound(SoundEvents.ITEM_TRIDENT_RIPTIDE_1, 1.0f, 0.4f);
-                    }
-                    if (t == 29) {
-                        this.dashDir = b.forward();
-                        b.groundDust(-0.5, 0.8, 24);
-                        b.sound(SoundEvents.ENTITY_RAVAGER_ROAR, 0.9f, 1.2f);
-                    }
-                    if (t >= 29 && t < 40) {
-                        this.dash(t < 36 ? 0.75 : 0.45);
-                        for (LivingEntity e : b.victims(6.0)) {
-                            double[] r = b.rel(e);
-                            if (r[1] <= 6.4 && Math.abs(r[0]) <= 16 + r[2] && b.heightOk(e, 5.0)
-                                    && this.hitIds.add(e.getId())) {
-                                b.strike(e, DMG_THRUST, 0.6, 0.15, false);
-                                b.sound(SoundEvents.ENTITY_PLAYER_ATTACK_STRONG, 1.2f, 0.55f);
-                            }
-                        }
-                        if (t % 2 == 0) {
-                            b.bloodAhead(4.5, 1.6, 4, 0.3);
-                        }
-                        if (b.horizontalCollision && t > 30) {
-                            this.tick = 40;
-                        }
-                    }
-                    if (t >= 40 && t < 47) {
-                        this.brake();
-                    }
-                    if (t == 47) {
-                        b.coneHit(6.8, 40, DMG_RIP, 0.5, 0.85, true);
-                        b.bloodArc(-30, 30, 3.0, 3.4, 12);
-                        b.sound(SoundEvents.ENTITY_PLAYER_ATTACK_SWEEP, 1.3f, 0.7f);
-                    }
-                    if (t >= THRUST_TICKS) {
-                        this.finish(33);
                     }
                 }
                 case SUMMON -> {
@@ -1418,58 +1010,6 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
                     if (t >= EGGS_TICKS) {
                         this.eggsCd = EGGS_CD;
                         this.finish(27);
-                    }
-                }
-                case EXEC -> {
-                    // долгий присед с мечами‑крыльями (следит до 23), взмывает на 29, обрушивается в точку цели
-                    if (t < 23 && target != null) {
-                        b.faceTarget(target);
-                    }
-                    if (t == 5) {
-                        b.sound(SoundEvents.ENTITY_WARDEN_ROAR, 1.0f, 1.5f);
-                    }
-                    if (t == 23) {
-                        this.aim = target != null ? target.getPos() : b.getPos().add(b.forward().multiply(6));
-                    }
-                    if (t == EXEC_WINDUP) {
-                        this.leapTo(1.15, 1.4);
-                        b.groundDust(0, 1.2, 30);
-                        BloodFx.splash(b.getWorld(), b.getX(), b.getY() + 0.3, b.getZ(), 30, 1.0);
-                        b.sound(SoundEvents.ENTITY_ENDER_DRAGON_FLAP, 1.5f, 0.6f);
-                    }
-                    if (t > EXEC_WINDUP && t % 3 == 0) {
-                        BloodFx.splash(b.getWorld(), b.getX(), b.getBodyY(0.5), b.getZ(), 4, 0.6);
-                    }
-                    if (t > EXEC_WINDUP && this.flying(t - EXEC_WINDUP)) {
-                        this.action = EXEC_LAND;
-                        this.tick = 0;
-                        b.sendAction(EXEC_LAND);
-                        b.radiusHit(5.8, DMG_EXEC, 1.0, 0.8, false);
-                        b.groundDust(0, 2.2, 60);
-                        b.geyserRing(5.0);
-                        b.placePool(b.getBlockPos(), 2);
-                        b.sound(SoundEvents.ENTITY_GENERIC_EXPLODE, 1.0f, 0.5f);
-                        b.sound(SoundEvents.ENTITY_WARDEN_SONIC_BOOM, 0.6f, 0.6f);
-                    }
-                }
-                case EXEC_LAND -> {
-                    // стоит на колене с мечами в земле, на 30 вырывает их широким разрезом в обе стороны
-                    if (t > 2 && t < 26 && t % 3 == 0) {
-                        b.geyserRing(2.0 + t * 0.1);
-                    }
-                    if (t == 24) {
-                        b.sound(SoundEvents.ENTITY_RAVAGER_ROAR, 1.2f, 0.7f);
-                    }
-                    if (t == 30) {
-                        b.radiusHit(7.0, DMG_EXEC_RIP, 1.8, 0.4, true);
-                        b.bloodArc(-100, 100, 4.4, 1.4, 20);
-                        b.bloodArc(80, 280, 4.4, 1.4, 20);
-                        b.sound(SoundEvents.ENTITY_PLAYER_ATTACK_SWEEP, 1.5f, 0.5f);
-                        b.sound(SoundEvents.ENTITY_PLAYER_ATTACK_STRONG, 1.4f, 0.6f);
-                    }
-                    if (t >= EXEC_LAND_TICKS) {
-                        this.execCd = 540;
-                        this.finish(36);
                     }
                 }
                 default -> this.finish(20);

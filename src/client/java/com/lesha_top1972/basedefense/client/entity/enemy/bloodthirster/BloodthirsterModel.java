@@ -17,8 +17,7 @@ import static com.lesha_top1972.basedefense.entity.enemy.bloodthirster.Bloodthir
 /**
  * Модель босса «Кровожад» (geo/bloodthirster.geo.json, создаёт tools/bloodthirster_gen.py).
  * Движение по фазе: idle1/walk1/run1 (сгорбленный) или idle2/walk2/run2 (выпрямленный, с мечами).
- * Атаки по статусу с сервера; бросок — pounce_start → pounce_air (до приземления) → pounce_land,
- * «багровая казнь» — exec_start → exec_air (держит последнюю позу до приземления) → exec_land.
+ * Боевые клипы запускаются по часам CrimsonDance, прочие действия — по статусам сущности.
  * Мечи — отдельная модель (geo/bloodthirster_sword): в каждой руке своя дорожка оружия
  * (animations/bloodthirster_r/l.weapon.json), повороты смешиваются кватернионами — мечи не «прокручиваются».
  * Мечи и венец видны только во 2‑й фазе (и с середины смены облика; в смене облика мечи вырастают).
@@ -29,12 +28,6 @@ public class BloodthirsterModel extends BedrockEntityModel<BloodthirsterEntity> 
     private static final String[] IDLE = {"idle1", "idle2"};
     private static final String[] WALK = {"walk1", "walk2"};
     private static final String[] RUN = {"run1", "run2"};
-    private static final String[] ACTIONS = {
-            "swing", "rift", null, "pounce_land", "transform", "slash", "thrust", "summon", "eggs", null, "exec_land"
-    };
-    private static final BedrockAnimations.Clip EXEC_AIR = C.get("exec_air");
-    private static final float POUNCE_START_LEN = POUNCE_WINDUP / 20f;
-    private static final float EXEC_START_LEN = EXEC_WINDUP / 20f;
     /** С этого момента смены облика видны мечи и венец (они вырастают в анимации). */
     private static final float SWORDS_APPEAR = 2.0f;
 
@@ -129,24 +122,17 @@ public class BloodthirsterModel extends BedrockEntityModel<BloodthirsterEntity> 
             float frame = entity.danceTick(animationProgress - entity.age);
             ct = frame / 20f;
             w = Math.min(clamp01(frame / 4), clamp01((dance.length - frame) / 6));
-        } else if (a == POUNCE) {
-            if (t < 4f) {
-                clip = t < POUNCE_START_LEN ? "pounce_start" : "pounce_air";
-                ct = t < POUNCE_START_LEN ? t : t - POUNCE_START_LEN;
-                w = t < POUNCE_START_LEN ? clamp01(t / 0.1f) : 1f;
+        } else {
+            clip = switch (a) {
+                case TRANSFORM -> "transform";
+                case SUMMON -> "summon";
+                case EGGS -> "eggs";
+                default -> null;
+            };
+            if (clip != null) {
+                ct = t;
+                w = Math.min(clamp01(t / .12f), clamp01((C.get(clip).length() - t) / .25f));
             }
-        } else if (a == EXEC) {
-            if (t < 5f) {
-                clip = t < EXEC_START_LEN ? "exec_start" : "exec_air";
-                ct = t < EXEC_START_LEN ? t : Math.min(t - EXEC_START_LEN, EXEC_AIR.length());
-                w = t < EXEC_START_LEN ? clamp01(t / 0.1f) : 1f;
-            }
-        } else if (a >= 0 && a < ACTIONS.length && ACTIONS[a] != null && C.get(ACTIONS[a]) != null && t >= 0
-                && t < C.get(ACTIONS[a]).length()) {
-            clip = ACTIONS[a];
-            ct = t;
-            float in = (a == LAND || a == EXEC_LAND) ? 1f : clamp01(t / 0.12f);
-            w = Math.min(in, clamp01((C.get(clip).length() - t) / 0.25f));
         }
         float free = 1f - w;
 

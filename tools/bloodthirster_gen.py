@@ -4,7 +4,7 @@
 
 Запуск:  python tools/bloodthirster_gen.py
 Проверка без игры:
-    python tools/mob_preview.py bloodthirster swing 0.5,0.95,1.3
+    python tools/mob_preview.py bloodthirster lash 0.5,0.95,1.3
     python tools/mob_preview.py bloodling attack
     python tools/mob_preview.py blood_egg
 
@@ -998,16 +998,6 @@ def quat(R_):
 def B(name, fn, length_s, fps, loop, bones):
     out = bake_clip(fn, length_s, fps, loop, bones)
     for b in W_TRACKS:
-        if name == "slash" and b == "sword_r":
-            # Разворот над плечом у 2.75 с распределён на соседние отсчёты.
-            qs = LAST_TRACKS[b]["q"]
-            mid = round(2.75*fps)
-            for _ in range(5):
-                old = qs[:]
-                for k in range(mid-4,mid+5):
-                    q = [x+2*y+z for x,y,z in zip(*old[k-1:k+2])]
-                    mag = math.sqrt(sum(x*x for x in q))
-                    qs[k] = [round(x/mag,5) for x in q]
         W_TRACKS[b][name] = LAST_TRACKS[b]
     return out
 
@@ -1119,116 +1109,9 @@ def run1(t):
     return resolve(pr)
 
 
-# «Неуклюжий замах»: разворот и рёв, лапа высоко за головой, пауза‑напряжение — и всем телом обрушивает
-# её в землю перед собой (удар на 1.15 с), когти застревают и волочатся назад.
-SWING = [
-    (0.00, HUNCH, "lin"),
-    (0.40, dict(torso=(28, -38, -6), body=(6, -16, 0), body_pos=(0, 4.6, 0), head=(-26, 26, 0), rh=(-11, 8, 6),
-                r_pole=(0.6, -0.4, 1), lh=(6, 8, -13), rhand=(10, 0, 0), rcurl=10.0, jaw=24.0,
-                rf=(-3.6, 22, 2.6), lf=(3.0, 22, -3.4)), "out"),
-    (0.85, dict(torso=(-2, -44, -14), body=(-6, -18, 0), body_pos=(0, 1.2, 0), head=(-6, 30, 0), neck=(-6, 0, 0),
-                rh=(-9, -24, 9), r_pole=(0.3, 1, 0.5), rhand=(40, 0, 0), rcurl=-15.0, lh=(9, 2, -12), jaw=44.0,
-                ribbon=-4.0), "ease"),
-    (1.00, dict(torso=(-4, -46, -15), rh=(-9.5, -25, 10), jaw=48.0), "lin"),
-    (1.15, dict(torso=(56, 30, 10), body=(18, 18, 0), body_pos=(0, 7.5, 0), head=(-44, -18, 0), neck=(-10, 0, 0),
-                rh=(4, 15, -16), r_pole=(1, 0, 0.6), rhand=(-50, 0, 0), rcurl=45.0, lh=(10, 6, -6),
-                rf=(-3.6, 22, 4.2), lf=(3.4, 22, -6.0), jaw=20.0, hair=24.0, ribbon=14.0), "in"),
-    (1.35, dict(torso=(60, 32, 11), body_pos=(0, 8.0, 0), rh=(4.5, 16, -15.5), hair=10.0), "out"),
-    (1.75, dict(torso=(48, 16, 6), rh=(-3, 13, -10), rcurl=55.0, body_pos=(0, 6.0, 0), jaw=14.0), "ease"),
-    (2.20, HUNCH, "ease"),
-]
-
-
-def swing(t):
-    return resolve(layered(stretch(SWING), t))
-
-
-# «Голодный бросок»: распрямляется во весь рост, руки с когтями вскинуты в стороны, вопль;
-# резко приседает и прыгает (прыжок на 1.2 с)
-UNFURL = dict(body=(-12, 0, 0), body_pos=(0, -0.8, 0), torso=(-16, 0, 0), neck=(-12, 0, 0), head=(-20, 0, 0),
-              rh=(-18, -22, 1), lh=(18, -22, 1), r_pole=(0, 0.4, 1), l_pole=(0, 0.4, 1), rhand=(20, 0, -30),
-              lhand=(20, 0, 30), rcurl=-25.0, lcurl=-25.0, jaw=48.0, ribbon=-8.0, rf=(-4.2, 22, 0.5),
-              lf=(4.2, 22, -0.5), hair=-10.0)
 CROUCH = dict(body=(22, 0, 0), body_pos=(0, 8.5, 0), torso=(42, 0, 0), neck=(-14, 0, 0), head=(-42, 0, 0),
               rh=(-9, 5, -8), lh=(9, 5, -8), rhand=(-20, 0, 0), lhand=(-20, 0, 0), rcurl=30.0, lcurl=30.0, jaw=24.0,
               rf=(-3.8, 22, 3.6), lf=(3.8, 22, -2.6), ribbon=6.0)
-POUNCE_START = [
-    (0.00, HUNCH, "lin"),
-    (0.55, UNFURL, "out"),
-    (0.85, dict(UNFURL, head=(-28, 0, 0), jaw=56.0, rh=(-19, -23, 2), lh=(19, -23, 2)), "lin"),
-    (1.20, CROUCH, "in"),
-]
-AIR = dict(body=(32, 0, 0), body_pos=(0, 0, 0), torso=(30, 0, 0), neck=(-20, 0, 0), head=(-38, 0, 0),
-           rh=(-7, 1, -22), lh=(7, 1, -22), r_pole=(0.4, -1, 0.3), l_pole=(-0.4, -1, 0.3), rhand=(-60, 0, 0),
-           lhand=(-60, 0, 0), rcurl=-20.0, lcurl=-20.0, jaw=50.0, rf=(-3.2, 14, 9), lf=(3.2, 12, 7), toe_r=40.0,
-           toe_l=40.0, ribbon=40.0, hair=40.0)
-
-
-def pounce_start(t):
-    pr = layered(stretch(POUNCE_START), t)
-    if 0.66 < t < 1.02:                                     # дрожь от вопля
-        k = math.sin(math.pi * (t - 0.66) / 0.36)
-        pr["head"] = add(list(pr["head"]), [4 * math.sin(t * 90) * k, 5 * math.sin(t * 70) * k, 0])
-    return resolve(pr)
-
-
-def pounce_air(t):
-    w = 2 * math.pi * t / 0.6
-    pr = P(HUNCH, **AIR)
-    pr["rcurl"] = -20 + 8 * math.sin(w)
-    pr["lcurl"] = -20 + 8 * math.sin(w + 1)
-    pr["ribbon"] = 40 + 8 * math.sin(w)
-    pr["hair"] = 40 + 6 * math.sin(w + 1)
-    pr["jaw"] = 50 + 4 * math.sin(2 * w)
-    return resolve(pr)
-
-
-# приземление: обе лапы впечатываются в землю, низкая поза, медленно поднимается с рыком
-POUNCE_LAND = [
-    (0.00, dict(HUNCH, body=(30, 0, 0), body_pos=(0, 10.0, 0), torso=(54, 0, 0), head=(-46, 0, 0),
-                rh=(-8, 13, -15), lh=(8, 13, -15), rhand=(-40, 0, 0), lhand=(-40, 0, 0), rcurl=45.0, lcurl=45.0,
-                jaw=40.0, rf=(-4.2, 22, 3.0), lf=(4.2, 22, -1.0), ribbon=30.0, hair=30.0), "lin"),
-    (0.25, dict(body_pos=(0, 9.0, 0), ribbon=6.0, hair=6.0, rh=(-8, 14, -14), lh=(8, 14, -14)), "out"),
-    (0.70, dict(body_pos=(0, 8.2, 0), torso=(50, 0, 0), head=(-34, 0, 0), jaw=50.0), "ease"),
-    (1.40, HUNCH, "ease"),
-]
-
-
-def pounce_land(t):
-    return resolve(layered(stretch(POUNCE_LAND), t))
-
-
-# «Разрыв земли» (вместо пожирания): встаёт на дыбы, обе лапы высоко над головой, рёв (0–0.8 с) —
-# обрушивает когти в землю (1.0 с: от удара вперёд бежит волна кровавых гейзеров) — вырывает когти,
-# снова вскидывает — второй, ещё более тяжёлый удар (1.85 с: три волны веером) — медленно поднимается.
-RIFT_UP = dict(UNFURL, rh=(-14, -24, -2), lh=(14, -24, -2), rcurl=-25.0, lcurl=-25.0, jaw=50.0, head=(-26, 0, 0))
-RIFT_SLAM = dict(HUNCH, body=(28, 0, 0), body_pos=(0, 9.5, 0), torso=(52, 0, 0), neck=(-8, 0, 0), head=(-44, 0, 0),
-                 rh=(-7, 14, -15), lh=(7, 14, -15), r_pole=(0.6, -0.3, 1), l_pole=(-0.6, -0.3, 1),
-                 rhand=(-40, 0, 0), lhand=(-40, 0, 0), rcurl=45.0, lcurl=45.0, jaw=30.0,
-                 rf=(-4.0, 22, 3.0), lf=(4.0, 22, -1.5), ribbon=24.0, hair=24.0)
-RIFT = [
-    (0.00, HUNCH, "lin"),
-    (0.55, RIFT_UP, "out"),
-    (0.80, dict(rh=(-13, -25, -1), lh=(13, -25, -1), body_pos=(0, -1.2, 0), jaw=54.0), "lin"),
-    (1.00, RIFT_SLAM, "in"),
-    (1.20, dict(body_pos=(0, 9.0, 0), ribbon=8.0, hair=8.0), "out"),
-    (1.55, dict(body=(6, 0, 0), body_pos=(0, 3.0, 0), torso=(14, 0, 0), head=(-24, 0, 0), rh=(-12, -20, 0),
-                lh=(12, -20, 0), r_pole=(0.2, 0.5, 1), l_pole=(-0.2, 0.5, 1), rhand=(10, 0, -20), lhand=(10, 0, 20),
-                rcurl=-15.0, lcurl=-15.0, jaw=48.0, ribbon=-4.0, hair=-4.0), "ease"),
-    (1.85, dict(RIFT_SLAM, body_pos=(0, 10.5, 0), torso=(58, 0, 0), body=(30, 0, 0)), "in"),
-    (2.10, dict(body_pos=(0, 9.8, 0), ribbon=8.0, hair=8.0), "out"),
-    (2.90, HUNCH, "ease"),
-]
-
-
-def rift(t):
-    pr = layered(RIFT, t)
-    if 0.55 < t < 0.8:                                      # дрожь от рёва
-        k = math.sin(math.pi * (t - 0.55) / 0.25)
-        pr["head"] = add(list(pr["head"]), [4 * math.sin(t * 90) * k, 5 * math.sin(t * 70) * k, 0])
-    return resolve(pr)
-
-
 # ---------- смена фазы: судороги → выпрямляется, мечи и венец появляются ----------
 UPRIGHT = dict(body=(0, 0, 0), body_pos=(0, 0.3, 0), torso=(-3, 0, 0), neck=(2, 0, 0), head=(4, 0, 0),
                rf=(-2.9, 22, 0.8), lf=(2.9, 22, -0.8), rh=(-10.0, 3.0, -9.0), lh=(10.0, 3.0, -9.0),
@@ -1339,88 +1222,6 @@ def run2(t):
     return resolve(pr)
 
 
-# «Жатва»: тяжёлая серия из трёх ударов, каждый перетекает в следующий.
-# 1) правый меч заведён далеко назад‑вправо, корпус скручен — широкий горизонтальный разрез справа налево (≈1.05 с);
-# 2) инерция закручивает корпус — левый меч снизу‑слева рассекает вверх наискось направо (≈1.72 с);
-# 3) оба меча медленно взлетают над головой — двойной удар сверху в землю (2.45 с), мечи застревают.
-REAP = [
-    (0.00, UPRIGHT, "lin"),
-    (0.60, dict(torso=(4, -58, 0), body=(2, -22, 0), head=(-2, 40, 0), body_pos=(0, 3.0, 0), rh=(-15, -9, 7),
-                r_pole=(0.2, 0.6, 1), rdir=(-0.7, -0.2, 0.68), rroll=-30.0, lh=(8, 4, -10), ldir=(0.35, 0.3, -0.9),
-                rf=(-3.6, 22, 3.4), lf=(3.4, 22, -3.6), ribbon=-6.0, jaw=20.0), "out"),
-    (0.78, dict(torso=(5, -62, 0), rh=(-16, -9, 8)), "lin"),
-    (0.92, dict(torso=(8, -30, 0), body=(4, -10, 0), rh=(-11, -7, -12), r_pole=(0.6, 0.3, 1), rdir=(-0.85, -0.05, -0.5),
-                rroll=-60.0, body_pos=(0, 3.6, 0)), "in"),
-    (1.05, dict(torso=(10, 8, 0), body=(6, 4, 0), head=(-8, -6, 0), rh=(2, -6, -15), r_pole=(1, 0, 0.6),
-                rdir=(0.0, -0.02, -1), rroll=-80.0, rf=(-3.6, 22, -1.0), lf=(3.6, 22, 1.5)), "lin"),
-    (1.20, dict(torso=(8, 44, 0), body=(6, 18, 0), head=(-6, -32, 0), rh=(9, -5, -10), rdir=(0.9, 0.0, -0.35),
-                rroll=-80.0, lh=(12, 4, 6), l_pole=(-0.2, 0.6, 1), ldir=(0.6, 0.35, 0.7), lroll=30.0,
-                ribbon=18.0, hair=14.0, rf=(-3.4, 22, -3.0), lf=(3.6, 22, 4.0)), "out"),
-    (1.45, dict(torso=(6, 58, 0), body=(4, 22, 0), head=(-4, -40, 0), rh=(8, 3, 2), rdir=(0.75, 0.2, 0.6),
-                rroll=-40.0, lh=(13, 5, 7), ldir=(0.55, 0.4, 0.72), body_pos=(0, 3.4, 0)), "ease"),
-    (1.62, dict(torso=(2, 30, 0), body=(2, 12, 0), lh=(8, -2, -13), l_pole=(-0.6, 0.4, 1), ldir=(0.75, 0.05, -0.6),
-                lroll=60.0), "in"),
-    (1.72, dict(torso=(-4, 0, 0), body=(0, 2, 0), head=(-10, 0, 0), lh=(-2, -8, -14), ldir=(0.0, -0.3, -0.95),
-                lroll=80.0), "lin"),
-    (1.85, dict(torso=(-8, -40, 0), body=(-2, -14, 0), head=(-14, 26, 0), lh=(-9, -14, -6), l_pole=(-1, 0.4, 0.6),
-                ldir=(-0.75, -0.55, -0.35), lroll=80.0, rh=(-10, 4, -6), rdir=(-0.75, 0.15, -0.64), rroll=0.0,
-                ribbon=14.0, hair=12.0, body_pos=(0, 2.4, 0)), "out"),
-    (2.05, dict(torso=(-18, 0, 0), body=(-4, 0, 0), head=(-26, 0, 0), body_pos=(0, -0.6, 0), rh=(-8, -23, 3),
-                lh=(8, -23, 3), r_pole=(1, 0.3, 0.6), l_pole=(-1, 0.3, 0.6), rdir=(-0.35, -0.7, 0.62),
-                ldir=(0.35, -0.7, 0.62), rroll=0.0, lroll=0.0, jaw=44.0, ribbon=-8.0, hair=-6.0,
-                rf=(-3.4, 22, 1.0), lf=(3.4, 22, -1.0)), "ease"),
-    (2.25, dict(rh=(-8, -24, 4), lh=(8, -24, 4), rdir=(-0.3, -0.62, 0.72), ldir=(0.3, -0.62, 0.72),
-                body_pos=(0, -1.0, 0), jaw=50.0), "lin"),
-    (2.45, dict(torso=(34, 0, 0), body=(20, 0, 0), head=(-34, 0, 0), body_pos=(0, 8.0, 0), rh=(-5, 12, -14),
-                lh=(5, 12, -14), r_pole=(0.6, 0, 1), l_pole=(-0.6, 0, 1), rdir=(-0.1, 0.42, -0.9),
-                ldir=(0.1, 0.42, -0.9), rf=(-3.6, 22, 2.8), lf=(3.6, 22, -4.0), jaw=24.0, ribbon=26.0,
-                hair=22.0), "in"),
-    (2.75, dict(body_pos=(0, 7.4, 0), ribbon=10.0, hair=8.0), "out"),
-    (3.05, dict(rdir=(-0.75, 0.05, -0.66), ldir=(0.75, 0.05, -0.66), body_pos=(0, 2.6, 0), body=(4, 0, 0),
-                torso=(4, 0, 0), head=(-6, 0, 0)), "ease"),
-    (3.40, UPRIGHT, "ease"),
-]
-
-
-# «Жатва» тяжелее: замахи ×1.6–1.7, сами удары ×1.3, удар сверху ×1.9 (не «щелчок», а обрушение)
-REAP_W = warp(REAP, [(0.0, 0.78, 1.7), (0.78, 1.20, 1.3), (1.20, 1.45, 1.6), (1.45, 1.85, 1.3),
-                     (1.85, 2.25, 1.6), (2.25, 2.45, 1.9), (2.45, 2.75, 1.3)])
-
-
-def slash(t):
-    return resolve(layered(REAP_W, t))
-
-
-# «Пронзатель»: медленно сжимается, мечи у бёдер остриями вперёд, вес назад (0–0.85 с) —
-# длинный выпад‑рывок с двойным уколом (0.9–1.3 с) — мечи вспарывают вверх и в стороны (1.55 с) — выпрямляется.
-THRUST = [
-    (0.00, UPRIGHT, "lin"),
-    (0.75, dict(body=(-6, 0, 0), body_pos=(0, 4.5, 0), torso=(-6, 0, 0), head=(-6, 0, 0), rh=(-12, 4, 9),
-                lh=(12, 4, 9), rdir=(-0.12, 0.05, -1), ldir=(0.12, 0.05, -1), rf=(-3.4, 22, -5.0), lf=(3.4, 22, 6.0),
-                jaw=24.0, ribbon=-10.0), "out"),
-    (0.88, dict(body_pos=(0, 5.0, 0), rh=(-12, 4, 10), lh=(12, 4, 10)), "lin"),
-    (1.10, dict(body=(26, 0, 0), body_pos=(0, 3.2, 0), torso=(14, 0, 0), head=(-30, 0, 0), rh=(-4, -4, -19),
-                lh=(4, -4, -19), r_pole=(1, 0, 0.2), l_pole=(-1, 0, 0.2), rdir=(0.04, 0.05, -1),
-                ldir=(-0.04, 0.05, -1), rf=(-3.2, 22, 7.0), lf=(3.2, 22, -9.0), ribbon=34.0, hair=26.0,
-                jaw=40.0), "in"),
-    (1.30, dict(body_pos=(0, 3.4, 0), ribbon=28.0), "lin"),
-    (1.55, dict(body=(-8, 0, 0), torso=(-18, 0, 0), head=(-22, 0, 0), body_pos=(0, 1.6, 0), rh=(-9, -19, -7),
-                lh=(9, -19, -7), r_pole=(0.5, 0.6, 1), l_pole=(-0.5, 0.6, 1), rdir=(-0.45, -0.85, -0.25),
-                ldir=(0.45, -0.85, -0.25), rroll=-30.0, lroll=30.0, ribbon=10.0, hair=6.0), "out"),
-    (1.85, dict(body_pos=(0, 1.2, 0)), "lin"),
-    (2.15, dict(rdir=(-0.75, 0.05, -0.66), ldir=(0.75, 0.05, -0.66), rh=(-10, 3, -6), lh=(10, 3, -6), torso=(0, 0, 0),
-                body=(2, 0, 0)), "ease"),
-    (2.50, UPRIGHT, "ease"),
-]
-
-
-THRUST_W = warp(THRUST, [(0.0, 0.88, 1.6), (0.88, 1.30, 1.3), (1.30, 1.55, 1.4)])
-
-
-def thrust(t):
-    return resolve(layered(THRUST_W, t))
-
-
 # «Зов выводка»: скрещённые мечи над головой, вопль, дрожь (из земли бьют фонтаны крови) —
 # мечи вонзаются в землю (1.5 с), из фонтанов вылезают мелкие.
 SUMMON = [
@@ -1470,84 +1271,16 @@ def eggs(t):
     return resolve(layered(stretch(EGGS), t))
 
 
-# «Багровая казнь» (мощная, вместо вихря): приседает, мечи отведены назад как крылья, взмывает высоко,
-# в воздухе вскидывает мечи над головой и обрушивается вниз остриями (удар при приземлении),
-# стоит на колене с мечами в земле — и вырывает их широким разрезом в обе стороны (1.15 с после приземления).
-EXEC_START = [
-    (0.00, UPRIGHT, "lin"),
-    (0.60, dict(body=(24, 0, 0), body_pos=(0, 8.0, 0), torso=(20, 0, 0), head=(-30, 0, 0), rh=(-14, -2, 8),
-                lh=(14, -2, 8), r_pole=(0.3, 0.5, 1), l_pole=(-0.3, 0.5, 1), rdir=(-0.5, -0.3, 0.8),
-                ldir=(0.5, -0.3, 0.8), rf=(-3.6, 22, 2.5), lf=(3.6, 22, -2.5), jaw=30.0, ribbon=10.0), "out"),
-    (0.90, dict(body=(-10, 0, 0), body_pos=(0, -2.0, 0), torso=(-10, 0, 0), head=(-10, 0, 0), rh=(-6, -22, 2),
-                lh=(6, -22, 2), r_pole=(1, 0.3, 0.6), l_pole=(-1, 0.3, 0.6), rdir=(0.25, -0.95, 0.2),
-                ldir=(-0.25, -0.95, 0.2), rf=(-3.0, 16, 3.0), lf=(3.0, 15, -2.0), toe_r=30.0, toe_l=30.0,
-                ribbon=-10.0), "in"),
-]
-AIR_UP = dict(body=(-20, 0, 0), body_pos=(0, 0, 0), torso=(-18, 0, 0), head=(-14, 0, 0), rh=(-5, -21, 4),
-              lh=(5, -21, 4), r_pole=(1, 0.3, 0.6), l_pole=(-1, 0.3, 0.6), rdir=(0.2, -0.6, 0.8),
-              ldir=(-0.2, -0.6, 0.8), rf=(-3.2, 14, 4), lf=(3.2, 15, 2), toe_r=40.0, toe_l=40.0, ribbon=-20.0,
-              hair=-16.0, jaw=30.0)
-AIR_DOWN = dict(body=(30, 0, 0), torso=(26, 0, 0), head=(-36, 0, 0), rh=(-4, 6, -14), lh=(4, 6, -14),
-                r_pole=(1, 0, 0.4), l_pole=(-1, 0, 0.4), rdir=(0.05, 0.9, -0.45), ldir=(-0.05, 0.9, -0.45),
-                rf=(-3.2, 18, -2), lf=(3.2, 17, 3), ribbon=40.0, hair=36.0, jaw=46.0)
-EXEC_AIR = [(0.00, dict(EXEC_START[-1][1]), "lin"), (0.45, AIR_UP, "out"), (0.85, AIR_DOWN, "in"),
-            (1.30, AIR_DOWN, "lin")]
-EXEC_LAND = [
-    (0.00, dict(UPRIGHT, body=(30, 0, 0), body_pos=(0, 10.5, 0), torso=(30, 0, 0), head=(-30, 0, 0),
-                rh=(-6, 15, -11), lh=(6, 15, -11), r_pole=(0.6, 0, 1), l_pole=(-0.6, 0, 1),
-                rdir=(-0.1, 0.4, -0.91), ldir=(0.1, 0.4, -0.91), rf=(-3.4, 22, -3.0), lf=(3.4, 22, 4.5),
-                toe_l=30.0, jaw=40.0, ribbon=30.0, hair=26.0), "lin"),
-    (0.25, dict(body_pos=(0, 9.8, 0), ribbon=8.0, hair=6.0), "out"),
-    (0.80, dict(head=(-40, 0, 0), jaw=50.0), "lin"),
-    (0.95, dict(torso=(34, 0, 0), body_pos=(0, 10.2, 0)), "lin"),
-    (1.15, dict(body=(4, 0, 0), body_pos=(0, 3.0, 0), torso=(-6, 0, 0), head=(-10, 0, 0), rh=(-18, -2, -8),
-                lh=(18, -2, -8), r_pole=(0, 0.5, 1), l_pole=(0, 0.5, 1), rdir=(-0.9, 0.12, -0.4),
-                ldir=(0.9, 0.12, -0.4), rroll=-80.0, lroll=80.0, rf=(-4.2, 22, 0.5), lf=(4.2, 22, -0.5), toe_l=0.0,
-                ribbon=20.0, hair=16.0, jaw=30.0), "in"),
-    (1.50, dict(body_pos=(0, 2.6, 0), ribbon=10.0), "lin"),
-    (2.20, UPRIGHT, "ease"),
-]
-
-
-EXEC_START_W = stretch(warp(EXEC_START, [(0.0, 0.6, 1.5)]))
-
-
-def exec_start(t):
-    return resolve(layered(EXEC_START_W, t))
-
-
-def exec_air(t):
-    FIX_GROUND[0] = False
-    try:
-        return resolve(layered(EXEC_AIR, t))
-    finally:
-        FIX_GROUND[0] = True
-
-
-def exec_land(t):
-    return resolve(layered(stretch(EXEC_LAND), t))
-
-
 animations = {
     "idle1": B("idle1", idle1, 2.6, 20, True, A_BONES),
     "walk1": B("walk1", walk1, 1.4, 20, True, A_BONES),
     "run1": B("run1", run1, 0.8, 30, True, A_BONES),
-    "swing": B("swing", swing, 2.2 * SLOW + TAIL, 60, False, A_BONES),
-    "rift": B("rift", rift, 2.9 + TAIL, 60, False, A_BONES),
-    "pounce_start": B("pounce_start", pounce_start, 1.2 * SLOW, 60, False, A_BONES),
-    "pounce_air": B("pounce_air", pounce_air, 0.6, 20, True, A_BONES),
-    "pounce_land": B("pounce_land", pounce_land, 1.4 * SLOW + TAIL, 60, False, A_BONES),
     "transform": B("transform", transform, 3.0, 60, False, A_BONES),
     "idle2": B("idle2", idle2, 3.0, 20, True, A_BONES),
     "walk2": B("walk2", walk2, 1.2, 20, True, A_BONES),
     "run2": B("run2", run2, 0.7, 30, True, A_BONES),
-    "slash": B("slash", slash, REAP_W[-1][0] + TAIL, 60, False, A_BONES),
-    "thrust": B("thrust", thrust, THRUST_W[-1][0] + TAIL, 60, False, A_BONES),
     "summon": B("summon", summon, 2.6 * SLOW + TAIL, 60, False, A_BONES),
     "eggs": B("eggs", eggs, 2.8 * SLOW + TAIL, 60, False, A_BONES),
-    "exec_start": B("exec_start", exec_start, EXEC_START_W[-1][0], 60, False, A_BONES),
-    "exec_air": B("exec_air", exec_air, 1.3, 60, False, A_BONES),
-    "exec_land": B("exec_land", exec_land, 2.2 * SLOW + TAIL, 60, False, A_BONES),
 }
 # Авторские ключи, время в серверных тиках. Направления рук локальные,
 # оси клинков мировые. Бёдра начинают перенос веса до распрямления плеча.
@@ -1612,6 +1345,30 @@ recital("flank",[(0,rest,"ease"),(4,aim,"ease"),(8,sidestep,"out"),(14,aim,"ease
                  (19,lunge,"out"),(23,low,"ease"),(29,hold,"ease"),(40,rest,"ease")])
 recital("return_cut",[(0,rest,"ease"),(6,hold,"ease"),(14,crouch,"ease"),(19,rake,"in"),
                       (23,recover,"out"),(30,backhand,"ease"),(45,rest,"ease")])
+
+# Дальний росчерк. Опережающее движение бедра, вывод кисти на линию,
+# затем свободная ладонь подбирает плеть и отводит её за спину.
+draw_back = court(56,-8,5,(-17,-9,6),(5,-18,-20),21,foot=(-6,18,2),bank=13)
+cast = court(-17,16,4,(-3,-17,-24),(18,-7,5),48,foot=(-5,22,-11),rear=(4,20,7),bank=-6)
+hook = court(-57,13,6,(9,-21,-13),(12,-13,-14),31,foot=(-6,22,-9),bank=-16)
+snap = court(42,31,8,(-20,-2,-13),(2,-11,-17),52,foot=(-6,22,-7),bank=12)
+recital("flourish",[(0,rest,"ease"),(8,open_hand,"ease"),(16,draw_back,"ease"),
+                    (21,aim,"in"),(25,cast,"out"),(29,cast,"ease"),(36,hook,"ease"),
+                    (40,high,"in"),(45,snap,"out"),(51,recover,"ease"),(65,rest,"ease")])
+
+# Ножницы. Две разновысокие дуги сходятся перед грудью. При выходе
+# клинки расходятся по разным сторонам, чтобы не пересечь предплечья.
+spread_swords = court(8,-11,3,(-23,-20,-4),(23,-8,-6),55,(-.94,-.35,-.43),(.91,.19,-.48),
+                      1.55,foot=(-7,22,-4),rear=(7,22,4))
+wind = court(12,-6,7,(-21,-23,1),(20,-6,1),35,(-.97,-.25,-.16),(.98,.12,-.19),
+             1.65,foot=(-7,22,-5),rear=(7,22,5),bank=6)
+meet = court(0,21,6,(-6,-14,-22),(6,-10,-22),51,(.19,.19,-1),(-.19,-.19,-1),
+             1.7,foot=(-6,22,-8),rear=(6,22,3))
+shear = court(-8,29,8,(6,-6,-15),(-6,-18,-15),38,(.85,.15,-.66),(-.85,-.36,-.66),
+              1.65,foot=(-6,22,-8),rear=(6,22,3),bank=-6)
+recital("scissors",[(0,armed,"ease"),(9,spread_swords,"out"),(18,wind,"ease"),
+                    (22,wind,"ease"),(26,meet,"in"),(29,shear,"out"),(34,shear,"ease"),
+                    (42,crossed,"ease"),(54,armed,"ease")])
 
 def lateral(t, direction, phase):
     w = math.tau*t

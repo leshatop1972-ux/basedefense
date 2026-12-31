@@ -44,7 +44,7 @@ final class CrimsonRibbon extends FeatureRenderer<BloodthirsterEntity, Bloodthir
             if (t >= cut.start()-11 && t < cut.start()) mesh.warning(cut, t);
             if (t >= cut.start()-1 && t < cut.end()+6) mesh.trail(move, cut, t);
         }
-        if (move != CLEAVE) mesh.chain(grip, move, t);
+        if (move != CLEAVE && move != SCISSORS) mesh.chain(grip, move, t);
         stack.pop();
     }
 
@@ -59,6 +59,8 @@ final class CrimsonRibbon extends FeatureRenderer<BloodthirsterEntity, Bloodthir
     }
 
     private static double height(CrimsonDance move, Cut cut, double u) {
+        if (move == SCISSORS) return cut.from() < 0 ? 2.76-2.35*u : .44+2.35*u;
+        if (move == FLOURISH && !cut.line()) return 2.25-1.66*u;
         if (move == RETURN) return .48;
         if (move == CLEAVE) return 3.45 - 3.15*u;
         if (cut.line()) return move == NEEDLE && cut.start() < 22 ? .56 : 1.22;
@@ -139,6 +141,9 @@ final class CrimsonRibbon extends FeatureRenderer<BloodthirsterEntity, Bloodthir
             Cut active = move.cuts[0];
             for (Cut c : move.cuts) if (t >= c.start()-5) active = c;
             double taut = smooth((t-active.start()+6)/5)*(1-smooth((t-active.end())/5));
+            // Между уколом и возвратом плеть остаётся вытянутой и описывает боковую дугу.
+            double carry = move == FLOURISH && t > 26 && t < 39 ? smooth((t-26)/13) : 0;
+            if (carry > 0) taut = 1;
             double u = Math.max(0,Math.min(1,(t-active.start()+1)/(active.end()-active.start()+1)));
             Vec3d last = grip;
             for (int i=1;i<=48;i++) {
@@ -147,6 +152,7 @@ final class CrimsonRibbon extends FeatureRenderer<BloodthirsterEntity, Bloodthir
                         -2.6*(1-Math.cos(phase))+.44*Math.sin(t*.31+phase));
                 double angle = active.angle(t-(1-f)*1.4);
                 Vec3d tip = polar(angle,active.reach(),height(move,active,u));
+                if (carry > 0) tip = polar(42*carry,16-2*carry,1.22+1.03*carry);
                 Vec3d line = tip.subtract(grip).multiply(f).add(0,-.25*Math.sin(f*Math.PI),0);
                 Vec3d next = grip.add(loop.lerp(line,taut).multiply(size));
                 Vec3d dir = next.subtract(last).normalize();

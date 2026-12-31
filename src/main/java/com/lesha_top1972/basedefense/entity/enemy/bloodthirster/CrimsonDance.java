@@ -1,7 +1,5 @@
 package com.lesha_top1972.basedefense.entity.enemy.bloodthirster;
 
-import static com.lesha_top1972.basedefense.entity.enemy.bloodthirster.BloodthirsterEntity.EXEC_LAND;
-
 /** Единая шкала в тиках. Положительные углы — влево от взгляда. */
 public enum CrimsonDance {
     LASH("lash", 59, 12, 26,
@@ -19,11 +17,18 @@ public enum CrimsonDance {
             new Cut(23, 27, -54, 45, 6, 9, .18, false),
             new Cut(43, 46, 28, -32, 7, 17, 1.1, false)),
     FLANK("flank", 40, 12, 19, new Cut(18, 21, -35, 45, 5, 12, .7, false)),
-    RETURN("return_cut", 45, 9, 21, new Cut(16, 23, 135, -140, 5.5, 13, .85, false));
+    RETURN("return_cut", 45, 9, 21, new Cut(16, 23, 135, -140, 5.5, 13, .85, false)),
+    FLOURISH("flourish", 65, 15, 29,
+            new Cut(24, 26, 0, 0, 16, 12, .18, true),
+            new Cut(39, 46, 42, -54, 14, 10, .9, false)),
+    SCISSORS("scissors", 54, 15, 28,
+            new Cut(23, 29, -83, 61, 5.6, 19, 1, false),
+            new Cut(23, 29, 83, -61, 5.6, 19, 1, false));
 
     public final String clip;
     public final int length, lock, recovery;
     public final Cut[] cuts;
+    private static final int FIRST_ID = 11; // сохранены сетевые номера существующих приёмов
     private static final CrimsonDance[] ALL = values();
 
     CrimsonDance(String clip, int length, int lock, int recovery, Cut... cuts) {
@@ -34,9 +39,9 @@ public enum CrimsonDance {
         this.cuts = cuts;
     }
 
-    public int id() { return EXEC_LAND + 1 + ordinal(); }
+    public int id() { return FIRST_ID + ordinal(); }
     public static CrimsonDance of(int id) {
-        int i = id - EXEC_LAND - 1;
+        int i = id - FIRST_ID;
         return i >= 0 && i < ALL.length ? ALL[i] : null;
     }
 
