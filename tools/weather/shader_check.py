@@ -92,13 +92,16 @@ def u(k,v):
     gl('glUniform%df'%len(values),None,I,*([F]*len(values)))(loc(p,k.encode()),*values)
 for k,v in dict(CameraOrigin=(20.,65.,-4.),MistColor=(.38,.43,.50),Clock=100.,FogDrift=(.6,.4),Flash=0.,Exposure=1.,Detail=2.).items():u(k,v)
 gl('glViewport',None,I,I,I,I)(0,0,w,h)
-def run(weather,eternal,light,visibility):
-    for k,v in dict(Weather=weather,Eternal=eternal,LocalLight=light,Visibility=visibility).items():u(k,v)
+def run(weather,eternal,light,visibility,snow=0.):
+    for k,v in dict(Weather=weather,SnowStorm=snow,Eternal=eternal,LocalLight=light,Visibility=visibility).items():u(k,v)
     gl('glDrawArrays',None,U,I,I)(0x0004,0,6)
     out=np.empty((h,w,4),np.uint8)
     gl('glReadPixels',None,I,I,I,I,U,U,P)(0,0,w,h,0x1908,0x1401,out.ctypes.data)
     return [round(float(np.median(out[10:30,i*40+10:i*40+30,3]))/255,3) for i in range(6)]
 rain=run(1.,0.,0.,7.)
+blizzard=run(1.,0.,0.,7.,1.)
+assert blizzard[3]>rain[3]*2 and blizzard[4]>rain[4] and blizzard[-1]==0
+print("Blizzard alpha:",blizzard)
 dark=run(0.,1.,0.,7.)
 lit=run(0.,1.,1.,97.)
 print('Weather alpha:',rain,'event/dark:',dark,'event/lit:',lit)

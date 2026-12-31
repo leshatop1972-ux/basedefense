@@ -15,17 +15,21 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.LightType;
+import net.minecraft.world.biome.Biome;
 import org.joml.Matrix4f;
 import java.util.ArrayList;
 import java.util.List;
 
 /** Bounded, local rendering. No real puddle blocks or chunk mutation; never loads chunks. */
 public final class WeatherGeometry {
-    private record Column(int x,int y,int z, float brightness, boolean flat, boolean leaves, boolean water, int foliage, int edgeY, long seed,PuddleField.Patch patch) {}
+    record Column(int x,int y,int z, float brightness, boolean flat, boolean leaves, boolean water, boolean snow, int foliage, int edgeY, long seed,PuddleField.Patch patch) {}
     private record Segment(Vec3d a,Vec3d b,double width) {}
     private record Bolt(List<Segment> segments,int age) {}
+    private record Spray(double x,double y,double z,int age,long seed,float light,float intensity) {}
     private record Leaf(Vec3d prev,Vec3d pos,int age,float rotation,int rgb,float size) {}
     private static final List<Leaf> leaves=new ArrayList<>();
+    private static final List<Spray> sprays=new ArrayList<>();
+    private static boolean lastForcedSnow;
     private static final List<Column> columns=new ArrayList<>();
     private static final List<Bolt> bolts=new ArrayList<>();
     private static int lastX=Integer.MIN_VALUE,lastZ=Integer.MIN_VALUE, lastQuality=-1;
@@ -35,7 +39,7 @@ public final class WeatherGeometry {
     private static int gridX,gridZ,gridSize,refreshStripe;
 
     private static final java.util.Random rng=new java.util.Random(912747);
-    static void reset() { columns.clear(); bolts.clear(); leaves.clear(); grid=EMPTY;gridSize=0; lastX=lastZ=Integer.MIN_VALUE; lastQuality=-1; ticks=refreshStripe=0; }
+    static void reset() { SnowGeometry.reset(); sprays.clear(); columns.clear(); bolts.clear(); leaves.clear(); grid=EMPTY;gridSize=0; lastX=lastZ=Integer.MIN_VALUE; lastQuality=-1; ticks=refreshStripe=0; }
     static void bolt(Vec3d p,long seed) {
         if(bolts.size()>=5) return;
         java.util.Random rnd=new java.util.Random(seed);
@@ -82,8 +86,12 @@ public final class WeatherGeometry {
         }
         Vec3d camera=c.gameRenderer.getCamera().getPos();
         int cx=MathHelper.floor(camera.x),cz=MathHelper.floor(camera.z),q=WeatherClient.quality();
-        if (rainInactive() && leaves.isEmpty()) { columns.clear(); grid=EMPTY;gridSize=0;lastX=Integer.MIN_VALUE; return; }
+        if (rainInactive() && leaves.isEmpty()) { SnowGeometry.reset();sprays.clear();columns.clear(); grid=EMPTY;gridSize=0;lastX=Integer.MIN_VALUE; return; }
         int radius=q==0?10:q==1?15:20;
+        if(lastForcedSnow!=WeatherClient.forcedSnow()){
+            grid=EMPTY;gridSize=0;lastX=Integer.MIN_VALUE;lastForcedSnow=WeatherClient.forcedSnow();
+            sprays.clear();SnowGeometry.reset();
+        }
         if (Math.abs((long)cx-lastX)>3 || Math.abs((long)cz-lastZ)>3 || q!=lastQuality || gridSize!=radius*2+1) {
             moveGrid(c.world,cx,cz,q,radius); lastX=cx;lastZ=cz;lastQuality=q;
         } else if(ticks%4==0) refresh(c.world,lastX,lastZ,q,radius);
@@ -97,15 +105,22 @@ public final class WeatherGeometry {
             if(leaf.age>105 || !c.world.isChunkLoaded(p.getX()>>4,p.getZ()>>4) || !c.world.getBlockState(p).getCollisionShape(c.world,p).isEmpty() || next.squaredDistanceTo(camera)>32*32) leaves.remove(i);
             else leaves.set(i,new Leaf(old,next,leaf.age+1,leaf.rotation+.10f,leaf.rgb,leaf.size));
         }
+        SnowGeometry.tick(columns,camera,q,rain);
+        for(int i=sprays.size()-1;i>=0;i--){
+            Spray sp=sprays.get(i);
+            if(sp.age>=9) sprays.remove(i); else sprays.set(i,new Spray(sp.x,sp.y,sp.z,sp.age+1,sp.seed,sp.light,sp.intensity));
+        }
         if(columns.isEmpty()) return;
         int trials=Math.max(2,(int)((q==0?8:q==1?18:30)*Math.max(.20f,rain)));
         for(int i=0;i<trials;i++) {
             Column col=columns.get(rng.nextInt(columns.size()));
+            if(col.snow) continue;
             if(Math.abs(col.y-camera.y)>14 || Math.hypot(col.x-camera.x,col.z-camera.z)>14) continue;
             double x=col.x+.12+rng.nextDouble()*.76,z=col.z+.12+rng.nextDouble()*.76;
             if (rain>.07 && rng.nextFloat()<rain*rain*.92 && (col.flat || col.water)) {
-                c.world.addParticle(ParticleTypes.RAIN,x,col.y+.045,z,0,0,0);
-                if (q>0 && rain>.65 && rng.nextBoolean()) c.world.addParticle(ParticleTypes.SPLASH,x,col.y+.07,z,WeatherClient.windX(1)*.09,.12,WeatherClient.windZ(1)*.09);
+                // Neutral translucent airborne droplets replace saturated vanilla blue squares.
+                if(sprays.size()<(q==0?48:q==1?105:160))
+                    sprays.add(new Spray(x,col.y+.027,z,0,rng.nextLong(),col.brightness,rain));
             }
             if(col.leaves && wet>.20 && rng.nextFloat()<wet*.17) {
                 // Drips emerge under a leaf canopy, not through a solid roof.
@@ -160,7 +175,9 @@ public final class WeatherGeometry {
         int y=w.getTopY(Heightmap.Type.MOTION_BLOCKING,x,z);
         BlockPos pos=new BlockPos(x,y,z);
         var biome=w.getBiome(pos).value();
-        if(biome.getPrecipitation(pos)!=net.minecraft.world.biome.Biome.Precipitation.RAIN)return null;
+        var type=Atmosphere.precipitation(biome,pos,WeatherClient.forcedSnow());
+        if(type==Biome.Precipitation.NONE)return null;
+        boolean snow=type==Biome.Precipitation.SNOW;
         BlockState ground=w.getBlockState(pos.down());
         boolean leaves=ground.isIn(BlockTags.LEAVES);
         boolean water=!ground.getFluidState().isEmpty();
@@ -170,19 +187,19 @@ public final class WeatherGeometry {
         float lum=.18f+.82f*Math.max(w.getLightLevel(LightType.BLOCK,pos),w.getLightLevel(LightType.SKY,pos)*sky)/15f;
         long seed=hash(x,z);
         int edgeY=y;
-        if(q>0&&flat&&unit(seed,25)<.20) {
+        if(q>0&&flat&&!snow&&unit(seed,25)<.20) {
             int dx=(seed&1)==0?1:-1;
             if(w.isChunkLoaded((x+dx)>>4,z>>4))edgeY=w.getTopY(Heightmap.Type.MOTION_BLOCKING,x+dx,z);
         }
-        PuddleField.Patch patch=flat?PuddleField.at(x,z):null;
+        PuddleField.Patch patch=flat&&!snow?PuddleField.at(x,z):null;
         if(patch!=null&&!patch.mayTouch(x,z))patch=null;
-        return new Column(x,y,z,MathHelper.clamp(lum,.16f,1),flat,leaves,water,foliage,edgeY,seed,patch);
+        return new Column(x,y,z,MathHelper.clamp(lum,.16f,1),flat,leaves,water,snow,foliage,edgeY,seed,patch);
     }
 
     static void render(WorldRenderContext ctx) {
         if(!WeatherClient.active() || ctx.matrixStack()==null || ctx.camera().getSubmersionType()!=CameraSubmersionType.NONE) return;
         float d=ctx.tickDelta(),rain=WeatherClient.rain(d),wet=WeatherClient.wet(d);
-        if(rain<.065 && wet<.486 && leaves.isEmpty()) return;
+        if(rain<.065 && wet<.486 && leaves.isEmpty() && sprays.isEmpty() && SnowGeometry.empty()) return;
         int quality=WeatherClient.quality();
         Vec3d cam=ctx.camera().getPos();
         Matrix4f mat=ctx.matrixStack().peek().getPositionMatrix();
@@ -202,6 +219,7 @@ public final class WeatherGeometry {
                     puddle(b,mat,cam,col,wet,dist);
             }
             if(rain>.08) for(Column col:columns) {
+                if(col.snow)continue;
                 float dx=(float)(col.x+.5-cam.x),dz=(float)(col.z+.5-cam.z);
                 float dist=(float)Math.sqrt(dx*dx+dz*dz);
                 if(dist<.24f || col.y>cam.y+9) continue;
@@ -222,7 +240,7 @@ public final class WeatherGeometry {
                     double x=col.x+.17+unit(h,6)*.66+WeatherClient.windX(d)*(fall-cycle*.5)*.63;
                     double z=col.z+.17+unit(h,32)*.66+WeatherClient.windZ(d)*(fall-cycle*.5)*.63;
                     Column surface=surface(x,z);
-                    if(surface==null || y<Math.max(surface.y,cam.y-9) || y>cam.y+10) continue;
+                    if(surface==null || surface.snow || y<Math.max(surface.y,cam.y-9) || y>cam.y+10) continue;
                     double tiltX=WeatherClient.windX(d)*len*.63,tiltZ=WeatherClient.windZ(d)*len*.63;
                     double width=(.0035+unit(h,22)*.0055+rain*.0035)*(1+dist*.023);
                     float alpha=(.085f+.25f*rain)*(.39f+.61f*fade)*col.brightness;
@@ -230,6 +248,7 @@ public final class WeatherGeometry {
                 }
             }
             for(Leaf leaf:leaves) leaf(b,mat,cam,leaf,d);
+            for(Spray sp:sprays) spray(b,mat,cam,sp,d,quality);
             if(quality>0 && rain>.24f) runoff(b,mat,cam,time,rain);
             BufferRenderer.drawWithGlobalProgram(b.end());
             if (quality>0 && WetShader.program!=null && wet>.486f) {
@@ -248,11 +267,12 @@ public final class WeatherGeometry {
                 }
                 BufferRenderer.drawWithGlobalProgram(b.end());
             }
+            SnowGeometry.render(ctx);
         } finally {
             RenderSystem.depthMask(true); RenderSystem.enableCull(); RenderSystem.disableBlend();
         }
     }
-    private static Column surface(double x,double z) {
+    static Column surface(double x,double z) {
         int ix=MathHelper.floor(x)-gridX,iz=MathHelper.floor(z)-gridZ;
         return ix>=0 && iz>=0 && ix<gridSize && iz<gridSize ? grid[ix*gridSize+iz] : null;
     }
@@ -297,7 +317,7 @@ public final class WeatherGeometry {
     private static void runoff(BufferBuilder b,Matrix4f m,Vec3d cam,float t,float rain) {
         // Drips at exposed edges, on ground-height discontinuities (roof edges/cliffs).
         for(Column c:columns) {
-            if(c.leaves || c.water || !c.flat || unit(c.seed,25)>.20 || c.y<cam.y+1 || c.y>cam.y+12) continue;
+            if(c.snow || c.leaves || c.water || !c.flat || unit(c.seed,25)>.20 || c.y<cam.y+1 || c.y>cam.y+12) continue;
             int dx=(c.seed&1)==0?1:-1;
             int other=c.edgeY;
             if(other>=c.y-2) continue;
@@ -306,6 +326,20 @@ public final class WeatherGeometry {
             double y=c.y-fall;
             if(y<other) continue;
             streak(b,m,cam,x,y,z,x-.015,y+.25+rain*.3,z,.012,x-cam.x,z-cam.z,.62f,.75f,.84f,rain*.34f*c.brightness);
+        }
+    }
+    private static void spray(BufferBuilder b,Matrix4f m,Vec3d cam,Spray s,float d,int q) {
+        float age=(s.age+d)/9f;
+        if(age>=1||s.y<cam.y-10||Math.hypot(s.x-cam.x,s.z-cam.z)>15)return;
+        for(int i=0;i<(q==0?2:4);i++){
+            long h=s.seed+i*0x9E3779B97F4A7C15L;
+            double angle=unit(h,12)*Math.PI*2;
+            double travel=age*(.08+.13*unit(h,28));
+            double x=s.x+Math.cos(angle)*travel,z=s.z+Math.sin(angle)*travel;
+            double y=s.y+Math.sin(Math.PI*age)*(.045+.105*unit(h,4))*s.intensity;
+            double len=.018+.025*unit(h,37);
+            float a=(1-age)*(.28f+.32f*s.intensity)*s.light;
+            streak(b,m,cam,x,y,z,x-Math.cos(angle)*len,y+len*.75,z-Math.sin(angle)*len,.0038,x-cam.x,z-cam.z,.78f,.83f,.86f,a);
         }
     }
     private static void leaf(BufferBuilder b,Matrix4f m,Vec3d cam,Leaf leaf,float d) {

@@ -22,6 +22,11 @@ in float fogDistance;
 in float sky;
 in float waterTint;
 out vec4 fragColor;
+float hash2(vec2 p){p=fract(p*vec2(.1031,.11369));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+float roughness(vec2 p){
+    vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
+    return mix(mix(hash2(i),hash2(i+vec2(1,0)),f.x),mix(hash2(i+vec2(0,1)),hash2(i+1.0),f.x),f.y);
+}
 float fresnel3(float x){x=1.0-clamp(x,0.0,1.0);return x*x*x;}
 vec3 canopyReflection(vec3 ray) {
     float storm=smoothstep(.57,.95,WeatherRain);
@@ -41,7 +46,7 @@ void main() {
     if((Cutout>0.0 && tex.a<Cutout)||(Cutout<0.0&&tex.a<.1)) discard;
     float top=max(0.0,worldNormal.y);
     float outer=smoothstep(.79,1.0,sky);
-    float wet=WeatherWet*outer*(.11+.89*top);
+    float wet=WeatherWet*outer*(.035+.965*top);
     // Skip surface work for dry, unlit interiors and mostly vertical walls.
     if((Cutout>=0.0&&wet>.006)||(Cutout<0.0&&waterTint*top*outer>.06)) {
         vec3 n=normalize(worldNormal+vec3(.0001));
@@ -49,14 +54,14 @@ void main() {
         if(Cutout>=0.0) {
             // Texture luminance retains material detail; weather does not paint a flat blue layer.
             float lum=dot(raw.rgb,vec3(.299,.587,.114));
-            float pores=.65+.35*sin(localWorld.x*1.73+localWorld.z*2.41);
+            float pores=.83+.17*roughness(localWorld.xz*1.7);
             float gloss=wet*(.40+.60*top)*mix(.66,1.0,lum)*pores;
             vec3 reflected=reflect(-v,n);
             float f=fresnel3(dot(n,v));
             float solar=max(0.0,dot(reflected,SunDir));solar*=solar;solar*=solar;solar*=solar;
             tex.rgb*=1.0-wet*(.10+.11*(1.0-lum));
             vec3 reflection=canopyReflection(reflected);
-            tex.rgb=mix(tex.rgb,reflection,gloss*(.045+.23*f));
+            tex.rgb=mix(tex.rgb,reflection,gloss*(.035+.17*f));
             tex.rgb+=reflection*solar*gloss*.06*WeatherDay*(1.0-.75*WeatherRain);
         } else {
             float water=top*outer*waterTint;

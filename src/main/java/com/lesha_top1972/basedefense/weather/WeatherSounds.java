@@ -13,6 +13,10 @@ public final class WeatherSounds {
     public static final SoundEvent ROOF_WOOD = sound("roof_wood");
     public static final SoundEvent ROOF_METAL = sound("roof_metal");
     public static final SoundEvent SHELTER = sound("shelter");
+    public static final SoundEvent SNOW = sound("snow");
+    public static final SoundEvent BLIZZARD = sound("blizzard");
+    public static final SoundEvent SNOW_DRIFT = sound("snow_drift");
+    public static final SoundEvent SNOW_SHELTER = sound("snow_shelter");
     public static final SoundEvent THUNDER = sound("thunder");
     public static final SoundEvent THUNDER_DISTANT = sound("thunder_distant");
     private static SoundEvent sound(String name) {

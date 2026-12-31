@@ -17,6 +17,11 @@ public class WeatherCheck {
         check(WeatherModel.rainTarget(Mode.AUTO,true,false,false,650)==.58f,"ordinary rain");
         check(WeatherModel.rainTarget(Mode.AUTO,true,true,false,650)==1,"storm");
         check(WeatherModel.rainTarget(Mode.STORM,false,false,false,0)==1,"manual");
+        check(WeatherModel.forcedSnow(Mode.SNOW)&&WeatherModel.forcedSnow(Mode.BLIZZARD)&&!WeatherModel.forcedSnow(Mode.AUTO),"snow command flag");
+        check(WeatherModel.rainTarget(Mode.SNOW,true,false,false,0)==.58f&&WeatherModel.rainTarget(Mode.BLIZZARD,true,false,false,0)==1,"snow stages");
+        check(WeatherModel.blizzard(.58f)==0&&WeatherModel.blizzard(.87f)>.8&&WeatherModel.blizzard(1)==1,"natural winter front");
+        check(WeatherModel.snowSlow(.58f,1,1)==0,"ordinary snow speed");
+        check(WeatherModel.snowSlow(1,1,1)==.36&&WeatherModel.snowSlow(1,1,-1)==.24,"blizzard speed/direction");
         var noon=SkyPalette.sample(0,0,0);
         var dusk=SkyPalette.sample(.25,0,0);
         var night=SkyPalette.sample(.5,0,0);

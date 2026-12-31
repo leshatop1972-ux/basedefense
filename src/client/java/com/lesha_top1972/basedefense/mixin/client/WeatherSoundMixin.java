@@ -12,6 +12,6 @@ public abstract class WeatherSoundMixin {
     @Inject(method="getAdjustedVolume(Lnet/minecraft/client/sound/SoundInstance;)F",at=@At("RETURN"),cancellable=true)
     private void basedefense$weatherDucking(SoundInstance sound,CallbackInfoReturnable<Float> cir) {
         if(sound.getCategory()==SoundCategory.AMBIENT && WeatherClient.active())
-            cir.setReturnValue(cir.getReturnValue()*(1-.48f*WeatherClient.localRain()*WeatherClient.exposure()));
+            cir.setReturnValue(cir.getReturnValue()*(1-.48f*WeatherClient.localPrecipitation()*WeatherClient.exposure()));
     }
 }

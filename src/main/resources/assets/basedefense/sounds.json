@@ -2156,5 +2156,37 @@
         "attenuation_distance": 96
       }
     ]
+  },
+  "weather.snow": {
+    "sounds": [
+      {
+        "name": "basedefense:weather/snow",
+        "stream": false
+      }
+    ]
+  },
+  "weather.blizzard": {
+    "sounds": [
+      {
+        "name": "basedefense:weather/blizzard",
+        "stream": false
+      }
+    ]
+  },
+  "weather.snow_drift": {
+    "sounds": [
+      {
+        "name": "basedefense:weather/snow_drift",
+        "stream": false
+      }
+    ]
+  },
+  "weather.snow_shelter": {
+    "sounds": [
+      {
+        "name": "basedefense:weather/snow_shelter",
+        "stream": false
+      }
+    ]
   }
 }

@@ -6,7 +6,7 @@ from PIL import Image
 from shader_check import gl, texture, compiled, U, I, F, P, c, loc
 
 w,h=640,360
-cw,ch=428,240
+cw,ch=w,h
 cloud=compiled['weather_clouds'];sky=compiled['weather_sky']
 atlas=np.ascontiguousarray(Image.open(Path(__file__).resolve().parents[2]/'src/client/resources/assets/basedefense/textures/environment/cloud_volume.png').convert('RGB'))
 noise=texture(atlas.shape[1],atlas.shape[0],0x8051,0x1907,0x1401,atlas.ctypes.data)
@@ -15,7 +15,7 @@ def linear(t):
     for k in (0x2801,0x2800):gl('glTexParameteri',None,U,U,I)(0x0DE1,k,0x2601)
 linear(noise)
 layer=texture(cw,ch,0x8058,0x1908,0x1401);linear(layer)
-normal_layer=texture(w//2,h//2,0x8058,0x1908,0x1401);linear(normal_layer)
+normal_layer=texture(w*3//4,h*3//4,0x8058,0x1908,0x1401);linear(normal_layer)
 target=texture(w,h,0x8058,0x1908,0x1401)
 fb=U();gl('glGenFramebuffers',None,I,c.POINTER(U))(1,c.byref(fb))
 gl('glBindFramebuffer',None,U,U)(0x8d40,fb)
@@ -23,6 +23,7 @@ def attach(t,width,height):
     gl('glFramebufferTexture2D',None,U,U,U,U,I)(0x8d40,0x8ce0,0x0de1,t,0)
     assert gl('glCheckFramebufferStatus',U,U)(0x8d40)==0x8cd5
     gl('glViewport',None,I,I,I,I)(0,0,width,height)
+    gl('glDisable',None,U)(0x0be2)  # cloud output is already premultiplied
     gl('glClearColor',None,F,F,F,F)(0,0,0,0);gl('glClear',None,U)(0x4000)
 vao=U();buf=U();gl('glGenVertexArrays',None,I,c.POINTER(U))(1,c.byref(vao));gl('glBindVertexArray',None,U)(vao)
 gl('glGenBuffers',None,I,c.POINTER(U))(1,c.byref(buf));gl('glBindBuffer',None,U,U)(0x8892,buf)
@@ -61,9 +62,9 @@ def read(width,height):
     gl('glReadPixels',None,I,I,I,I,U,U,P)(0,0,width,height,0x1908,0x1401,out.ctypes.data)
     return out[::-1].copy()
 
-def run(name,origin=(760.,77.,940.),forward=(0,.25,-1),sun=(.5,.866,0),rain=0.,day=1.,twilight=0.,violet=0.,flash=0.,eternal=0.,detail=2.,horizon=(.56,.70,.85),save=False):
-    common=dict(Rain=rain,Day=day,Twilight=twilight,StormViolet=violet,StormFlash=flash,Eternal=eternal,Horizon=horizon,SunDir=sun)
-    surface,sw,sh=(normal_layer,w//2,h//2) if detail<1.5 else (layer,cw,ch)
+def run(name,origin=(760.,77.,940.),forward=(0,.25,-1),sun=(.5,.866,0),rain=0.,day=1.,twilight=0.,violet=0.,flash=0.,eternal=0.,detail=2.,snow=0.,horizon=(.56,.70,.85),save=False):
+    common=dict(Rain=rain,Snow=snow,Day=day,Twilight=twilight,StormViolet=violet,StormFlash=flash,Eternal=eternal,Horizon=horizon,SunDir=sun)
+    surface,sw,sh=(normal_layer,w*3//4,h*3//4) if detail<1.5 else (layer,cw,ch)
     attach(surface,sw,sh)
     program(cloud,forward,noise,dict(common,CameraOrigin=origin,CloudOffset=(92.,48.),Detail=detail))
     alpha=read(sw,sh)
@@ -88,6 +89,9 @@ if __name__=='__main__':
     run('sunset',forward=(-1,.15,0),sun=(-.985,.173,0),day=.5,twilight=1.,horizon=(.65,.35,.29),save=save)
     run('dawn',forward=(1,.15,0),sun=(.985,.173,0),day=.5,twilight=1.,horizon=(.64,.43,.42),save=save)
     run('night',sun=(.2,-.98,0),day=0.,horizon=(.03,.04,.08),save=save)
+    snowfall,_=run('snow',rain=.58,snow=.58,horizon=(.50,.56,.64),save=save)
+    blizzard,_=run('blizzard',rain=1.,snow=1.,horizon=(.54,.60,.68),save=save)
+    assert blizzard[:,:,3].mean()>snowfall[:,:,3].mean()
     run('flash',rain=1.,flash=.85,violet=.8,horizon=(.42,.37,.53),save=save)
     fog,_=run('eternal',eternal=1.,horizon=(.33,.35,.39),save=save)
     normal,_=run('normal',detail=1,save=save)

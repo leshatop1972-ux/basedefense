@@ -18,13 +18,15 @@ import java.util.List;
 
 final class WeatherAudio {
     private static final SoundEvent[] EVENTS = {WeatherSounds.RAIN, WeatherSounds.DOWNPOUR, WeatherSounds.WIND,
-            WeatherSounds.LEAVES, WeatherSounds.ROOF_WOOD, WeatherSounds.ROOF_METAL, WeatherSounds.SHELTER};
+            WeatherSounds.LEAVES, WeatherSounds.ROOF_WOOD, WeatherSounds.ROOF_METAL, WeatherSounds.SHELTER,
+            WeatherSounds.SNOW,WeatherSounds.BLIZZARD,WeatherSounds.SNOW_DRIFT,WeatherSounds.SNOW_SHELTER};
     private static final Loop[] loops = new Loop[EVENTS.length];
     private static final List<Pending> pending = new ArrayList<>();
     private static float leaves, wood, metal, shelter;
     private static int roofTick, thunderCooldown, thunderDuck;
     private static final float[] targets=new float[EVENTS.length];
     private record Pending(Vec3d pos, int ticks, boolean distant) {}
+    static void resetIfRunning(){if(!pending.isEmpty()||java.util.Arrays.stream(loops).anyMatch(java.util.Objects::nonNull))reset();}
     static void reset() {
         var manager = MinecraftClient.getInstance().getSoundManager();
         for (int i=0;i<loops.length;i++) {
@@ -43,12 +45,13 @@ final class WeatherAudio {
     }
     static void tick(MinecraftClient c) {
         if (c.options.getSoundVolume(SoundCategory.WEATHER)<=0) { if (java.util.Arrays.stream(loops).anyMatch(java.util.Objects::nonNull) || !pending.isEmpty()) reset(); return; }
-        float r = WeatherClient.localRain(), e=WeatherClient.exposure(), w=WeatherClient.wind()*Math.max(0,Math.min(1,r*2));
-        if(r>.035f){if(roofTick++%8==0)scanRoof(c);}
+        float r=WeatherClient.localRain(), snow=WeatherClient.localSnow(1), blizzard=WeatherClient.blizzard(1), e=WeatherClient.exposure(), w=WeatherClient.wind()*Math.max(0,Math.min(1,r*2));
+        float precipitation=Math.min(1,r+snow);
+        if(precipitation>.035f){if(roofTick++%8==0)scanRoof(c);}
         else {roofTick=0;leaves*=.92f;wood*=.92f;metal*=.92f;shelter*=.92f;}
         if(thunderCooldown>0) thunderCooldown--;
         if(thunderDuck>0) thunderDuck--;
-        if(r<.001f&&pending.isEmpty()) {
+        if(precipitation<.001f&&pending.isEmpty()) {
             boolean running=false;
             for(Loop loop:loops) if(loop!=null){running=true;break;}
             if(!running)return;
@@ -61,13 +64,19 @@ final class WeatherAudio {
         targets[4]=r*r*wood*.58f;
         targets[5]=r*r*metal*.55f;
         targets[6]=r*r*shelter*.46f;
+        // Soft powder is almost silent in calm snow. A gale has its own low roar,
+        // eddying grains, and a muffled layer that persists behind shelter.
+        targets[7]=snow*(.14f+.28f*e)*(1-.72f*blizzard);
+        targets[8]=blizzard*(.10f+.66f*e)*(.56f+.44f*WeatherClient.wind());
+        targets[9]=snow*(.05f+.34f*blizzard)*e*(.28f+.72f*WeatherClient.wind());
+        targets[10]=snow*(1-e)*(.20f+.36f*blizzard);
         var manager=c.getSoundManager();
         for (int i=0;i<loops.length;i++) {
             if (loops[i]==null || (!manager.isPlaying(loops[i]) && loops[i].age>5)) {
                 loops[i]=null;
                 if (targets[i]>.015f) { loops[i]=new Loop(EVENTS[i]); manager.play(loops[i]); }
             }
-            if (loops[i]!=null) loops[i].target=targets[i]*.80f*(.90f-.25f*heavy)*(1-.48f*Math.min(1,thunderDuck/35f));
+            if (loops[i]!=null) loops[i].target=targets[i]*.80f*(.90f-.25f*(i<7?heavy:blizzard))*(1-.48f*Math.min(1,thunderDuck/35f));
         }
         for (int i=pending.size()-1;i>=0;i--) {
             Pending p=pending.get(i);

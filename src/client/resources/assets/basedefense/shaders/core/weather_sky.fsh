@@ -2,6 +2,7 @@
 in vec3 ray;
 out vec4 fragColor;
 uniform float Rain;
+uniform float Snow;
 uniform float Day;
 uniform float StormFlash;
 uniform float Clock;
@@ -91,6 +92,7 @@ vec3 atmosphere(vec3 d,float h,float dawn,float storm) {
     sky=mix(sky,stormAir,storm*.73);
     vec3 lavender=mix(vec3(.047,.032,.081),vec3(.31,.23,.41),light);
     sky=mix(sky,lavender,StormViolet*.38);
+    sky=mix(sky,mix(vec3(.045,.065,.10),vec3(.54,.62,.72),Day),Snow*.68);
     return sky;
 }
 vec3 hauntedCanopy(vec3 d,float h) {

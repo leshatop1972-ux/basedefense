@@ -73,6 +73,7 @@ public final class FogPass {
             program.getUniform("CameraOrigin").set((float)(cam.x%8192),(float)cam.y,(float)(cam.z%8192));
             program.getUniform("MistColor").set((float)col.x,(float)col.y,(float)col.z);
             program.getUniform("Weather").set(mist);
+            program.getUniform("SnowStorm").set(WeatherClient.blizzard(d));
             program.getUniform("Eternal").set(eternal);
             program.getUniform("LocalLight").set(FogVisuals.light(d));
             program.getUniform("Visibility").set(FogVisuals.eventRange(d));

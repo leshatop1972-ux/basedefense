@@ -15,7 +15,7 @@ public abstract class WeatherRendererMixin {
     @Redirect(method="renderWeather",at=@At(value="INVOKE", target="Lnet/minecraft/world/biome/Biome;getPrecipitation(Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/world/biome/Biome$Precipitation;"))
     private Biome.Precipitation basedefense$rain(Biome b, BlockPos pos) {
         Biome.Precipitation type=b.getPrecipitation(pos);
-        return WeatherClient.active() && type==Biome.Precipitation.RAIN ? Biome.Precipitation.NONE : type;
+        return WeatherClient.active() && type!=Biome.Precipitation.NONE ? Biome.Precipitation.NONE : type;
     }
     @Inject(method="tickRainSplashing",at=@At("HEAD"),cancellable=true)
     private void basedefense$rainSound(Camera c, CallbackInfo ci) {

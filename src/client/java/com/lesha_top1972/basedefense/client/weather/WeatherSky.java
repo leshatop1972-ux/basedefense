@@ -27,7 +27,7 @@ public final class WeatherSky {
     private static float driftX,driftZ;
     private static ClientWorld paletteWorld;
     private static long paletteTime,paletteCelestial;
-    private static float paletteDelta,paletteRain;
+    private static float paletteDelta,paletteRain,paletteSnow;
     private static SkyPalette.Sample cached;
     static void tick() { driftX+=WeatherClient.windX(1)*.00048f; driftZ+=WeatherClient.windZ(1)*.00048f; }
     static void reset(){driftX=driftZ=0;paletteWorld=null;cached=null;cloudDrawn=false;releaseClouds();}
@@ -54,11 +54,12 @@ public final class WeatherSky {
     public static SkyPalette.Sample palette(float d) {
         var w=MinecraftClient.getInstance().world;
         if(w==null)return SkyPalette.sample(0,0,0);
-        float rain=WeatherClient.rain(d);
+        float rain=WeatherClient.rain(d), snow=WeatherClient.snowBlend(d);
         long time=w.getTime(),celestial=w.getTimeOfDay();
-        if(cached==null||w!=paletteWorld||time!=paletteTime||celestial!=paletteCelestial||d!=paletteDelta||rain!=paletteRain) {
-            cached=SkyPalette.sample(w.getSkyAngle(d),rain,time);
-            paletteWorld=w;paletteTime=time;paletteCelestial=celestial;paletteDelta=d;paletteRain=rain;
+        if(cached==null||w!=paletteWorld||time!=paletteTime||celestial!=paletteCelestial||d!=paletteDelta||rain!=paletteRain||snow!=paletteSnow) {
+            var p=SkyPalette.sample(w.getSkyAngle(d),rain,time);
+            cached=new SkyPalette.Sample(p.sunX(),p.sunY(),p.day(),p.twilight(),p.dawn(),p.violet()*(1-snow));
+            paletteWorld=w;paletteTime=time;paletteCelestial=celestial;paletteDelta=d;paletteRain=rain;paletteSnow=snow;
         }
         return cached;
     }
@@ -89,6 +90,7 @@ public final class WeatherSky {
                 program.getUniform("TargetSize").set((float)main.viewportWidth,(float)main.viewportHeight);
                 RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();
                 program.getUniform("Rain").set(r);
+                program.getUniform("Snow").set(WeatherClient.localSnow(d));
                 program.getUniform("Day").set(palette.day());
                 program.getUniform("Twilight").set(palette.twilight());
                 program.getUniform("StormViolet").set(palette.violet());
@@ -117,15 +119,15 @@ public final class WeatherSky {
             releaseClouds();return false;
         }
         int q=WeatherClient.quality();
-        // Render at 1/2 linear resolution normally, 2/3 in cinema. The sky itself stays full-res.
-        int w=Math.max(1,q==2?(main.viewportWidth*2+2)/3:(main.viewportWidth+1)/2);
-        int h=Math.max(1,q==2?(main.viewportHeight*2+2)/3:(main.viewportHeight+1)/2);
+        // Higher cloud detail: 3/4 native resolution normally, full native resolution in cinema.
+        int w=Math.max(1,q==2?main.viewportWidth:(main.viewportWidth*3+3)/4);
+        int h=Math.max(1,q==2?main.viewportHeight:(main.viewportHeight*3+3)/4);
         mc.getProfiler().push("basedefense_clouds");
         try {
             if(cloudLayer==null||cloudLayer.textureWidth!=w||cloudLayer.textureHeight!=h){
                 releaseClouds();
                 cloudLayer=new SimpleFramebuffer(w,h,false,MinecraftClient.IS_SYSTEM_MAC);
-                cloudLayer.setTexFilter(9729);
+                cloudLayer.setTexFilter(q==2?9728:9729);
             }
             // Clear is important if the sky mesh is clipped or a resource pack changes the projection.
             cloudLayer.setClearColor(0,0,0,0);
@@ -140,6 +142,7 @@ public final class WeatherSky {
             cloudProgram.getUniform("CloudOffset").set(ticks*.02f+(driftX*450f)%3072f,ticks*.01f+(driftZ*450f)%3072f);
             cloudProgram.getUniform("SunDir").set(palette.sunX(),palette.sunY(),0f);
             cloudProgram.getUniform("Rain").set(WeatherClient.rain(d));
+            cloudProgram.getUniform("Snow").set(WeatherClient.localSnow(d));
             cloudProgram.getUniform("Day").set(palette.day());
             cloudProgram.getUniform("Twilight").set(palette.twilight());
             cloudProgram.getUniform("StormViolet").set(palette.violet());

@@ -2,14 +2,14 @@ package com.lesha_top1972.basedefense.weather;
 
 /** Pure shared model: normalized rain, convective intensity, accumulated surface wetness. */
 public final class WeatherModel {
-    public enum Mode { AUTO, CLEAR, DRIZZLE, RAIN, DOWNPOUR, STORM }
+    public enum Mode { AUTO, CLEAR, DRIZZLE, RAIN, DOWNPOUR, STORM, SNOW, BLIZZARD }
     public static float approach(float v, float target, float step) {
         return Math.max(v - step, Math.min(v + step, target));
     }
     public static float rainTarget(Mode mode, boolean rain, boolean thunder, boolean heavy, int age) {
         if (mode != Mode.AUTO) return switch (mode) {
             case CLEAR -> 0f; case DRIZZLE -> .13f; case RAIN -> .58f;
-            case DOWNPOUR -> .87f; case STORM -> 1f; default -> 0f;
+            case DOWNPOUR -> .87f; case STORM, BLIZZARD -> 1f; case SNOW -> .58f; default -> 0f;
         };
         if (!rain) return 0;
         if (age < 100) return .035f;
@@ -35,6 +35,19 @@ public final class WeatherModel {
         if (rain <= .66f) return 0;
         double base = Math.min(.20, (rain - .66) / .20 * .20);
         return Math.min(.30, Math.round((base + Math.max(0, against) * Math.max(0, wind - .55) * .27) * 100 / 2) * .02);
+    }
+    public static boolean forcedSnow(Mode mode) { return mode==Mode.SNOW||mode==Mode.BLIZZARD; }
+    /** Natural snowfall shares the synchronized intensity; a thick front becomes a blizzard, not a thunderstorm. */
+    public static float blizzard(float precipitation) {
+        float t=clamp((precipitation-.67f)/.25f);
+        return t*t*(3-2*t);
+    }
+    public static double snowSlow(float precipitation,float wind,double against) {
+        float storm=blizzard(precipitation);
+        if(storm<=0)return 0;
+        double base=.24*storm;
+        double extra=.12*storm*Math.max(0,against)*clamp((wind-.35f)/.65f);
+        return Math.min(.36,Math.round((base+extra)*50)*.02);
     }
     public static float storm(float rain) { return clamp((rain - .85f) / .15f); }
     public static float clamp(float v) { return Math.max(0, Math.min(1, v)); }

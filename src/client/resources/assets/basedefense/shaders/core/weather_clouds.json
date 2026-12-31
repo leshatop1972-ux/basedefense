@@ -151,6 +151,14 @@
         0,
         0
       ]
+    },
+    {
+      "name": "Snow",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0
+      ]
     }
   ]
 }

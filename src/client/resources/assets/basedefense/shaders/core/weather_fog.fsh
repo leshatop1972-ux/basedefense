@@ -5,6 +5,7 @@ uniform mat4 InverseView;
 uniform vec3 CameraOrigin;
 uniform vec3 MistColor;
 uniform float Weather;
+uniform float SnowStorm;
 uniform float Eternal;
 uniform float LocalLight;
 uniform float Visibility;
@@ -29,7 +30,7 @@ float density(vec3 p) {
     vec2 horizontal=p.xz*.083+drift;
     // Smooth broad pockets, with low curling ribbons instead of screen-locked noise.
     float broad=noise2(horizontal+vec2(p.y*.047,-p.y*.031));
-    float ribbon=sin(p.y*.31+broad*3.7+Clock*.065)*.5+.5;
+    float ribbon=noise2(horizontal*.51+vec2(p.y*.086,-p.y*.074)+vec2(24.1,6.7));
     float n=.60+.57*broad+.18*ribbon;
     if(Detail>1.5)n+=.18*noise2(horizontal*2.13+vec2(p.y*.1,9.2))-.09;
     return n;
@@ -50,11 +51,12 @@ void main() {
     if(Detail>1.5||Eternal>.1)n=.56*n+.44*density(CameraOrigin+ray*travel*.72);
     float height=clamp(.82-ray.y*.45,.42,1.18);
     float weatherDepth=travel*.00155*Weather*Weather*height*n*(.30+.70*Exposure);
+    weatherDepth+=travel*.0095*SnowStorm*n*height*Exposure;
     float fogDepth=(travel/max(Visibility,2.0))*.56*n*mix(.85,1.0,height);
     // Preserve the light-dependent event range, and let ordinary weather retain distant silhouettes.
     float optical=mix(weatherDepth,fogDepth,Eternal);
     float alpha=1.0-exp(-optical);
-    alpha=min(alpha,mix(.20,.43,Eternal))*smoothstep(.35,2.0,dist);
+    alpha=min(alpha,mix(mix(.20,.44,SnowStorm),.43,Eternal))*smoothstep(.35,2.0,dist);
     vec3 col=MistColor*(.91+.13*n);
     col=mix(col,col*vec3(1.12,.96,.78),Eternal*LocalLight*.30);
     col+=vec3(.14,.20,.30)*Flash*(1.0-.52*Eternal)*Exposure;

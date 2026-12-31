@@ -91,9 +91,9 @@ public final class Atmosphere extends PersistentState {
         if(!raining) stormHold=0;
         else if(stormHold>0) stormHold--;
         float target = WeatherModel.rainTarget(mode, raining, thunder || stormHold>0, heavy, age);
-        rain = WeatherModel.approach(rain, target, .0025f); wet = WeatherModel.wetness(wet, rain);
+        rain = WeatherModel.approach(rain, target, .0025f); wet = WeatherModel.wetness(wet, WeatherModel.forcedSnow(mode)?0:rain);
         if(changed||raining||thunder)markDirty();
-        boolean inStorm=target>=.98f && rain>=.72f;
+        boolean inStorm=!WeatherModel.forcedSnow(mode)&&target>=.98f && rain>=.72f;
         if(inStorm&&!stormActive) nextThunder=18+world.getRandom().nextInt(30);
         stormActive=inStorm;
         if (inStorm && --nextThunder <= 0) {
@@ -101,6 +101,7 @@ public final class Atmosphere extends PersistentState {
             // Shared, non-damaging atmospheric lightning; no loading chunks or block changes.
             // One storm front per group of nearby players.
             java.util.List<ServerPlayerEntity> unserved = new java.util.ArrayList<>(world.getPlayers());
+            unserved.removeIf(p->!rainyBiome(world,p.getBlockPos().up()));
             while (!unserved.isEmpty()) {
                 ServerPlayerEntity p = unserved.remove(0);
                 double angle = world.getRandom().nextDouble() * Math.PI * 2;
@@ -124,10 +125,19 @@ public final class Atmosphere extends PersistentState {
         float speed = WeatherModel.strength(rain, w.getTime(), seed);
         double angle = WeatherModel.direction(w.getTime(), seed);
         buf.writeFloat(rain); buf.writeFloat(wet); buf.writeFloat((float)Math.cos(angle) * speed); buf.writeFloat((float)Math.sin(angle) * speed);
+        // Optional trailing flag: old readers still see the original four floats.
+        buf.writeBoolean(WeatherModel.forcedSnow(mode));
         ServerPlayNetworking.send(p, SYNC, buf);
     }
     public static boolean rainyBiome(net.minecraft.world.World w, BlockPos pos) {
         return w.getBiome(pos).value().getPrecipitation(pos) == Biome.Precipitation.RAIN;
+    }
+    public static Biome.Precipitation precipitation(Biome biome,BlockPos pos,boolean forcedSnow) {
+        var type=biome.getPrecipitation(pos);
+        return forcedSnow&&type!=Biome.Precipitation.NONE?Biome.Precipitation.SNOW:type;
+    }
+    public static Biome.Precipitation precipitation(net.minecraft.world.World w,BlockPos pos,boolean forcedSnow) {
+        return precipitation(w.getBiome(pos).value(),pos,forcedSnow);
     }
     private void movement(ServerWorld w, ServerPlayerEntity p) {
         EntityAttributeInstance attr = p.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
@@ -136,13 +146,16 @@ public final class Atmosphere extends PersistentState {
         double slow = 0;
         BlockPos pos = p.getBlockPos().up();
         if (rain > .66f && p.getWorld() == w && !p.isCreative() && !p.isSpectator() && !p.hasVehicle() && !p.isSwimming()
-                && !p.isFallFlying() && w.isSkyVisible(pos) && rainyBiome(w, pos)) {
+                && !p.isFallFlying() && w.isSkyVisible(pos)) {
+            var type=precipitation(w,pos,WeatherModel.forcedSnow(mode));
             float wind = WeatherModel.strength(rain, w.getTime(), seed);
             double angle = WeatherModel.direction(w.getTime(), seed);
             Vec3d v = previous == null ? Vec3d.ZERO : p.getPos().subtract(previous).multiply(1,0,1);
             if (v.lengthSquared()>25) v=Vec3d.ZERO;
             Vec3d dir = v.lengthSquared() > .0025 ? v.normalize() : Vec3d.ZERO;
-            slow = WeatherModel.slow(rain, wind, -dir.dotProduct(new Vec3d(Math.cos(angle),0,Math.sin(angle))));
+            double against=-dir.dotProduct(new Vec3d(Math.cos(angle),0,Math.sin(angle)));
+            if(type==Biome.Precipitation.RAIN) slow=WeatherModel.slow(rain,wind,against);
+            else if(type==Biome.Precipitation.SNOW) slow=WeatherModel.snowSlow(rain,wind,against);
         }
         EntityAttributeModifier old = attr.getModifier(SLOW);
         if (old != null && Math.abs(old.getValue() + slow) < .001) return;
