@@ -111,6 +111,10 @@ public final class ModSounds {
     public static final SoundEvent MIST_STING = register("entity.mist_entity.sting");
     public static final SoundEvent MIST_HURT = register("entity.mist_entity.hurt");
     public static final SoundEvent MIST_DEATH = register("entity.mist_entity.death");
+    public static final SoundEvent CRIMSON_DRAW = register("entity.bloodthirster.draw");
+    public static final SoundEvent CRIMSON_WHIP = register("entity.bloodthirster.whip");
+    public static final SoundEvent CRIMSON_PIERCE = register("entity.bloodthirster.pierce");
+    public static final SoundEvent CRIMSON_HIT = register("entity.bloodthirster.hit");
     public static final SoundEvent BLOOD_GROWL = register("entity.blood_entity.growl");
     public static final SoundEvent BLOOD_ATTACK = register("entity.blood_entity.attack");
     public static final SoundEvent BLOOD_HISS = register("entity.blood_entity.hiss");

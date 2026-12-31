@@ -38,9 +38,15 @@ public class BloodthirsterRenderer extends MobEntityRenderer<BloodthirsterEntity
     public BloodthirsterRenderer(EntityRendererFactory.Context context) {
         super(context, new BloodthirsterModel(context.getPart(LAYER)), 1.4f);
         this.addFeature(new PhaseGlow(this));
+        this.addFeature(new CrimsonRibbon(this));
         // мечи — отдельные модели в правой (0) и левой (1) руке
         this.addFeature(new WeaponFeature<>(this, context.getPart(SWORD), SWORD_TEX, SWORD_GLOW, 0));
         this.addFeature(new WeaponFeature<>(this, context.getPart(SWORD), SWORD_TEX, SWORD_GLOW, 1));
+    }
+
+    @Override
+    protected void setupTransforms(BloodthirsterEntity entity, MatrixStack matrices, float age, float yaw, float delta) {
+        super.setupTransforms(entity, matrices, age, entity.combatYaw(yaw), delta);
     }
 
     /** Модель огромная: ×1.3 (хитбокс 1.6×4.0 подобран под этот масштаб). */

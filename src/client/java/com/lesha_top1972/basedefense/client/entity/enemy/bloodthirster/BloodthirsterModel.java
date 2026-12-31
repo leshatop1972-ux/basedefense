@@ -7,6 +7,7 @@ import com.lesha_top1972.basedefense.client.entity.bedrock.WeaponTrack;
 import com.lesha_top1972.basedefense.client.entity.bedrock.WeaponHolder;
 import com.lesha_top1972.basedefense.entity.enemy.bloodthirster.BloodthirsterEntity;
 import net.minecraft.client.model.ModelPart;
+import com.lesha_top1972.basedefense.entity.enemy.bloodthirster.CrimsonDance;
 import org.joml.Quaternionf;
 
 import java.util.Map;
@@ -122,7 +123,13 @@ public class BloodthirsterModel extends BedrockEntityModel<BloodthirsterEntity> 
         String clip = null;
         float ct = 0f;
         float w = 0f;
-        if (a == POUNCE) {
+        CrimsonDance dance = entity.dance();
+        if (dance != null) {
+            clip = dance.clip;
+            float frame = entity.danceTick(animationProgress - entity.age);
+            ct = frame / 20f;
+            w = Math.min(clamp01(frame / 4), clamp01((dance.length - frame) / 6));
+        } else if (a == POUNCE) {
             if (t < 4f) {
                 clip = t < POUNCE_START_LEN ? "pounce_start" : "pounce_air";
                 ct = t < POUNCE_START_LEN ? t : t - POUNCE_START_LEN;
@@ -148,8 +155,19 @@ public class BloodthirsterModel extends BedrockEntityModel<BloodthirsterEntity> 
         float move = clamp01(limbDistance * 2.5f);
         float run = clamp01((limbDistance - 0.5f) / 0.3f);
         this.playW(IDLE[ph], animationProgress / 20f, free * (1f - move));
-        this.playW(WALK[ph], limbAngle * (p2 ? 0.07f : 0.06f), free * move * (1f - run));
-        this.playW(RUN[ph], limbAngle * 0.035f, free * move * run);
+        double yaw = Math.toRadians(entity.combatYaw(entity.bodyYaw));
+        double dx = entity.getX() - entity.prevX, dz = entity.getZ() - entity.prevZ;
+        double forward = dz * Math.cos(yaw) - dx * Math.sin(yaw);
+        double side = dx * Math.cos(yaw) + dz * Math.sin(yaw);
+        float lateral = clamp01((float)(Math.abs(side) / Math.max(.025, Math.hypot(dx,dz))));
+        float stride = free * move * (1 - lateral);
+        float walkTime = limbAngle * (p2 ? .07f : .06f);
+        float cycle = p2 ? 1.2f : 1.4f;
+        this.playW(WALK[ph], forward < 0 ? cycle - walkTime % cycle : walkTime, stride * (1-run));
+        float sprint = p2 ? .7f : .8f;
+        this.playW(RUN[ph], forward < 0 ? sprint - limbAngle * .035f % sprint : limbAngle * .035f, stride * run);
+        this.playW(side > 0 ? (p2 ? "left2" : "left1") : (p2 ? "right2" : "right1"),
+                limbAngle * .068f, free * move * lateral);
         if (clip != null) {
             this.playW(clip, ct, w);
         }
@@ -161,6 +179,6 @@ public class BloodthirsterModel extends BedrockEntityModel<BloodthirsterEntity> 
         this.blades = p2 || (a == TRANSFORM && t >= SWORDS_APPEAR && t < 3.5f);
         this.halo.visible = this.blades;
 
-        HeadLook.apply(this.head, headYaw, headPitch, free * 0.7f);
+        HeadLook.apply(this.head, headYaw + entity.bodyYaw - entity.combatYaw(entity.bodyYaw), headPitch, free * 0.7f);
     }
 }

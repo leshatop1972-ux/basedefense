@@ -8,7 +8,8 @@
     python tools/mob_preview.py bloodling attack
     python tools/mob_preview.py blood_egg
 
-Оригинальный персонаж: высокое (≈3.5 блока) худое чудовище из голой алой плоти — длинные руки
+Высокий босс с разрезной маской, костяными рёбрами, красным глазом и веерной мантией.
+Исходная основа: высокое (≈3.5 блока) худое чудовище из голой алой плоти — длинные руки
 с когтями, рёбра под чёрными лакированными пластинами, гладкая бордовая маска вместо лица
 с щелями горящих глаз и огромной челюстью, длинные чёрные волосы, лоскуты кожи вместо юбки.
 1‑я фаза — сгорбленный голодный зверь; 2‑я — выпрямляется, за головой венец из шипов,
@@ -97,30 +98,13 @@ for k, y in enumerate((31.0, 35.0, 38.6, 42.0)):            # гребень п�
 bone("neck", "torso", (0, 44, 0))
 cube("neck", (-1.6, 44, -1.6), (3.2, 4, 3.2), "flesh", face="neck")
 bone("head", "neck", (0, 47.5, -0.4))
-# голова — светящийся красный шар (как на картинке): три вложенных куба дают «круглый» силуэт
-cube("head", (-4.3, 50.2, -4.7), (8.6, 4.8, 8.6), "orb", face="orb_mid")
-cube("head", (-3.4, 48.4, -3.8), (6.8, 8.4, 6.8), "orb", face="orb_tall")
-cube("head", (-3.9, 49.2, -4.3), (7.8, 6.8, 7.8), "orb", face="orb_core")
 bone("jaw", "head", (0, 49.5, 1.0))                        # пустые кости — их используют анимации
 FACE_S = 0.25
 bone("face", "head", (0, 49, -4.2))
 bone("jaw_face", "jaw", (0, 46.2, -4.5))
-# маленькое кольцо‑венец над шаром и три шипа
-RC = (0, 59.4, -0.4)
-for k in range(12):
-    cube("head", (RC[0] - 0.7, RC[1] + 2.0, RC[2] - 0.45), (1.4, 0.75, 0.9), "bone", face="ring",
-         rot=(0, 0, k * 30), pivot=RC)
-for k, a in enumerate((-30, 0, 30)):
-    cube("head", (-0.4, 61.8, -0.7), (0.8, 2.2 + (1.2 if a == 0 else 0), 0.8), "bone", face="crest_spike",
-         rot=(0, 0, a), pivot=(0, 61.4, -0.3))
 # костяной воротник‑ореол вокруг шара: подкова из пластин с шипами (открыта снизу) и рога‑серпы
 OC = (0, 52.6, 2.0)
 bone("collar", "neck", OC)
-for k, a in enumerate(range(-130, 131, 26)):
-    cube("collar", (-1.5, OC[1] + 5.8, OC[2] - 0.45), (3.0, 1.5, 0.9), "bone", face="collar_plate",
-         rot=(0, 0, a), pivot=OC)
-    cube("collar", (-0.4, OC[1] + 7.1, OC[2] - 0.35), (0.8, 2.4 + (1.8 if k % 2 == 0 else 0), 0.7), "bone",
-         face="collar_spike", rot=(0, 0, a), pivot=OC)
 bone("horn_l", "collar", (5.6, 50.8, OC[2]))
 px, py = 5.6, 50.8
 for ln, th, ang in ((5.0, 2.4, 6), (4.6, 2.0, 26), (4.2, 1.5, 52), (3.4, 1.0, 80), (2.2, 0.6, 108)):
@@ -194,6 +178,42 @@ M.mirror_x("right_fore", "left_fore", parent="left_arm")
 M.mirror_x("right_hand", "left_hand", parent="left_fore")
 M.mirror_x("right_claws", "left_claws", parent="left_hand")
 M.mirror_x("sword_r", "sword_l", parent="left_hand")
+
+# Маска из двух створок, красный глаз в разрезе и вытянутый подбородок.
+cube("head", (-3.1, 48, -3.3), (6.2, 8.5, 6.3), "lacquer", face="hood")
+cube("head", (-.55, 49.7, -4.1), (1.1, 5.8, .8), "ruby")
+cube("head", (-.35, 46.6, -4.5), (.7, 3, .7), "silver")
+for sign in (-1, 1):
+    def plate(parent, x, y, z, w, h, d, angle, mat="silver"):
+        cube(parent, (sign*x-w/2, y, z), (w,h,d), mat, rot=(0,0,sign*angle), pivot=(sign*x,y,z+d/2))
+    plate("head", .94, 48, -4.55, 1.5, 8.4, 1, -13)
+    plate("head", 2.45, 51, -4.1, 1.35, 7.5, 1.3, -20)
+    plate("head", 3.1, 50, -3.8, 1.3, 5, 1.2, -42, "lacquer")
+    plate("head", 1.5, 51.5, -4.85, .6, 3.8, .5, -43, "ruby")
+    plate("head", 2.3, 49, -3.45, .75, 3.5, .8, -27)
+    # Нагрудник с расходящимися рёбрами и каплей в центре.
+    for k in range(5):
+        plate("torso", .55, 30.5+k*2.8, -3.95, .85, 4.6+k*.68, .85, -53, "silver")
+    limb = "right" if sign < 0 else "left"
+    for k in range(3):
+        plate(limb+"_fore", 7.95, 18+k*3, -1.8, .78, 4, 1, -24)
+        plate(limb+"_shin", 3.3, 5+k*2.6, -2.2, .74, 2.9, .8, -39)
+    name = "fan_" + limb
+    bone(name, "torso", (sign*7, 43, 2))
+    plate(name, 7, 42, 1, 2.6, 12, 2.5, -66, "lacquer")
+    plate(name, 7, 43, .4, .8, 13, .9, -66)
+    plate(name, 16, 47, .2, 1.6, 5, 1.4, -25)
+    # Каждый край мантии качается на отдельном шарнире.
+    for k in range(4):
+        x, y, h = 9.5+3*k, 44+1.25*k, 32+1.4*k
+        n = name + str(k)
+        bone(n, name, (sign*x, y, 1.5))
+        cube(n, (sign*x-1.65,y-h,1.3), (3.3,h,.8), "velvet")
+        plate(n, x, y-h+3, .88, .62, h-3, .5, 0)
+        for l in (4, h-5):
+            plate(n, x, y-l, .48, 1.55, 1.55, .7, 45)
+        plate(n, x, y-h-2, .95, .85, 5, .9, 0)
+cube("torso", (-.85, 37, -4.6), (1.7,5,1), "ruby")
 
 M.pack()
 M.finalize()
@@ -390,6 +410,17 @@ def make_painter(model, phase, seed):
         F = faces(c)
         for fname, rect in F.items():
             def fn(i, j, w, h, fname=fname):
+                if mat == "ruby":
+                    return ("glow", GLOW_HOT if i == 0 and j == 1 else (236, 14, 47))
+                if mat == "silver":
+                    col = (255, 233, 212) if (i+j)%7 == 0 else (219, 192, 180) if i == 0 else (146, 109, 118)
+                    return lit(fname, col, 1 if phase == 1 else 1.1)
+                if mat == "velvet":
+                    u = j / max(1,h-1)
+                    col = mix((28,9,23), (170,9,38) if phase == 2 else (113,7,27), u**.8)
+                    if i == 0 or j > h-3: col = BLACK
+                    if j in (7,h-7) and phase == 2: return ("glow", (201, 20, 50))
+                    return lit(fname,col)
                 if mat == "flesh":
                     if face == "ribcage" and fname in ("front", "back", "left", "right"):
                         # рёбра: светлые дуги на тёмной плоти, во 2‑й фазе — чёрные лаковые
@@ -561,7 +592,8 @@ P2 = make_painter(M, 2, 71)
 # =====================================================================
 # 3. Анимации
 # =====================================================================
-A_BONES = ["root", "body", "torso", "neck", "head", "jaw", "face", "jaw_face", "cloak", "collar", "hair", "hair_tip", "halo",
+FANS = ["fan_"+s+k for s in ("left","right") for k in ("","0","1","2","3")]
+A_BONES = FANS + ["root", "body", "torso", "neck", "head", "jaw", "face", "jaw_face", "cloak", "collar", "hair", "hair_tip", "halo",
            "right_arm", "right_fore", "right_hand", "right_claws", "sword_r",
            "left_arm", "left_fore", "left_hand", "left_claws", "sword_l",
            "right_leg", "right_shin", "right_foot", "left_leg", "left_shin", "left_foot",
@@ -782,7 +814,17 @@ def resolve(pr, model=M, swords=True):
     pose["jaw"] = {"rot": (pr["jaw"], 0, 0)}
     pose["face"] = {"rot": (0, 0, 0), "scale": (FACE_S,) * 3}
     pose["jaw_face"] = {"rot": (0, 0, 0), "scale": (FACE_S,) * 3}
-    # плащ почти не анимируется: только немного свисает, когда корпус наклонён
+    # Полы раскрываются вслед за плечом. Сдвиг фазы усиливается к внешнему краю.
+    for side, sign in (("right", -1), ("left", 1)):
+        n = "fan_"+side
+        opening = pr.get("spread", 0)
+        twist = pr["torso"][1]
+        pose[n] = {"rot": (-pr["torso"][0]*.38, sign*(12-opening*.36)-twist*.22, -sign*opening*.3)}
+        for k in range(4):
+            wave = math.sin(pr.get("flow",pr["ribbon"]*.07) - k*.53 + sign*.6)
+            pose[n+str(k)] = {"rot": (8+opening*.38+k*2+wave*(3+opening*.12)-pr["body"][0],
+                                     -twist*.15, -sign*(k*1.4+opening*.12))}
+
     lean = pr["body"][0] + pr["torso"][0]
     pose["cloak"] = {"rot": (-lean * 0.45 + 3 + max(0.0, pr["ribbon"]) * 0.25, 0, 0)}
     pose["halo"] = {"rot": (0, 0, 0), "scale": (pr["halo"],) * 3}
@@ -920,6 +962,9 @@ def bake_clip(fn, length_s, fps, loop, bones):
         LAST_TRACKS[b] = {"fps": fps, "length": length_s, "loop": loop, "q": qs, "s": ss}
     lookup = dict(zip(times, poses))
     out = bake(lambda t: lookup[t], length_s, fps, loop, bones, unwrap=True)
+    # Пустые точки хвата не имеют геометрии. Клинки используют отдельные кватернионы.
+    for socket in W_TRACKS:
+        out["bones"].pop(socket, None)
     anchor_end(out)
     return out
 
@@ -953,6 +998,16 @@ def quat(R_):
 def B(name, fn, length_s, fps, loop, bones):
     out = bake_clip(fn, length_s, fps, loop, bones)
     for b in W_TRACKS:
+        if name == "slash" and b == "sword_r":
+            # Разворот над плечом у 2.75 с распределён на соседние отсчёты.
+            qs = LAST_TRACKS[b]["q"]
+            mid = round(2.75*fps)
+            for _ in range(5):
+                old = qs[:]
+                for k in range(mid-4,mid+5):
+                    q = [x+2*y+z for x,y,z in zip(*old[k-1:k+2])]
+                    mag = math.sqrt(sum(x*x for x in q))
+                    qs[k] = [round(x/mag,5) for x in q]
         W_TRACKS[b][name] = LAST_TRACKS[b]
     return out
 
@@ -1494,6 +1549,89 @@ animations = {
     "exec_air": B("exec_air", exec_air, 1.3, 60, False, A_BONES),
     "exec_land": B("exec_land", exec_land, 2.2 * SLOW + TAIL, 60, False, A_BONES),
 }
+# Авторские ключи, время в серверных тиках. Направления рук локальные,
+# оси клинков мировые. Бёдра начинают перенос веса до распрямления плеча.
+def court(yaw, lean, dip, rh, lh, spread, blade=(-.6,-.3,-1), other=(.8,.15,-.7), scale=0,
+          foot=(-5,22,-6), rear=(5,22,5), bank=0):
+    return P(UPRIGHT, body_pos=(bank*.12,dip,0), body=(lean*.33,yaw*.28,bank*.4),
+             torso=(lean*.67,yaw*.72,bank*.6), head=(-lean*.72,-yaw*.72,-bank*.55),
+             rh=rh,lh=lh,rf=foot,lf=rear,rdir=blade,ldir=other,sw=scale,
+             ribbon=spread*.46,spread=spread,rcurl=68,lcurl=42)
+
+rest = P(UPRIGHT, spread=0, sw=0)
+open_hand = court(26,-9,2,(-20,-17,-5),(16,-12,-10),28,bank=6)
+coil = court(58,-12,4,(-17,-29,0),(8,-6,-15),48,bank=12)
+low = court(-48,32,7,(4,-7,-17),(22,-16,4),17,bank=-12)
+hold = court(-65,18,5,(8,-14,-14),(19,-25,2),39,bank=-8)
+high = court(-33,-14,2,(-6,-34,-7),(18,-9,1),50,bank=-13)
+backhand = court(53,23,6,(-21,-9,-9),(1,-3,-12),25,bank=10)
+aim = court(44,6,4,(-12,-13,4),(5,-13,-20),16,bank=-7)
+point = court(-21,22,6,(-4,-16,-24),(16,-15,6),42,foot=(-5,22,-10),bank=-9)
+pin = court(-5,34,8,(-7,-3,-20),(20,-21,1),32,bank=6)
+vault = court(37,-16,2,(-10,-32,1),(15,-6,-9),44,(-.52,-1,.34),(.6,.3,-1),1.75,bank=10)
+chop = court(-39,30,7,(3,-9,-18),(19,-18,3),24,(.72,.26,-1),(.95,-.3,.1),1.85,bank=-14)
+crossed = court(-29,-6,3,(-5,-25,-10),(4,-22,-12),39,(.4,-1,-.4),(-.5,-1,-.3),1.58)
+break_floor = court(26,37,9,(-13,-4,-15),(-3,-7,-18),45,(-.54,.36,-1),(-.08,.31,-1),1.78,bank=7)
+sidestep = court(31,16,6,(-18,-11,1),(11,-10,-12),16,
+                 foot=(-9,22,-2),rear=(3,17,4),bank=-17)
+lunge = court(-26,26,6,(-3,-13,-23),(20,-17,1),36,foot=(-5,22,-11),rear=(4,21,8),bank=-5)
+crouch = court(-59,30,10,(6,-4,-13),(14,-23,-8),14,foot=(-6,22,5),rear=(6,22,-6),bank=-14)
+rake = court(11,40,10,(-9,2,-16),(15,-27,3),49,foot=(-7,22,1),rear=(5,22,-4),bank=8)
+recover = court(64,16,6,(-21,-4,3),(7,-10,-16),30,bank=14)
+
+def recital(name, sequence, turns=()):
+    keys = [(t,p,e) for t,p,e in sequence]
+    def sample(seconds):
+        t = seconds*20
+        pr = keyed(keys,t)
+        pr["flow"] = t*.31
+        pr["spread"] = keyed(keys,max(0,t-1.6))["spread"]
+        for start,end,sign in turns:
+            if start <= t <= end:
+                u = (t-start)/(end-start)
+                pr["root_y"] = sign*360*(u-math.sin(2*math.pi*u)*.055)
+                pr["lf"] = (5,22-5*math.sin(math.pi*u),5)
+        return resolve(pr)
+    animations[name] = B(name,sample,keys[-1][0]/20,60,False,A_BONES)
+
+recital("lash",[(0,rest,"ease"),(9,open_hand,"ease"),(16,coil,"out"),(19,high,"in"),
+                (24,low,"out"),(30,hold,"ease"),(35,high,"in"),(41,backhand,"out"),
+                (46,recover,"ease"),(59,rest,"ease")])
+recital("needle",[(0,rest,"ease"),(9,open_hand,"ease"),(16,aim,"in"),(19,pin,"out"),
+                  (23,pin,"ease"),(28,aim,"ease"),(31,point,"out"),(36,point,"ease"),(48,rest,"ease")])
+recital("revel",[(0,rest,"ease"),(10,open_hand,"ease"),(21,coil,"ease"),(26,high,"in"),
+                 (33,low,"out"),(38,hold,"ease"),(43,rake,"in"),(48,recover,"out"),
+                 (51,coil,"ease"),(56,high,"in"),(60,low,"out"),(65,hold,"ease"),
+                 (71,open_hand,"ease"),(76,aim,"in"),(79,point,"out"),(84,point,"ease"),(98,rest,"ease")],
+                 [(22,34,-1),(37,48,1),(50,61,-1)])
+armed = P(UPRIGHT,spread=0)
+recital("cleave",[(0,armed,"ease"),(10,crossed,"ease"),(20,vault,"ease"),(23,vault,"in"),
+                  (27,chop,"out"),(32,chop,"ease"),(40,crossed,"ease"),(42,crossed,"ease"),
+                  (46,break_floor,"out"),(51,break_floor,"ease"),(64,armed,"ease")])
+recital("flank",[(0,rest,"ease"),(4,aim,"ease"),(8,sidestep,"out"),(14,aim,"ease"),
+                 (19,lunge,"out"),(23,low,"ease"),(29,hold,"ease"),(40,rest,"ease")])
+recital("return_cut",[(0,rest,"ease"),(6,hold,"ease"),(14,crouch,"ease"),(19,rake,"in"),
+                      (23,recover,"out"),(30,backhand,"ease"),(45,rest,"ease")])
+
+def lateral(t, direction, phase):
+    w = math.tau*t
+    p = P(UPRIGHT if phase==2 else HUNCH)
+    for i, key in enumerate(("rf","lf")):
+        a = w+i*math.pi
+        x = (-4 if i==0 else 4) + 3*direction*math.cos(a)
+        p[key] = (x,22-3*max(0,math.sin(a)),(-2 if i==0 else 2))
+    p["body_pos"] = (direction*1.1*math.sin(w),p["body_pos"][1]+1+.65*math.cos(2*w),0)
+    p["torso"] = (p["torso"][0],9*math.sin(w),direction*6)
+    p["head"] = (p["head"][0],-8*math.sin(w),-direction*4)
+    p["flow"] = w
+    p["ribbon"] = 7+4*math.cos(w)
+    return resolve(p)
+
+for ph in (1,2):
+    for d, prefix in ((-1,"right"),(1,"left")):
+        name = prefix+str(ph)
+        animations[name] = B(name,lambda t: lateral(t,d,ph),1,30,True,A_BONES)
+
 animations = {"animation.%s.%s" % (NAME, k): v for k, v in animations.items()}
 
 
@@ -1679,7 +1817,8 @@ def bleed_icon():
 
 
 if __name__ == "__main__":
-    bleed_icon()
+    import sys
+    if "--boss-only" not in sys.argv: bleed_icon()
     M.write_geo(ROOT)
     write_anims(ROOT, NAME, animations)
     SWORD.write_geo(ROOT)
@@ -1698,6 +1837,7 @@ if __name__ == "__main__":
     P1.glow.save(asset_groups.tex(NAME + "_glowmask.png", ROOT))
     P2.img.save(asset_groups.tex(NAME + "_p2.png", ROOT))
     P2.glow.save(asset_groups.tex(NAME + "_p2_glowmask.png", ROOT))
+    if "--boss-only" in sys.argv: sys.exit(0)
     L.write_geo(ROOT)
     write_anims(ROOT, LN, l_animations)
     LP.img.save(asset_groups.tex(LN + ".png", ROOT))

@@ -1,4 +1,8 @@
 {
+  "entity.bloodthirster.draw": {"sounds": ["basedefense:entity/bloodthirster/draw"], "subtitle": "subtitles.basedefense.crimson.draw"},
+  "entity.bloodthirster.whip": {"sounds": ["basedefense:entity/bloodthirster/whip"], "subtitle": "subtitles.basedefense.crimson.whip"},
+  "entity.bloodthirster.pierce": {"sounds": ["basedefense:entity/bloodthirster/pierce"], "subtitle": "subtitles.basedefense.crimson.pierce"},
+  "entity.bloodthirster.hit": {"sounds": ["basedefense:entity/bloodthirster/hit"], "subtitle": "subtitles.basedefense.crimson.hit"},
   "skill.storm_wing.draw": {"sounds": ["basedefense:skill/storm_wing/draw"], "subtitle": "subtitles.basedefense.storm_wing.draw"},
   "skill.storm_wing.slice": {"sounds": ["basedefense:skill/storm_wing/slice"], "subtitle": "subtitles.basedefense.storm_wing.slice"},
   "skill.storm_wing.spiral": {"sounds": ["basedefense:skill/storm_wing/spiral"], "subtitle": "subtitles.basedefense.storm_wing.spiral"},
