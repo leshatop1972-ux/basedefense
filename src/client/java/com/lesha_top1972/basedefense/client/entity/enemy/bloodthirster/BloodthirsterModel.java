@@ -117,11 +117,16 @@ public class BloodthirsterModel extends BedrockEntityModel<BloodthirsterEntity> 
         float ct = 0f;
         float w = 0f;
         CrimsonDance dance = entity.dance();
-        if (dance != null) {
+        if (entity.ritualPose()>0) {
+            clip = entity.ritualPose()==1 ? "offering" : "collapse";
+            float frames=entity.ritualAge(animationProgress-entity.age);
+            ct=Math.min(frames/20,C.get(clip).length());
+            w=clamp01(frames/3);
+        } else if (dance != null) {
             clip = dance.clip;
             float frame = entity.danceTick(animationProgress - entity.age);
             ct = frame / 20f;
-            w = Math.min(clamp01(frame / 4), clamp01((dance.length - frame) / 6));
+            w = Math.min(dance==CrimsonDance.BANQUET ? 1 : clamp01(frame / 4), clamp01((dance.length - frame) / 6));
         } else {
             clip = switch (a) {
                 case TRANSFORM -> "transform";
@@ -164,6 +169,20 @@ public class BloodthirsterModel extends BedrockEntityModel<BloodthirsterEntity> 
 
         this.blades = p2 || (a == TRANSFORM && t >= SWORDS_APPEAR && t < 3.5f);
         this.halo.visible = this.blades;
+        bone("visor").visible = !entity.frenzy();
+        bone("fan_left1").visible = bone("fan_right2").visible = !entity.frenzy();
+        if (entity.frenzy()) {
+            bone("fan_left3").roll += .46f;
+            bone("fan_right0").roll -= .32f;
+            bone("fan_right3").pitch += .37f;
+            bone("cloak").yScale *= .64f;
+        }
+        if (entity.ritualPose()>0) {
+            float breath=(float)Math.sin(animationProgress*.24f);
+            bone("torso").pitch+=.035f*breath;
+            bone("fan_left").roll+=.08f*breath;
+            bone("fan_right").roll-=.08f*breath;
+        }
 
         HeadLook.apply(this.head, headYaw + entity.bodyYaw - entity.combatYaw(entity.bodyYaw), headPitch, free * 0.7f);
     }

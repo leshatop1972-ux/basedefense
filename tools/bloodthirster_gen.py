@@ -182,15 +182,16 @@ M.mirror_x("sword_r", "sword_l", parent="left_hand")
 # Маска из двух створок, красный глаз в разрезе и вытянутый подбородок.
 cube("head", (-3.1, 48, -3.3), (6.2, 8.5, 6.3), "lacquer", face="hood")
 cube("head", (-.55, 49.7, -4.1), (1.1, 5.8, .8), "ruby")
-cube("head", (-.35, 46.6, -4.5), (.7, 3, .7), "silver")
+bone("visor", "head", (0,52,-4))
+cube("visor", (-.35, 46.6, -4.5), (.7, 3, .7), "silver")
 for sign in (-1, 1):
     def plate(parent, x, y, z, w, h, d, angle, mat="silver"):
         cube(parent, (sign*x-w/2, y, z), (w,h,d), mat, rot=(0,0,sign*angle), pivot=(sign*x,y,z+d/2))
-    plate("head", .94, 48, -4.55, 1.5, 8.4, 1, -13)
-    plate("head", 2.45, 51, -4.1, 1.35, 7.5, 1.3, -20)
-    plate("head", 3.1, 50, -3.8, 1.3, 5, 1.2, -42, "lacquer")
-    plate("head", 1.5, 51.5, -4.85, .6, 3.8, .5, -43, "ruby")
-    plate("head", 2.3, 49, -3.45, .75, 3.5, .8, -27)
+    plate("visor", .94, 48, -4.55, 1.5, 8.4, 1, -13)
+    plate("visor", 2.45, 51, -4.1, 1.35, 7.5, 1.3, -20)
+    plate("visor", 3.1, 50, -3.8, 1.3, 5, 1.2, -42, "lacquer")
+    plate("visor", 1.5, 51.5, -4.85, .6, 3.8, .5, -43, "ruby")
+    plate("visor", 2.3, 49, -3.45, .75, 3.5, .8, -27)
     # Нагрудник с расходящимися рёбрами и каплей в центре.
     for k in range(5):
         plate("torso", .55, 30.5+k*2.8, -3.95, .85, 4.6+k*.68, .85, -53, "silver")
@@ -1369,6 +1370,17 @@ shear = court(-8,29,8,(6,-6,-15),(-6,-18,-15),38,(.85,.15,-.66),(-.85,-.36,-.66)
 recital("scissors",[(0,armed,"ease"),(9,spread_swords,"out"),(18,wind,"ease"),
                     (22,wind,"ease"),(26,meet,"in"),(29,shear,"out"),(34,shear,"ease"),
                     (42,crossed,"ease"),(54,armed,"ease")])
+
+# Пир: вдох с раскрытым веером, два разнонаправленных оборота и низкий разрыв.
+altar = court(0,-13,1,(-24,-24,-4),(24,-24,-4),58,foot=(-4,22,0),rear=(4,22,0))
+fold = court(-16,24,7,(3,-16,-10),(-3,-12,-13),8,bank=-8)
+kneel = court(13,34,13,(-11,5,-13),(6,-7,-8),3,foot=(-5,22,-10),rear=(5,21,11),bank=9)
+recital("banquet",[(0,altar,"ease"),(9,fold,"in"),(15,coil,"out"),(20,high,"in"),
+                   (26,low,"out"),(33,hold,"ease"),(39,rake,"in"),(45,recover,"out"),
+                   (52,open_hand,"ease"),(61,altar,"ease"),(66,high,"in"),(73,pin,"out"),
+                   (78,kneel,"ease"),(92,rest,"ease")],[(13,26,-1),(32,45,1),(61,75,-1)])
+recital("offering",[(0,rest,"ease"),(8,fold,"ease"),(19,altar,"out"),(27,altar,"ease")])
+recital("collapse",[(0,fold,"ease"),(4,backhand,"out"),(11,kneel,"in"),(17,kneel,"ease")])
 
 def lateral(t, direction, phase):
     w = math.tau*t

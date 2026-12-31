@@ -15,6 +15,8 @@ import net.minecraft.client.render.entity.feature.FeatureRendererContext;
 import net.minecraft.client.render.entity.model.EntityModelLayer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.math.RotationAxis;
 
 /** Отрисовка «Кровожада»: текстура и светящаяся маска по фазе (2‑я — *_p2). */
 public class BloodthirsterRenderer extends MobEntityRenderer<BloodthirsterEntity, BloodthirsterModel> {
@@ -49,6 +51,26 @@ public class BloodthirsterRenderer extends MobEntityRenderer<BloodthirsterEntity
         super.setupTransforms(entity, matrices, age, entity.combatYaw(yaw), delta);
     }
 
+    @Override
+    public void render(BloodthirsterEntity entity,float yaw,float delta,MatrixStack stack,
+                       VertexConsumerProvider buffers,int light) {
+        super.render(entity,yaw,delta,stack,buffers,light);
+        if (!entity.clashOpen() || !entity.isAlive()) return;
+        stack.push();
+        stack.translate(0,entity.getHeight()+1.12,0);
+        stack.multiply(dispatcher.getRotation());
+        float size=.54f+.07f*(float)Math.sin((entity.age+delta)*.85);
+        stack.scale(size,size,size);
+        for (int i=0;i<4;i++) {
+            stack.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(90));
+            var mesh=new CrimsonRibbon.Mesh(stack.peek().getPositionMatrix(),buffers.getBuffer(CrimsonRibbon.LAYER));
+            mesh.strip(new Vec3d(-.76,0,0),new Vec3d(0,.76,0),new Vec3d(.048,-.048,0),0xffae31,255);
+            mesh.quad(new Vec3d(-.115,.39,0),new Vec3d(0,1.15,0),new Vec3d(.115,.39,0),
+                    new Vec3d(0,.075,0),0xffedaa,255);
+        }
+        stack.pop();
+    }
+
     /** Модель огромная: ×1.3 (хитбокс 1.6×4.0 подобран под этот масштаб). */
     @Override
     protected void scale(BloodthirsterEntity entity, MatrixStack matrices, float amount) {
@@ -71,6 +93,14 @@ public class BloodthirsterRenderer extends MobEntityRenderer<BloodthirsterEntity
         public void render(MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light,
                            BloodthirsterEntity entity, float limbAngle, float limbDistance, float tickDelta,
                            float animationProgress, float headYaw, float headPitch) {
+            if (entity.frenzy()) {
+                matrices.push();
+                for (int i=0;i<4;i++) getContextModel().handChain(0)[i].rotate(matrices);
+                matrices.translate(0,-.71,-.38);
+                matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(180));
+                BloodKnotRenderer.heart(matrices,vertexConsumers,animationProgress,.54f,1);
+                matrices.pop();
+            }
             VertexConsumer vc = vertexConsumers.getBuffer(RenderLayer.getEyes(entity.isPhase2() ? GLOW2 : GLOW1));
             this.getContextModel().render(matrices, vc, 0xF00000, OverlayTexture.DEFAULT_UV, 1f, 1f, 1f, 1f);
         }

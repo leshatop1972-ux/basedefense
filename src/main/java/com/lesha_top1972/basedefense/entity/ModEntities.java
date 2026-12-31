@@ -6,6 +6,7 @@ import com.lesha_top1972.basedefense.entity.enemy.beetle.SiegeBeetleEntity;
 import com.lesha_top1972.basedefense.entity.enemy.bloodletter.BloodSpearEntity;
 import com.lesha_top1972.basedefense.entity.enemy.bloodletter.BloodletterEntity;
 import com.lesha_top1972.basedefense.entity.enemy.bloodthirster.BloodEggEntity;
+import com.lesha_top1972.basedefense.entity.enemy.bloodthirster.BloodKnotEntity;
 import com.lesha_top1972.basedefense.entity.enemy.bloodthirster.BloodlingEntity;
 import com.lesha_top1972.basedefense.entity.enemy.bloodthirster.BloodthirsterEntity;
 import com.lesha_top1972.basedefense.entity.enemy.curb.CurbCaseEntity;
@@ -113,6 +114,12 @@ public final class ModEntities {
             FabricEntityTypeBuilder.create(SpawnGroup.MONSTER, BloodlingEntity::new)
                     .dimensions(EntityDimensions.fixed(0.7f, 1.2f))
                     .build());
+
+    public static final EntityType<BloodKnotEntity> BLOOD_KNOT = Registry.register(
+            Registries.ENTITY_TYPE, new Identifier(Basedefense.MOD_ID, "blood_knot"),
+            FabricEntityTypeBuilder.<BloodKnotEntity>create(SpawnGroup.MISC, BloodKnotEntity::new)
+                    .dimensions(EntityDimensions.fixed(.85f, .95f)).trackRangeBlocks(80)
+                    .disableSaving().disableSummon().build());
 
     /** Яйцо кровожада (растит кровавую лужу). */
     public static final EntityType<BloodEggEntity> BLOOD_EGG = Registry.register(
@@ -356,6 +363,7 @@ public final class ModEntities {
         FabricDefaultAttributeRegistry.register(TATTERED_LANCER, TatteredLancerEntity.createAttributes());
         FabricDefaultAttributeRegistry.register(BLOODTHIRSTER, BloodthirsterEntity.createAttributes());
         FabricDefaultAttributeRegistry.register(BLOODLING, BloodlingEntity.createAttributes());
+        FabricDefaultAttributeRegistry.register(BLOOD_KNOT, BloodKnotEntity.attributes());
         FabricDefaultAttributeRegistry.register(BLOOD_EGG, BloodEggEntity.createAttributes());
         FabricDefaultAttributeRegistry.register(CURB, CurbEntity.createAttributes());
         FabricDefaultAttributeRegistry.register(CURB_MINION, CurbMinionEntity.createAttributes());

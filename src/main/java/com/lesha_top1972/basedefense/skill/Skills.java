@@ -180,6 +180,12 @@ public final class Skills {
         int duration = skill.cooldownTicks(FAST_CD.contains(p.getUuid()));
         cds.put(skill, now + duration);
         ACTIVE.put(p.getUuid(), cast);
+        Entity foe = cast.test != null ? p.getWorld().getEntityById(cast.test.targetId())
+                : cast.slice != null ? cast.slice.target : cast.storm != null ? cast.storm.target
+                : cast.ring != null ? cast.ring.target : null;
+        if (foe instanceof com.lesha_top1972.basedefense.entity.enemy.bloodthirster.BloodthirsterEntity boss) {
+            boss.clash(p);
+        }
         if (skill == Skill.SPACE_RIFT) Spirit.remember(p);
         if (skill.spiritOnUse != 0) {
             cast.pendingDaze=skill.spiritOnUse<0 && Spirit.get(p)+skill.spiritOnUse<Spirit.DAZE_BELOW;

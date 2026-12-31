@@ -62,6 +62,7 @@ public class BasedefenseClient implements ClientModInitializer {
         EntityModelLayerRegistry.registerModelLayer(BloodEggRenderer.LAYER, () -> BedrockModelLoader.load("blood_egg"));
         EntityRendererRegistry.register(ModEntities.BLOODTHIRSTER, BloodthirsterRenderer::new);
         EntityRendererRegistry.register(ModEntities.BLOODLING, BloodlingRenderer::new);
+        EntityRendererRegistry.register(ModEntities.BLOOD_KNOT, com.lesha_top1972.basedefense.client.entity.enemy.bloodthirster.BloodKnotRenderer::new);
         EntityRendererRegistry.register(ModEntities.BLOOD_EGG, BloodEggRenderer::new);
         EntityModelLayerRegistry.registerModelLayer(CurbRenderer.LAYER, () -> BedrockModelLoader.load("curb"));
         EntityModelLayerRegistry.registerModelLayer(CurbMinionRenderer.LAYER, () -> BedrockModelLoader.load("curb_minion"));

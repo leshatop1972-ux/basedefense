@@ -15,7 +15,7 @@ import static com.lesha_top1972.basedefense.entity.enemy.bloodthirster.CrimsonDa
 
 /** В локальных блоках босса: +X влево, -Z вперёд. Начало плети закреплено на кисти. */
 final class CrimsonRibbon extends FeatureRenderer<BloodthirsterEntity, BloodthirsterModel> {
-    private static final RenderLayer LAYER = RenderLayer.getEntityTranslucent(new Identifier("minecraft","textures/misc/white.png"));
+    static final RenderLayer LAYER = RenderLayer.getEntityTranslucent(new Identifier("minecraft","textures/misc/white.png"));
     private static final Vec3d UP = new Vec3d(0,1,0);
     private static final int WINE = 0x510619, RED = 0xda123b, EDGE = 0xffc3b6;
 
@@ -64,22 +64,22 @@ final class CrimsonRibbon extends FeatureRenderer<BloodthirsterEntity, Bloodthir
         if (move == RETURN) return .48;
         if (move == CLEAVE) return 3.45 - 3.15*u;
         if (cut.line()) return move == NEEDLE && cut.start() < 22 ? .56 : 1.22;
-        if (move == REVEL) return 1.35 + .72*Math.sin(Math.PI*2*u);
+        if (move == REVEL || move == BANQUET) return 1.35 + .72*Math.sin(Math.PI*2*u);
         return cut.from() < 0 ? 1.64-u : 2.9-2.1*u;
     }
 
-    private record Mesh(Matrix4f matrix, VertexConsumer out) {
+    record Mesh(Matrix4f matrix, VertexConsumer out) {
         private void vertex(Vec3d p, int col, int a) {
             out.vertex(matrix,(float)p.x,(float)p.y,(float)p.z)
                     .color(col>>16,(col>>8)&255,col&255,a).texture(.5f,.5f)
                     .overlay(OverlayTexture.DEFAULT_UV).light(0xf000f0).normal(0,1,0).next();
         }
 
-        private void quad(Vec3d a, Vec3d b, Vec3d c, Vec3d d, int color, int alpha) {
+        void quad(Vec3d a, Vec3d b, Vec3d c, Vec3d d, int color, int alpha) {
             vertex(a,color,alpha); vertex(b,color,alpha); vertex(c,color,alpha); vertex(d,color,alpha);
         }
 
-        private void strip(Vec3d a, Vec3d b, Vec3d width, int color, int alpha) {
+        void strip(Vec3d a, Vec3d b, Vec3d width, int color, int alpha) {
             quad(a.subtract(width),a.add(width),b.add(width),b.subtract(width),color,alpha);
         }
 
@@ -113,7 +113,7 @@ final class CrimsonRibbon extends FeatureRenderer<BloodthirsterEntity, Bloodthir
                 strip(start,end,UP.multiply(.04),EDGE,(int)(255*life));
                 return;
             }
-            double tail = Math.max(0,u-(move == REVEL ? .51 : .8)*life);
+            double tail = Math.max(0,u-(move == REVEL || move == BANQUET ? .51 : .8)*life);
             for (int i=0;i<38;i++) {
                 double f = i/38.0;
                 double v = tail + f*(u-tail), w = v+(u-tail)/38;

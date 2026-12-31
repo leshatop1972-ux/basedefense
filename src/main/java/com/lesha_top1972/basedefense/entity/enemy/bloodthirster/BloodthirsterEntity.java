@@ -97,10 +97,12 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
             DataTracker.registerData(BloodthirsterEntity.class, TrackedDataHandlerRegistry.FLOAT);
 
     public CrimsonDance dance() {
+        if (ritualPose()<0) return CrimsonDance.of((-ritualPose()) & 255);
         return CrimsonDance.of((int)(dataTracker.get(DANCE) & 255L));
     }
 
     public float danceTick(float delta) {
+        if (ritualPose()<0) return (-ritualPose()) >>> 8;
         return Math.max(0, getWorld().getTime() - (dataTracker.get(DANCE) >>> 8) + delta);
     }
 
@@ -113,6 +115,48 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
 
     private static final TrackedData<Boolean> PHASE2 =
             DataTracker.registerData(BloodthirsterEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
+
+    private static final TrackedData<Integer> POSE =
+            DataTracker.registerData(BloodthirsterEntity.class, TrackedDataHandlerRegistry.INTEGER);
+    private static final TrackedData<Long> POSE_START =
+            DataTracker.registerData(BloodthirsterEntity.class, TrackedDataHandlerRegistry.LONG);
+    private static final TrackedData<Boolean> FRENZY =
+            DataTracker.registerData(BloodthirsterEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
+    private static final TrackedData<Boolean> CLASH =
+            DataTracker.registerData(BloodthirsterEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
+    final BloodRitual ritual = new BloodRitual(this);
+    private BrawlGoal combat;
+
+    public boolean frenzy() { return dataTracker.get(FRENZY); }
+    public boolean clashOpen() { return dataTracker.get(CLASH); }
+    public int ritualPose() { return dataTracker.get(POSE); }
+    public float ritualAge(float delta) { return Math.max(0,getWorld().getTime()-dataTracker.get(POSE_START)+delta); }
+    void ritualPose(int pose) {
+        if (ritualPose() == pose) return;
+        dataTracker.set(POSE_START,getWorld().getTime());
+        dataTracker.set(POSE,pose);
+    }
+
+    void enrage() {
+        dataTracker.set(FRENZY,true);
+        sound(SoundEvents.ENTITY_WARDEN_ROAR,1.25f,1.23f);
+        sound(SoundEvents.BLOCK_GLASS_BREAK,1.5f,.6f);
+        BloodFx.splash(getWorld(),getX(),getBodyY(.9),getZ(),38,.85);
+    }
+
+    /** Только после успешной проверки навыка, его оружия, цели и отката. */
+    public void clash(ServerPlayerEntity player) {
+        if (getWorld().isClient || !isAlive() || !clashOpen() || player.getWorld()!=getWorld()
+                || !player.canSee(this) || !combat.canClash()) return;
+        // Отрицательная поза фиксирует кадр и номер клипа на три тика, без остановки мира.
+        int contact = (combat.tick << 8) | combat.action;
+        combat.finish(0);
+        ritual.stun(40);
+        ritualPose(-contact);
+        Vec3d hit = getPos().add(0,1.9,0).lerp(player.getEyePos(),.35);
+        ((ServerWorld)getWorld()).spawnParticles(ParticleTypes.ELECTRIC_SPARK,hit.x,hit.y,hit.z,32,.28,.22,.28,.32);
+        sound(SoundEvents.ITEM_SHIELD_BLOCK,1.1f,1.38f);
+    }
 
     private final ServerBossBar bossBar = new ServerBossBar(this.getDisplayName(), BossBar.Color.RED,
             BossBar.Style.NOTCHED_10);
@@ -146,6 +190,10 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
     protected void initDataTracker() {
         super.initDataTracker();
         this.dataTracker.startTracking(PHASE2, false);
+        dataTracker.startTracking(POSE,0);
+        dataTracker.startTracking(POSE_START,0L);
+        dataTracker.startTracking(FRENZY,false);
+        dataTracker.startTracking(CLASH,false);
         dataTracker.startTracking(DANCE, 0L);
         dataTracker.startTracking(FACING, Float.MAX_VALUE);
     }
@@ -171,7 +219,8 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
     @Override
     protected void initGoals() {
         this.goalSelector.add(0, new SwimGoal(this));
-        this.goalSelector.add(2, new BrawlGoal(this));
+        combat = new BrawlGoal(this);
+        this.goalSelector.add(2, combat);
         this.goalSelector.add(7, new WanderAroundFarGoal(this, 0.7));
         this.goalSelector.add(8, new LookAtEntityGoal(this, PlayerEntity.class, 16.0f));
         this.goalSelector.add(8, new LookAroundGoal(this));
@@ -202,10 +251,17 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
 
     @Override
     protected void mobTick() {
+        ritual.observe();
         super.mobTick();
+        ritual.tickThread();
+        if (frenzy() && getTarget()!=null && age%20==0 && !transforming && !ritual.busy()) {
+            if (getHealth() <= 1) damage(getDamageSources().genericKill(), Float.MAX_VALUE);
+            else setHealth(getHealth()-1);
+        }
+        bossBar.setName(ritual.title());
         this.bossBar.setPercent(this.getHealth() / this.getMaxHealth());
         com.lesha_top1972.basedefense.effect.BossEffectsSync.tick(this, this.bossBar);
-        if (this.getTarget() != null && this.getTarget().isAlive() && --this.poolTimer <= 0) {
+        if (!ritual.busy() && !transforming && getTarget() != null && getTarget().isAlive() && --poolTimer <= 0) {
             this.poolTimer = POOL_EVERY;
             this.spawnBossPool();
         }
@@ -236,6 +292,7 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
                 }
             }
         }
+        ritual.connect(center);
         BloodFx.splash(w, center.getX() + 0.5, center.getY() + 0.3, center.getZ() + 0.5, 16, 0.8);
         this.sound(SoundEvents.ENTITY_SLIME_SQUISH, 1.0f, 0.5f);
     }
@@ -243,12 +300,17 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
+        ritual.write(nbt);
+        nbt.putBoolean("Frenzy",frenzy());
         nbt.putBoolean("Phase2", this.isPhase2());
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
+        ritual.read(nbt);
+        dataTracker.set(FRENZY,nbt.getBoolean("Frenzy"));
+        if (ritual.busy()) ritualPose(2);
         this.dataTracker.set(PHASE2, nbt.getBoolean("Phase2"));
         this.applyPhaseSpeed();
         if (this.hasCustomName()) {
@@ -268,6 +330,7 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
             return false;
         }
         boolean hurt = super.damage(source, amount);
+        if (hurt && isAlive() && !getWorld().isClient) ritual.observe();
         if (hurt && amount >= 2f) {
             BloodFx.splash(this.getWorld(), this.getX(), this.getBodyY(0.6), this.getZ(), 6, 0.4);
         }
@@ -276,6 +339,7 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
 
     @Override
     public void onDeath(DamageSource source) {
+        ritual.close();
         super.onDeath(source);
         BloodFx.splash(this.getWorld(), this.getX(), this.getBodyY(0.5), this.getZ(), 60, 1.2);
     }
@@ -419,7 +483,7 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
     List<LivingEntity> victims(double radius) {
         Box box = this.getBoundingBox().expand(radius, 1.0, radius);
         return this.getWorld().getEntitiesByClass(LivingEntity.class, box,
-                e -> e != this && e.isAlive() && !(e instanceof BloodKin) && !(e instanceof ArmorStandEntity)
+                e -> e != this && e.isAlive() && !(e instanceof BloodKnotEntity) && !(e instanceof BloodKin) && !(e instanceof ArmorStandEntity)
                         && !(e instanceof PlayerEntity p && (p.isCreative() || p.isSpectator())));
     }
 
@@ -647,7 +711,7 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
 
     @Override
     public Box getVisibilityBoundingBox() {
-        if (dance() != null) return getBoundingBox().expand(14, 5, 14);
+        if (dance() != null) return getBoundingBox().expand(17, 5, 17);
         return this.getBoundingBox().expand(3.0, 1.5, 3.0);      // плащ и мечи выходят за хитбокс
     }
 
@@ -661,6 +725,12 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
         private int side = 1;
         private int revelCd;
         private int flourishCd;
+        private int feastStrength;
+        private int chain;
+        private boolean canClash() {
+            CrimsonDance move = CrimsonDance.of(action);
+            return move != null && move.clashAt(tick);
+        }
         private int summonCd = 160;
         private int eggsCd = 260;
         private List<BlockPos> spots = new ArrayList<>();
@@ -683,7 +753,7 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
 
         @Override
         public boolean shouldContinue() {
-            return this.action != NONE || valid(this.boss.getTarget());
+            return boss.ritual.busy() || this.action != NONE || valid(this.boss.getTarget());
         }
 
         @Override
@@ -698,6 +768,9 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
 
         @Override
         public void stop() {
+            boss.ritual.close();
+            boss.ritualPose(0);
+            boss.dataTracker.set(CLASH,false);
             this.boss.setAttacking(false);
             this.boss.getNavigation().stop();
             if (this.action == TRANSFORM && !this.boss.isPhase2()) {
@@ -718,21 +791,27 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
         }
 
         private void finish(int cooldownTicks) {
+            boss.dataTracker.set(CLASH,false);
             this.boss.dataTracker.set(DANCE, 0L);
             this.boss.dataTracker.set(FACING, Float.MAX_VALUE);
             this.side = this.boss.random.nextBoolean() ? 1 : -1;
             this.lastAction = this.action;
             this.action = NONE;
             this.cooldown = cooldownTicks;
+            if (boss.frenzy() && cooldownTicks > 0 && CrimsonDance.of(lastAction)!=null && lastAction!=BANQUET.id()) {
+                if (chain == 0) chain = 2 + boss.random.nextInt(2);
+                --chain;
+                cooldown = chain == 0 ? 14 : 3;
+            }
         }
 
         private int pick(double dist) {
             List<int[]> options = new ArrayList<>();
             BloodthirsterEntity b = this.boss;
-            if (eggsCd <= 0 && dist < 22 && b.countNearby(BloodEggEntity.class, 32) < 6) {
+            if (!b.frenzy() && eggsCd <= 0 && dist < 22 && b.countNearby(BloodEggEntity.class, 32) < 6) {
                 options.add(new int[]{EGGS, b.isPhase2() ? 25 : 20});
             }
-            if (b.isPhase2() && summonCd <= 0 && dist < 22 && b.countNearby(BloodlingEntity.class, 32) < 4) {
+            if (!b.frenzy() && b.isPhase2() && summonCd <= 0 && dist < 22 && b.countNearby(BloodlingEntity.class, 32) < 4) {
                 options.add(new int[]{SUMMON, 25});
             }
             if (flourishCd == 0 && dist > 6 && dist < 16) {
@@ -780,6 +859,16 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
             BloodthirsterEntity b = this.boss;
             LivingEntity target = b.getTarget();
             boolean hasTarget = valid(target);
+            if (b.ritual.busy()) {
+                int power = b.ritual.tick();
+                if (power>0) {
+                    feastStrength = power;
+                    if (hasTarget) b.faceTarget(target);
+                    begin(BANQUET.id());
+                }
+                return;
+            }
+            if (b.frenzy() && (action == SUMMON || action == EGGS)) finish(0);
             if (this.action != NONE) {
                 this.tick++;
                 this.runAction(hasTarget ? target : null);
@@ -791,7 +880,12 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
             double dist = b.distanceTo(target);
             b.getLookControl().lookAt(target, 30.0f, 30.0f);
 
-            if (!b.isPhase2() && b.getHealth() <= PHASE2_HEALTH) {
+            if (b.ritual.pending() && (b.isPhase2() || !b.ritual.firstDone())) {
+                cooldown = 0;
+                b.ritual.start();
+                return;
+            }
+            if (!b.isPhase2() && (b.getHealth() <= PHASE2_HEALTH || b.ritual.pending())) {
                 b.faceTarget(target);
                 b.transforming = true;
                 this.begin(TRANSFORM);
@@ -858,6 +952,11 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
 
         private void dance(CrimsonDance move, LivingEntity target, int t) {
             BloodthirsterEntity b = boss;
+            b.dataTracker.set(CLASH, canClash());
+            if (move == BANQUET && (t==16 || t==35 || t==64)) {
+                b.sound(SoundEvents.ENTITY_WARDEN_SONIC_BOOM,.6f,t==64?.72f:1.26f);
+                b.geyserRing(t==16?5:t==35?8:11);
+            }
             // Если ИИ удерживали навыком, возвращаем часы анимации к фактическому тику удара.
             if (Math.abs(b.danceTick(0) - t) > 1) {
                 b.dataTracker.set(DANCE, ((b.getWorld().getTime() - t) << 8) | action);
@@ -899,7 +998,8 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
                     if (!cut.touches(t, r[0], r[1], r[2]) || !b.canSee(e)) continue;
                     hitIds.add(e.getId());
                     float before = e.getHealth() + e.getAbsorptionAmount();
-                    b.strike(e, cut.damage(), cut.knock(), move == RETURN ? .44 : .12, true);
+                    float power = move==BANQUET ? feastStrength / 3f : 1f;
+                    b.strike(e, cut.damage()*power, cut.knock(), move == RETURN ? .44 : .12, true);
                     if (e.getHealth() + e.getAbsorptionAmount() < before) {
                         b.getWorld().playSound(null, e.getX(), e.getY(), e.getZ(), ModSounds.CRIMSON_HIT,
                                 SoundCategory.HOSTILE, .85f, cut.damage() >= 12 ? .8f : 1.12f);

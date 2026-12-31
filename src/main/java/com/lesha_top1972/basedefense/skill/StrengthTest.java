@@ -141,6 +141,8 @@ public final class StrengthTest {
     }
 
     static boolean eligible(ServerPlayerEntity p, LivingEntity e) {
+        // Не перехватывать прицел навыка на пути к боссу. Обычное оружие режет нить.
+        if (e instanceof com.lesha_top1972.basedefense.entity.enemy.bloodthirster.BloodKnotEntity n && !n.heart()) return false;
         return e != p && e.isAlive() && !e.isSpectator() && !e.isInvulnerable()
                 && !BloodSwordCombat.excluded(p,e) && p.canSee(e);
     }

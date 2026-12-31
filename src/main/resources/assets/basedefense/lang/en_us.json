@@ -1,4 +1,10 @@
 {
+  "entity.basedefense.blood_knot": "Blood thread",
+  "entity.basedefense.blood_knot.feast": "Blood feast · %s s · Hearts %s/3",
+  "entity.basedefense.blood_knot.thread": "Strike the thread · %s s",
+  "entity.basedefense.blood_knot.clash": "Clash · Use an attack skill!",
+  "entity.basedefense.blood_knot.frenzy": "Frenzy",
+  "entity.basedefense.blood_knot.stun": "Staggered · %s s",
   "subtitles.basedefense.crimson.draw": "Bloodthirster winds up",
   "subtitles.basedefense.crimson.whip": "Blades whistle",
   "subtitles.basedefense.crimson.pierce": "Bloodthirster thrusts",
