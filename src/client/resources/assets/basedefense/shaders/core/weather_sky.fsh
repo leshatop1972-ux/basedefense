@@ -8,6 +8,8 @@ uniform float StormFlash;
 uniform float Clock;
 uniform vec2 CameraXZ;
 uniform sampler2D Sampler0;
+uniform sampler2D Sampler1;
+uniform float CameraHeight;
 uniform vec2 TargetSize;
 uniform float CloudLayer;
 uniform vec3 Horizon;
@@ -26,7 +28,7 @@ float noise2(vec2 p) {
     vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.0),f.x),f.y);
 }
-const mat2 ROT=mat2(.80,-.60,.60,.80);
+
 float nightStars(vec3 d) {
     // The star grid rotates with the celestial sky, rather than sticking to screen coordinates.
     vec3 q=vec3(d.x*SunDir.y+d.y*SunDir.x,d.y*SunDir.y-d.x*SunDir.x,d.z);
@@ -95,14 +97,34 @@ vec3 atmosphere(vec3 d,float h,float dawn,float storm) {
     sky=mix(sky,mix(vec3(.045,.065,.10),vec3(.54,.62,.72),Day),Snow*.68);
     return sky;
 }
+vec3 fogSlice(vec2 xy,float slice) {
+    vec2 tile=vec2(mod(slice,8.0),floor(slice/8.0));
+    return texture(Sampler1,(tile*50.0+vec2(1.5)+xy*48.0)/vec2(400.0,300.0)).rgb;
+}
+vec3 fogNoise(vec3 p) {
+    vec3 f=fract(p);
+    float z=f.z*48.0;
+    return mix(fogSlice(f.xy,floor(z)),fogSlice(f.xy,mod(floor(z)+1.0,48.0)),fract(z));
+}
 vec3 hauntedCanopy(vec3 d,float h) {
-    vec2 p=d.xz*3.7+vec2(d.y*2.1,-d.y*1.4)+CameraXZ*.83+vec2(.0016,-.0011)*Clock;
-    float wide=noise2(p*.61);
-    float thin=noise2(ROT*p*1.64+vec2(7.1,wide*2.1));
-    float strata=.56*wide+.44*thin;
-    vec3 base=Horizon*(.66+.49*strata);
-    vec3 veil=Horizon*vec3(.94,.99,1.07)*(.94+.09*sin(h*9.0+strata*3.0));
-    return mix(base,veil,smoothstep(.0,.76,h)*.70)+vec3(.025,.035,.055)*StormFlash;
+    // Layered actual 3D noise along the sky ray, not an angular 2D canopy.
+    vec3 origin=vec3(CameraXZ.x*450.0,CameraHeight,CameraXZ.y*450.0);
+    vec3 drift=vec3(Clock*(4.0/12000.0),Clock*(1.0/12000.0),-Clock*(3.0/12000.0));
+    vec3 accumulated=vec3(0);
+    float trans=1.0;
+    for(int i=0;i<8;i++){
+        float t=9.0+float(i)*12.0;
+        vec3 p=origin+d*t;
+        vec3 broad=fogNoise(p/vec3(64.0,36.0,64.0)+drift);
+        vec3 fine=fogNoise(p/vec3(24.0,18.0,24.0)+drift*2.0+vec3(.17,.31,.08));
+        float n=smoothstep(.30,.73,.60*broad.g+.22*broad.r+.18*fine.g);
+        float a=.12+.34*n;
+        vec3 shade=Horizon*mix(vec3(.44,.52,.65),vec3(1.29,1.32,1.34),n);
+        accumulated+=trans*a*shade;
+        trans*=1.0-a;
+    }
+    vec3 veil=accumulated+trans*Horizon;
+    return mix(Horizon,veil,smoothstep(.02,.35,h))+vec3(.025,.035,.055)*StormFlash;
 }
 void main() {
     vec3 d=normalize(ray);
@@ -113,7 +135,7 @@ void main() {
     float storm=smoothstep(.62,1.0,Rain);
     vec3 col=celestial(d,h,atmosphere(d,h,dawn,storm));
     col=mix(col,vec3(.74,.80,1.0),StormFlash*.48);
-    col=mix(col,hauntedCanopy(d,h),e);
+    if(e>.001)col=mix(col,hauntedCanopy(d,h),e);
     col=mix(Horizon,col,horizon);
     // Premultiplied cloud radiance from the real 3D volume, not a projected sky pattern.
     if(CloudLayer>.5) {

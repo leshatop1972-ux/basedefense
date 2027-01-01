@@ -1,5 +1,9 @@
 #version 150
 uniform sampler2D Sampler0;
+uniform sampler2D Sampler1; // local block-light atlas
+uniform sampler2D Sampler2; // periodic 3D noise atlas
+uniform vec3 LightOrigin;
+uniform float HasLightVolume;
 uniform mat4 InverseProjection;
 uniform mat4 InverseView;
 uniform vec3 CameraOrigin;
@@ -25,7 +29,7 @@ float noise2(vec2 p) {
     vec2 i=floor(p), f=fract(p);f=f*f*(3.0-2.0*f);
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.0),f.x),f.y);
 }
-float density(vec3 p) {
+float weatherDensity(vec3 p) {
     vec2 drift=FogDrift+vec2(Clock*.014,-Clock*.009);
     vec2 horizontal=p.xz*.083+drift;
     // Smooth broad pockets, with low curling ribbons instead of screen-locked noise.
@@ -35,30 +39,95 @@ float density(vec3 p) {
     if(Detail>1.5)n+=.18*noise2(horizontal*2.13+vec2(p.y*.1,9.2))-.09;
     return n;
 }
+// The same padded volume atlas used by the clouds, sampled in world-space.
+vec3 sliceNoise(vec2 xy,float slice) {
+    vec2 tile=vec2(mod(slice,8.0),floor(slice/8.0));
+    return texture(Sampler2,(tile*50.0+vec2(1.5)+xy*48.0)/vec2(400.0,300.0)).rgb;
+}
+vec3 noiseVolume(vec3 p) {
+    vec3 f=fract(p);
+    float z=f.z*48.0;
+    return mix(sliceNoise(f.xy,floor(z)),sliceNoise(f.xy,mod(floor(z)+1.0,48.0)),fract(z));
+}
+float blockLight(vec3 local) {
+    if(HasLightVolume<.5)return LocalLight*.38*exp(-length(local)*.45);
+    vec3 g=(local-LightOrigin)*.5;
+    vec3 limit=vec3(12.0,8.0,12.0);
+    if(any(lessThan(g,vec3(0.0)))||any(greaterThan(g,limit)))return 0.0;
+    float z=floor(g.z);
+    vec2 a=(vec2(g.x,g.y+9.0*z)+.5)/vec2(13.0,117.0);
+    vec2 b=(vec2(g.x,g.y+9.0*min(z+1.0,12.0))+.5)/vec2(13.0,117.0);
+    float level=mix(texture(Sampler1,a).r,texture(Sampler1,b).r,fract(g.z));
+    vec3 edge=min(g,limit-g);
+    return level*smoothstep(0.0,1.3,min(edge.x,min(edge.y,edge.z)));
+}
+float eventDensity(vec3 world) {
+    // Continuous slow billows, long horizontal banks and vertically layered curling detail.
+    // The drift cycles at the same clock wrap; X/Z periods divide the wrapped camera origin.
+    vec3 drift=vec3(Clock*(4.0/12000.0),Clock*(1.0/12000.0),-Clock*(3.0/12000.0));
+    vec3 broad=noiseVolume(world/vec3(32.0,10.0,32.0)+drift);
+    vec3 fine=noiseVolume(world/vec3(8.0,4.0,8.0)+drift*2.0+vec3(broad.r*.20,.17,broad.g*.20));
+    float billow=smoothstep(.30,.73,.62*broad.g+.38*broad.r);
+    float veil=smoothstep(.28,.76,.58*fine.g+.42*fine.b);
+    return .29+1.37*billow+.52*veil;
+}
+vec4 eternalVolume(vec3 ray,float dist) {
+    if(dist>=Visibility||dist<.55)return vec4(0);
+    // The vanilla distance pass already closes the scene at Visibility. Integrate
+    // only up to that boundary, and fade to the same horizon beyond it (no phantom silhouettes).
+    float travel=min(dist,Visibility*1.04);
+    int steps=Detail>1.5?18:10;
+    float stride=travel/float(steps);
+    float phase=.5+.36*(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5);
+    float trans=1.0;
+    vec3 accumulated=vec3(0);
+    for(int i=0;i<18;i++) {
+        if(i>=steps||trans<.025)break;
+        float t=(float(i)+phase)*stride;
+        vec3 local=ray*t;
+        float den=eventDensity(CameraOrigin+local);
+        float nearFade=smoothstep(.40,2.40,t);
+        float optical=den*stride*.77/max(Visibility,2.0)*nearFade;
+        float a=1.0-exp(-optical);
+        // Torch glow is local scattered block light, not a screen-wide brightness multiplier.
+        float lamp=pow(clamp(blockLight(local),0.0,1.0),2.6);
+        vec3 cold=MistColor*(.70+.35*den)*vec3(.94,1.0,1.045);
+        float luminance=dot(MistColor,vec3(.299,.587,.114));
+        vec3 warm=vec3(.82,.48,.19)*(.32+.68*luminance);
+        vec3 scatter=mix(cold,warm,lamp*.66)+vec3(.10,.055,.014)*lamp;
+        scatter+=vec3(.075,.105,.15)*Flash*Exposure;
+        accumulated+=trans*a*clamp(scatter,0.0,1.0);
+        trans*=1.0-a;
+    }
+    float alpha=1.0-trans;
+    vec3 col=alpha>.0001?accumulated/alpha:MistColor;
+    // Keep detail and warm glows in the actual visible corridor, not on fully fogged geometry.
+    float boundary=1.0-smoothstep(Visibility*.79,Visibility,dist);
+    float finish=smoothstep(.55,2.15,dist);
+    return vec4(col,min(alpha,.54)*finish*boundary);
+}
 void main() {
     float depth=texture(Sampler0,uv).r;
-    // Sky is treated in the cloud shader; do not lay a second grey screen over lightning.
     if(depth>=.999999){fragColor=vec4(0);return;}
     vec4 v=InverseProjection*vec4(uv*2.0-1.0,depth*2.0-1.0,1.0);
     vec3 view=v.xyz/max(abs(v.w),.00001);
     float dist=length(view);
     if(dist<.35){fragColor=vec4(0);return;}
     vec3 ray=normalize((InverseView*vec4(view,0)).xyz);
-    float travel=min(dist,mix(160.0,max(12.0,Visibility*1.35),Eternal));
-    // Two deterministic integration samples, not dozens of ray steps or frame-random jitter.
-    vec3 p=CameraOrigin+ray*travel*.27;
-    float n=density(p);
-    if(Detail>1.5||Eternal>.1)n=.56*n+.44*density(CameraOrigin+ray*travel*.72);
+    if(Eternal>.999){fragColor=eternalVolume(ray,dist);return;}
+    float travel=min(dist,160.0);
+    float n=weatherDensity(CameraOrigin+ray*travel*.27);
+    if(Detail>1.5)n=.56*n+.44*weatherDensity(CameraOrigin+ray*travel*.72);
     float height=clamp(.82-ray.y*.45,.42,1.18);
-    float weatherDepth=travel*.00155*Weather*Weather*height*n*(.30+.70*Exposure);
-    weatherDepth+=travel*.0095*SnowStorm*n*height*Exposure;
-    float fogDepth=(travel/max(Visibility,2.0))*.56*n*mix(.85,1.0,height);
-    // Preserve the light-dependent event range, and let ordinary weather retain distant silhouettes.
-    float optical=mix(weatherDepth,fogDepth,Eternal);
-    float alpha=1.0-exp(-optical);
-    alpha=min(alpha,mix(mix(.20,.44,SnowStorm),.43,Eternal))*smoothstep(.35,2.0,dist);
-    vec3 col=MistColor*(.91+.13*n);
-    col=mix(col,col*vec3(1.12,.96,.78),Eternal*LocalLight*.30);
-    col+=vec3(.14,.20,.30)*Flash*(1.0-.52*Eternal)*Exposure;
-    fragColor=vec4(clamp(col,0.0,1.0),alpha);
+    float optical=travel*.00155*Weather*Weather*height*n*(.30+.70*Exposure);
+    optical+=travel*.0095*SnowStorm*n*height*Exposure;
+    float alpha=min(1.0-exp(-optical),mix(.20,.44,SnowStorm))*smoothstep(.35,2.0,dist);
+    vec3 col=MistColor*(.91+.13*n)+vec3(.14,.20,.30)*Flash*Exposure;
+    vec4 weather=vec4(clamp(col,0.0,1.0),alpha);
+    if(Eternal<.001){fragColor=weather;return;}
+    vec4 eventFog=eternalVolume(ray,dist);
+    // Mix premultiplied contributions during the event fade, then return straight alpha.
+    float a=mix(weather.a,eventFog.a,Eternal);
+    vec3 rgb=mix(weather.rgb*weather.a,eventFog.rgb*eventFog.a,Eternal);
+    fragColor=vec4(a>.0001?rgb/a:MistColor,a);
 }

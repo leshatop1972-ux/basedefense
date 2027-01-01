@@ -13,6 +13,9 @@
   "samplers": [
     {
       "name": "Sampler0"
+    },
+    {
+      "name": "Sampler1"
     }
   ],
   "uniforms": [
@@ -178,6 +181,14 @@
       "count": 1,
       "values": [
         0
+      ]
+    },
+    {
+      "name": "CameraHeight",
+      "type": "float",
+      "count": 1,
+      "values": [
+        64
       ]
     }
   ]

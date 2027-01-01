@@ -42,6 +42,7 @@ public final class FogVisuals {
 
     private static void reset() {
         fog = fogPrev = light = lightPrev = targetLight = 0f; sampleTick=0;
+        FogLightVolume.reset();
     }
 
     private static void tick(MinecraftClient client) {
@@ -53,17 +54,22 @@ public final class FogVisuals {
         lightPrev = light;
         boolean visible=active||preview;
         fog = approach(fog, visible ? 1f : 0f, 0.015f);
+        FogLightVolume.tick(client,fog);
         if (!visible && fog<=0) { light=lightPrev=targetLight=0; sampleTick=0; return; }
         // Cached weighted block light, easing camera transitions at torches and lit entrances.
         if (sampleTick++%3==0) {
             BlockPos p=BlockPos.ofFloored(client.gameRenderer.getCamera().getPos());
-            float center=client.world.getLightLevel(LightType.BLOCK,p)/15f;
+            float center=blockLight(client,p)/15f;
             float surrounding=0;
             for(int x=-1;x<=1;x++) for(int z=-1;z<=1;z++) if(Math.abs(x)+Math.abs(z)==1)
-                surrounding+=client.world.getLightLevel(LightType.BLOCK,p.add(x,0,z))/60f;
+                surrounding+=blockLight(client,p.add(x,0,z))/60f;
             targetLight=center*.82f+surrounding*.18f;
         }
         light = approach(light, targetLight, 0.04f);
+    }
+
+    private static int blockLight(MinecraftClient c,BlockPos p){
+        return c.world.isChunkLoaded(p.getX()>>4,p.getZ()>>4)?c.world.getLightLevel(LightType.BLOCK,p):0;
     }
 
     private static float approach(float v, float target, float step) {
@@ -75,14 +81,14 @@ public final class FogVisuals {
     }
 
     public static float light(float d) {return MathHelper.lerp(d,lightPrev,light);}
-    public static float eventRange(float d) {float l=light(d);return 7f+(float)Math.pow(l,1.5)*90f;}
+    public static float eventRange(float d) {return FogProfile.end(light(d));}
     public static void sceneColor(Vec3d color){sceneColor=color;}
     public static Vec3d sceneColor(){return sceneColor;}
     /** Туман: где начинается и где сплошной (в блоках). */
     public static float fogStart(float tickDelta, float vanilla) {
         float f = fog(tickDelta);
         float l = MathHelper.lerp(tickDelta, lightPrev, light);
-        float mine = 1.5f + l * l * 40f;
+        float mine = FogProfile.start(l);
         return MathHelper.lerp(f, vanilla, Math.min(vanilla, mine));
     }
 
@@ -98,7 +104,7 @@ public final class FogVisuals {
         double lum = (c.x + c.y + c.z) / 3.0;
         double g = MathHelper.clamp(0.065 + lum * 1.12, 0.065, 0.60);
         // Slate-grey by day, subdued steel blue at night. Warm light is a local relief, not a screen flash.
-        double lamp=light(tickDelta)*.055;
+        double lamp=light(tickDelta)*.012;
         return c.lerp(new Vec3d(g*.94+lamp,g*.99+lamp*.65,g*1.06+lamp*.25), f);
     }
 }

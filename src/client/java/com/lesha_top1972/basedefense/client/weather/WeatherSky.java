@@ -74,7 +74,7 @@ public final class WeatherSky {
         Matrix4f mat=matrices.peek().getPositionMatrix();
         RenderSystem.depthMask(false); RenderSystem.disableDepthTest(); RenderSystem.disableCull();
         RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.setShaderColor(1,1,1,1);
-        int oldTexture=RenderSystem.getShaderTexture(0);
+        int oldTexture=RenderSystem.getShaderTexture(0),oldFogNoise=RenderSystem.getShaderTexture(1);
         try {
             if(enabled()) {
                 Vec3d cam=camera.getPos();
@@ -98,7 +98,9 @@ public final class WeatherSky {
                 program.getUniform("MoonPhase").set((float)MinecraftClient.getInstance().world.getMoonPhase());
                 program.getUniform("StormFlash").set(WeatherClient.flash(d));
                 program.getUniform("Clock").set(time(d));
-                program.getUniform("CameraXZ").set((float)(cam.x%16384)/450f,(float)(cam.z%16384)/450f);
+                program.getUniform("CameraXZ").set((float)(cam.x%12288)/450f,(float)(cam.z%12288)/450f);
+                program.getUniform("CameraHeight").set((float)cam.y);
+                RenderSystem.setShaderTexture(1,CLOUD_NOISE);
                 program.getUniform("Horizon").set((float)fog.x,(float)fog.y,(float)fog.z);
                 program.getUniform("Eternal").set(FogVisuals.fog(d));
                 cube(mat);
@@ -106,7 +108,7 @@ public final class WeatherSky {
             RenderSystem.setShaderTexture(0,oldTexture);
             if(FogVisuals.fog(d)<.62f) WeatherGeometry.renderSkyLightning(mat,camera.getPos(),d);
         } finally {
-            RenderSystem.setShaderTexture(0,oldTexture);
+            RenderSystem.setShaderTexture(0,oldTexture);RenderSystem.setShaderTexture(1,oldFogNoise);
             RenderSystem.defaultBlendFunc();RenderSystem.disableBlend();RenderSystem.enableCull();RenderSystem.depthMask(true);RenderSystem.enableDepthTest();
             RenderSystem.setShaderColor(1,1,1,1);
         }

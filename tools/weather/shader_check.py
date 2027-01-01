@@ -64,10 +64,15 @@ w,h=240,40
 n,f=.05,256.
 focal=1./np.tan(np.radians(70)/2)
 proj=np.array([[focal/(w/h),0,0,0],[0,focal,0,0],[0,0,-(f+n)/(f-n),-2*f*n/(f-n)],[0,0,-1,0]],np.float32)
-# horizontal bands of actual perspective depth, including sky at 1.0
+# Columns with constant radial distance, not just view-Z (off-axis rays are longer).
+xx,yy=np.meshgrid((np.arange(w)+.5)/w*2-1,(np.arange(h)+.5)/h*2-1)
+ray_length=np.sqrt(1+(xx/proj[0,0])**2+(yy/proj[1,1])**2)
+def depth_at_distance(distance):
+    z=distance/ray_length
+    return np.minimum(1,((f+n)/(f-n)-2*f*n/(f-n)/z)*.5+.5).astype(np.float32)
 depth=np.zeros((h,w),np.float32)
 for i,z in enumerate([1.,3.,7.,28.,92.,1e9]):
-    depth[:,i*40:(i+1)*40]=min(1.,((f+n)/(f-n)-2*f*n/(f-n)/z)*.5+.5)
+    depth[:,i*40:(i+1)*40]=depth_at_distance(z)[:,i*40:(i+1)*40]
 source=texture(w,h,0x8cac,0x1902,0x1406,depth.ctypes.data)
 target=texture(w,h,0x8058,0x1908,0x1401)
 fb=U();gl('glGenFramebuffers',None,I,c.POINTER(U))(1,c.byref(fb))
@@ -84,13 +89,37 @@ for name,size,offset in [(b'Position',3,0),(b'UV0',2,12)]:
     gl('glEnableVertexAttribArray',None,U)(a);gl('glVertexAttribPointer',None,U,I,U,U,I,P)(a,size,0x1406,0,20,offset)
 gl('glActiveTexture',None,U)(0x84c0);gl('glBindTexture',None,U,U)(0x0de1,source)
 gl('glUniform1i',None,I,I)(loc(p,b'Sampler0'),0)
+# Bind the real volume noise and a synthetic local block-light field.
+from PIL import Image
+atlas=np.ascontiguousarray(Image.open(root.parents[1]/'textures/environment/cloud_volume.png').convert('RGB'))
+def bind_sampler(unit,tex):
+    gl('glActiveTexture',None,U)(0x84c0+unit)
+    gl('glBindTexture',None,U,U)(0x0de1,tex)
+    gl('glUniform1i',None,I,I)(loc(p,('Sampler'+str(unit)).encode()),unit)
+def linear(t):
+    gl('glBindTexture',None,U,U)(0x0de1,t)
+    for k in (0x2801,0x2800):gl('glTexParameteri',None,U,U,I)(0x0de1,k,0x2601)
+gl('glActiveTexture',None,U)(0x84c2)
+noise=texture(atlas.shape[1],atlas.shape[0],0x8051,0x1907,0x1401,atlas.ctypes.data)
+linear(noise);bind_sampler(2,noise)
+field=np.zeros((117,13,4),np.uint8)
+for z in range(13):
+    for y in range(9):
+        for x in range(13):
+            pos=np.array([2*x-12,2*y-8,2*z-12],float)
+            val=int(255*max(0,1-np.linalg.norm(pos-[-4,0,-4])/8))
+            field[z*9+y,x]=[val,val,val,255]
+gl('glActiveTexture',None,U)(0x84c1)
+lamp=texture(13,117,0x8058,0x1908,0x1401,field.ctypes.data)
+linear(lamp);bind_sampler(1,lamp)
+gl('glActiveTexture',None,U)(0x84c0)
 for name,m in [(b'InverseProjection',np.linalg.inv(proj)),(b'InverseView',np.eye(4,dtype=np.float32))]:
     m=np.ascontiguousarray(m.T,dtype=np.float32)
     gl('glUniformMatrix4fv',None,I,I,U,c.POINTER(F))(loc(p,name),1,0,m.ctypes.data_as(c.POINTER(F)))
 def u(k,v):
     values=v if isinstance(v,tuple) else (v,)
     gl('glUniform%df'%len(values),None,I,*([F]*len(values)))(loc(p,k.encode()),*values)
-for k,v in dict(CameraOrigin=(20.,65.,-4.),MistColor=(.38,.43,.50),Clock=100.,FogDrift=(.6,.4),Flash=0.,Exposure=1.,Detail=2.).items():u(k,v)
+for k,v in dict(CameraOrigin=(20.,65.,-4.),MistColor=(.38,.43,.50),Clock=100.,FogDrift=(.6,.4),Flash=0.,Exposure=1.,Detail=2.,LightOrigin=(-12.,-8.,-12.),HasLightVolume=0.).items():u(k,v)
 gl('glViewport',None,I,I,I,I)(0,0,w,h)
 def run(weather,eternal,light,visibility,snow=0.):
     for k,v in dict(Weather=weather,SnowStorm=snow,Eternal=eternal,LocalLight=light,Visibility=visibility).items():u(k,v)
@@ -102,12 +131,32 @@ rain=run(1.,0.,0.,7.)
 blizzard=run(1.,0.,0.,7.,1.)
 assert blizzard[3]>rain[3]*2 and blizzard[4]>rain[4] and blizzard[-1]==0
 print("Blizzard alpha:",blizzard)
-dark=run(0.,1.,0.,7.)
-lit=run(0.,1.,1.,97.)
+dark=run(0.,1.,0.,9.)
+lit=run(0.,1.,1.,33.)
 print('Weather alpha:',rain,'event/dark:',dark,'event/lit:',lit)
 assert rain[0]<rain[4]<=.21 and rain[-1]==0.
-assert dark[1]<dark[2]<=dark[3] and dark[2]>lit[2] and dark[-1]==0.
-assert lit[1]<dark[1]
+assert dark[1]>dark[0] and dark[2]>dark[1] and dark[3]==0 and dark[-1]==0.
+assert lit[1]<dark[1] and lit[2]<dark[2] and lit[4]==0.
+# Use a constant 6-block surface across the frame to isolate the lighting field.
+z=6.
+flat=depth_at_distance(z)
+gl('glBindTexture',None,U,U)(0x0de1,source)
+gl('glTexSubImage2D',None,U,I,I,I,I,I,U,U,P)(0x0de1,0,0,0,w,h,0x1902,0x1406,flat.ctypes.data)
+u('HasLightVolume',0.);run(0.,1.,0.,33.)
+base=np.empty((h,w,4),np.uint8)
+gl('glReadPixels',None,I,I,I,I,U,U,P)(0,0,w,h,0x1908,0x1401,base.ctypes.data)
+u('HasLightVolume',1.);run(0.,1.,0.,33.)
+with_lamp=np.empty_like(base)
+gl('glReadPixels',None,I,I,I,I,U,U,P)(0,0,w,h,0x1908,0x1401,with_lamp.ctypes.data)
+diff=with_lamp.astype(float)-base
+assert np.max(np.abs(diff[:,:,3]))<=1,"light must not thin fog"
+assert diff[12:28,55:100,0].mean()>1.0, "local torch scattering"
+assert abs(diff[12:28,160:210,0].mean())<1.0, "not a screen-wide glow"
+print('Local light changes volume color without changing density.')
+# Restore original depth for the composition check.
+gl('glBindTexture',None,U,U)(0x0de1,source)
+gl('glTexSubImage2D',None,U,I,I,I,I,I,U,U,P)(0x0de1,0,0,0,w,h,0x1902,0x1406,depth.ctypes.data)
+u('HasLightVolume',0.);run(0.,1.,1.,33.)
 assert gl('glGetError',U)()==0
 print('Depth / visibility / clear sky checks passed.')
 # Verify compositing into a DIFFERENT attachment. A clear sky sample must preserve background.

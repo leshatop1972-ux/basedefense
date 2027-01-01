@@ -1,0 +1,83 @@
+package com.lesha_top1972.basedefense.client.fog;
+
+import com.lesha_top1972.basedefense.client.weather.WeatherClient;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.texture.NativeImageBackedTexture;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.LightType;
+
+/**
+ * Low-resolution world-aligned field of real block light (not skylight).
+ * Sample only loaded columns. Three depth slices/tick, completed fields are uploaded atomically.
+ * The shader interpolates the atlas in three dimensions; the values cannot clear the fog.
+ */
+final class FogLightVolume {
+    static final int X=13,Y=9,Z=13,STEP=2;
+    private static final byte[] pending=new byte[X*Y*Z],complete=new byte[X*Y*Z];
+    private static final BlockPos.Mutable probe=new BlockPos.Mutable();
+    private static ClientWorld world;
+    private static NativeImageBackedTexture texture;
+    private static int slice=Z,wait,px,py,pz,ox,oy,oz;
+    private static boolean ready,dirty;
+    private FogLightVolume(){}
+    static void reset(){
+        if(texture!=null){texture.close();texture=null;}
+        world=null;slice=Z;wait=0;ready=dirty=false;
+    }
+    static void tick(MinecraftClient client,float event){
+        if(event<.012f||WeatherClient.quality()==0||FogPass.program==null||client.world==null){
+            if(world!=null)reset();
+            return;
+        }
+        if(world!=client.world){reset();world=client.world;}
+        Vec3d cam=client.gameRenderer.getCamera().getPos();
+        int cx=Math.floorDiv((int)Math.floor(cam.x),STEP)*STEP-X/2*STEP;
+        int cy=Math.floorDiv((int)Math.floor(cam.y),STEP)*STEP-Y/2*STEP;
+        int cz=Math.floorDiv((int)Math.floor(cam.z),STEP)*STEP-Z/2*STEP;
+        // Drop stale data after teleportation instead of illuminating a different place.
+        if(ready&&(Math.abs(cx-ox)>8||Math.abs(cy-oy)>6||Math.abs(cz-oz)>8)){ready=false;dirty=false;slice=Z;wait=0;}
+        if(slice==Z){
+            if(wait>0&&cx==ox&&cy==oy&&cz==oz){wait--;return;}
+            px=cx;py=cy;pz=cz;slice=0;
+        }
+        int end=Math.min(Z,slice+3);
+        for(;slice<end;slice++) for(int x=0;x<X;x++){
+            int wx=px+x*STEP,wz=pz+slice*STEP;
+            boolean loaded=world.isChunkLoaded(wx>>4,wz>>4);
+            for(int y=0;y<Y;y++){
+                int wy=py+y*STEP;
+                int level=loaded&&wy>=world.getBottomY()&&wy<world.getTopY()
+                        ?world.getLightLevel(LightType.BLOCK,probe.set(wx,wy,wz)):0;
+                pending[index(x,y,slice)]=(byte)(level*17);
+            }
+        }
+        if(slice==Z){
+            System.arraycopy(pending,0,complete,0,complete.length);
+            ox=px;oy=py;oz=pz;ready=dirty=true;wait=3;
+        }
+    }
+    private static int index(int x,int y,int z){return (z*Y+y)*X+x;}
+    /** GL upload is deferred until the render pass. Zero means no valid field. */
+    static int upload(){
+        if(!ready)return 0;
+        if(texture==null){texture=new NativeImageBackedTexture(X,Y*Z,true);dirty=true;}
+        if(dirty){
+            var image=texture.getImage();
+            if(image==null)return 0;
+            for(int z=0;z<Z;z++)for(int y=0;y<Y;y++)for(int x=0;x<X;x++){
+                int v=Byte.toUnsignedInt(complete[index(x,y,z)]);
+                image.setColor(x,z*Y+y,0xff000000|v|(v<<8)|(v<<16));
+            }
+            texture.upload();
+            texture.setFilter(true,false);
+            dirty=false;
+        }
+        return texture.getGlId();
+    }
+    // Camera-relative subtraction in double precision also works at the world border.
+    static float relativeX(double cameraX){return (float)(ox+.5-cameraX);}
+    static float relativeY(double cameraY){return (float)(oy+.5-cameraY);}
+    static float relativeZ(double cameraZ){return (float)(oz+.5-cameraZ);}
+}

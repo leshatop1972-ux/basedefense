@@ -8,6 +8,12 @@
   "samplers": [
     {
       "name": "Sampler0"
+    },
+    {
+      "name": "Sampler1"
+    },
+    {
+      "name": "Sampler2"
     }
   ],
   "uniforms": [
@@ -106,7 +112,7 @@
       "type": "float",
       "count": 1,
       "values": [
-        7
+        9
       ]
     },
     {
@@ -152,6 +158,24 @@
     },
     {
       "name": "SnowStorm",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0
+      ]
+    },
+    {
+      "name": "LightOrigin",
+      "type": "float",
+      "count": 3,
+      "values": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "HasLightVolume",
       "type": "float",
       "count": 1,
       "values": [

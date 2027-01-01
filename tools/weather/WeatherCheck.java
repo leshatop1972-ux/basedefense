@@ -2,6 +2,7 @@ import com.lesha_top1972.basedefense.weather.WeatherModel;
 import com.lesha_top1972.basedefense.weather.WeatherModel.Mode;
 import com.lesha_top1972.basedefense.weather.PuddleField;
 import com.lesha_top1972.basedefense.weather.SkyPalette;
+import com.lesha_top1972.basedefense.client.fog.FogProfile;
 public class WeatherCheck {
     private static void check(boolean b,String m) { if(!b) throw new AssertionError(m); }
     private static boolean covered(int x,int z,float wet) {
@@ -22,6 +23,15 @@ public class WeatherCheck {
         check(WeatherModel.blizzard(.58f)==0&&WeatherModel.blizzard(.87f)>.8&&WeatherModel.blizzard(1)==1,"natural winter front");
         check(WeatherModel.snowSlow(.58f,1,1)==0,"ordinary snow speed");
         check(WeatherModel.snowSlow(1,1,1)==.36&&WeatherModel.snowSlow(1,1,-1)==.24,"blizzard speed/direction");
+        check(FogProfile.end(0)==9f&&FogProfile.end(1)==33f,"eternal fog bounds");
+        check(FogProfile.end(14/15f)<31&&FogProfile.end(8/15f)<19,"torch relief is limited");
+        for(int i=0;i<100;i++){
+            float l=i/100f;
+            check(FogProfile.start(l)<FogProfile.end(l),"fog corridor");
+            check(FogProfile.end(l)<=FogProfile.end(l+.01f),"monotonic light response");
+        }
+        check(FogProfile.end(-1)==9&&FogProfile.end(2)==33,"clamp light");
+        for(int i=0;i<=15;i+=3)System.out.printf("Fog block light %d: start %.2f, end %.2f%n",i,FogProfile.start(i/15f),FogProfile.end(i/15f));
         var noon=SkyPalette.sample(0,0,0);
         var dusk=SkyPalette.sample(.25,0,0);
         var night=SkyPalette.sample(.5,0,0);

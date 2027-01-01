@@ -12,17 +12,20 @@ import net.minecraft.client.render.*;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.Identifier;
 import org.joml.Matrix4f;
 import org.slf4j.LoggerFactory;
 
 /**
  * Depth-resolved aerial perspective after the world, before the hand/HUD.
  * Render fog only into a separate color attachment, then alpha-composite it.
- * No sampling an attachment of the destination framebuffer, no color copy or ray marching.
+ * No sampling an attachment of the destination framebuffer or color copy.
+ * The event alone gets bounded depth-limited volume integration.
  */
 public final class FogPass {
     public static ShaderProgram program, composite;
     private static Framebuffer layer;
+    private static final Identifier VOLUME_NOISE=new Identifier("basedefense","textures/environment/cloud_volume.png");
     private static boolean failed;
     private static int idle;
     private static final Matrix4f inverseProjection=new Matrix4f(), inverseView=new Matrix4f();
@@ -49,7 +52,7 @@ public final class FogPass {
         // Thin distant weather haze can be half-res. Dense event fog/full cinema keep crisp silhouettes.
         int divisor=q==2||eternal>.12f?1:2;
         int w=Math.max(1,(main.textureWidth+divisor-1)/divisor),h=Math.max(1,(main.textureHeight+divisor-1)/divisor);
-        int oldTexture=RenderSystem.getShaderTexture(0);
+        int oldTexture=RenderSystem.getShaderTexture(0),oldLight=RenderSystem.getShaderTexture(1),oldNoise=RenderSystem.getShaderTexture(2);
         ShaderProgram oldShader=RenderSystem.getShader();
         idle=0;
         ctx.profiler().push("basedefense_fog");
@@ -63,11 +66,16 @@ public final class FogPass {
             inverseView.set(ctx.matrixStack().peek().getPositionMatrix()).invert();
             var cam=ctx.camera().getPos();
             Vec3d col=FogVisuals.sceneColor();
+            int lightTexture=eternal>.012f?FogLightVolume.upload():0;
             layer.beginWrite(true);
             RenderSystem.disableDepthTest(); RenderSystem.depthMask(false); RenderSystem.disableCull();
             RenderSystem.disableBlend();
             RenderSystem.setShader(()->program);
             RenderSystem.setShaderTexture(0,main.getDepthAttachment());
+            RenderSystem.setShaderTexture(1,lightTexture);
+            RenderSystem.setShaderTexture(2,VOLUME_NOISE);
+            program.getUniform("LightOrigin").set(FogLightVolume.relativeX(cam.x),FogLightVolume.relativeY(cam.y),FogLightVolume.relativeZ(cam.z));
+            program.getUniform("HasLightVolume").set(lightTexture>0?1f:0f);
             program.getUniform("InverseProjection").set(inverseProjection);
             program.getUniform("InverseView").set(inverseView);
             program.getUniform("CameraOrigin").set((float)(cam.x%8192),(float)cam.y,(float)(cam.z%8192));
@@ -95,6 +103,7 @@ public final class FogPass {
         } finally {
             main.beginWrite(true);
             RenderSystem.setShaderTexture(0,oldTexture);
+            RenderSystem.setShaderTexture(1,oldLight);RenderSystem.setShaderTexture(2,oldNoise);
             if(oldShader!=null) RenderSystem.setShader(()->oldShader);
             RenderSystem.disableBlend();RenderSystem.defaultBlendFunc();
             RenderSystem.depthMask(true);RenderSystem.enableDepthTest();RenderSystem.enableCull();
