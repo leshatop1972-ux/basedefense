@@ -24,9 +24,10 @@ import org.joml.Vector3f;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-/** Original two-handed injection choreography. No game-specific reference assets or camera lock. */
+/** Flat held sprite for the owner, world-space injection for observers. */
 public final class SyringeRender {
     private static final Identifier WHITE = new Identifier("basedefense", "textures/fx/skill_white.png");
+    private static final Identifier HAND = new Identifier("basedefense", "textures/item/syringe_hand.png");
     private static final float TP_SCALE = .72f;
     private static final Map<AbstractClientPlayerEntity, ThirdPose> THIRD = new WeakHashMap<>();
     static final class ThirdPose {
@@ -55,33 +56,39 @@ public final class SyringeRender {
         if (!(stack.getItem() instanceof SyringeItem item)) return false;
         float t = active ? age(p, delta) : 0;
         boolean mainRight = p.getMainArm() == Arm.RIGHT;
-        SyringeViewMotion.Pose pose = SyringeViewMotion.sample(t, mainRight);
-        matrices.push();
-        // Vanilla hand bob/hurt and render-pitch lag can be arbitrarily large.
-        // Retain subdued sway but constrain it only on this viewmodel, not on the game camera.
-        var camera = matrices.peek().getPositionMatrix();
-        Vector3f angles = camera.getEulerAnglesXYZ(new Vector3f());
-        Vector3f offset = camera.getTranslation(new Vector3f());
-        matrices.loadIdentity();
-        matrices.translate(limit(offset.x,.025f),Math.max(-.035f,Math.min(0,offset.y)),limit(offset.z,.012f));
-        float maxSway = (float)Math.toRadians(2.5);
-        matrices.multiply(new Quaternionf().rotationXYZ(limit(angles.x,maxSway),
-                limit(angles.y,maxSway),limit(angles.z,maxSway)));
-        if (!active) {
-            // Respect vanilla's item-switch and small swing motion without changing the grip.
-            matrices.translate(0,-.52f*equipProgress,0);
-            float swing = (float)Math.sin(Math.sqrt(swingProgress)*Math.PI);
-            matrices.translate((mainRight?1:-1)*.065f*swing,-.06f*swing,0);
-        }
-        if (active) SyringeViewArms.draw(p,pose.support(),!mainRight,matrices,buffers,light);
-        SyringeViewArms.draw(p,pose.main(),mainRight,matrices,buffers,light);
-        drawSyringe(item,pose.grip(),pose.axis(),SyringeViewMotion.SCALE,SyringeMotion.press(t),
-                matrices,buffers,light,OverlayTexture.DEFAULT_UV);
-        matrices.pop();
+        drawFlat(item.formula(), t, mainRight, active ? 0 : equipProgress, active ? 0 : swingProgress,
+                matrices, buffers.getBuffer(RenderLayer.getEntityCutoutNoCull(HAND)), light);
         return true;
     }
 
-    private static float limit(float n,float max) { return Math.max(-max,Math.min(max,n)); }
+    static void drawFlat(SyringeItem.Formula formula, float t, boolean right, float equip, float swing,
+                         MatrixStack matrices, VertexConsumer out, int light) {
+        float side = right ? 1 : -1;
+        float reach = SyringeMotion.ease(t, 0, 32) * (1 - SyringeMotion.ease(t, 62, 80));
+        float length = .39f * (1 + .32f * reach - .07f * SyringeMotion.press(t) * reach);
+        float motion = (float)Math.sin(Math.sqrt(swing) * Math.PI);
+        // Anchor the plunger end. Only the long axis stretches towards the needle.
+        matrices.push();
+        matrices.translate(side * (.48f - .055f * motion), -.435f - .55f * equip - .06f * motion, -.77f);
+        matrices.multiply(new Quaternionf().rotationZ(side * .67f));
+        float u = switch (formula) {
+            case ADRENALINE -> 0f;
+            case NEUROSTIM -> 1f/3;
+            case OVERDRIVE -> 2f/3;
+        };
+        var entry = matrices.peek();
+        corner(entry,out,light,-.0585f,0,u,1);
+        corner(entry,out,light, .0585f,0,u+1f/3,1);
+        corner(entry,out,light, .0585f,length,u+1f/3,0);
+        corner(entry,out,light,-.0585f,length,u,0);
+        matrices.pop();
+    }
+
+    private static void corner(MatrixStack.Entry entry, VertexConsumer out, int light,
+                               float x, float y, float u, float v) {
+        out.vertex(entry.getPositionMatrix(),x,y,0).color(255,255,255,255).texture(u,v)
+                .overlay(OverlayTexture.DEFAULT_UV).light(light).normal(entry.getNormalMatrix(),0,0,1).next();
+    }
 
     /** World-space upper body pose. The same item-use tracker is visible to other players. */
     public static void pose(BipedEntityModel<?> model, LivingEntity entity) {
