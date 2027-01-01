@@ -56,7 +56,10 @@ public final class Spirit {
             }
         });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> set(handler.player,get(handler.player)));
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> DAZE_UNTIL.remove(handler.player.getUuid()));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            DAZE_UNTIL.remove(handler.player.getUuid());
+            SpiritState.get(server).creativeView.remove(handler.player.getUuid());
+        });
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             DAZE_UNTIL.remove(newPlayer.getUuid());
             set(newPlayer, 0);                                  // после смерти СД с нуля
@@ -92,13 +95,12 @@ public final class Spirit {
     }
 
     public static String[] loadout(ServerPlayerEntity p) {
-        return SpiritState.get(p.getServer()).slots(p.getUuid());
+        return SpiritState.get(p.getServer()).slots(p.getUuid(), p.isCreative());
     }
 
     static void setSlot(ServerPlayerEntity p, int slot, String skillId) {
         SpiritState st = SpiritState.get(p.getServer());
-        st.slots(p.getUuid())[slot] = skillId;
-        st.markDirty();
+        st.assign(p.getUuid(), p.isCreative(), slot, skillId);
         sync(p);
     }
 
@@ -116,11 +118,12 @@ public final class Spirit {
 
     public static void sync(ServerPlayerEntity p) {
         PacketByteBuf buf = PacketByteBufs.create();
-        buf.writeInt(SpiritState.get(p.getServer()).value.getOrDefault(p.getUuid(), 0));
-        for (String s : loadout(p)) {
-            buf.writeString(s);
-        }
         var state = SpiritState.get(p.getServer());
+        if (p.isCreative()) state.creativeView.add(p.getUuid());
+        else state.creativeView.remove(p.getUuid());
+        buf.writeInt(state.value.getOrDefault(p.getUuid(), 0));
+        for (String s : state.slots(p.getUuid(), p.isCreative())) buf.writeString(s);
+        // Books always show real learned ranks, including in creative mode.
         for (Skill skill : Skill.values()) buf.writeByte(state.level(p.getUuid(), skill));
         buf.writeVarInt(SkillBook.remaining(p));
         buf.writeVarInt(state.memories.getOrDefault(p.getUuid(),0));
@@ -130,8 +133,11 @@ public final class Spirit {
 
     private static void tick(MinecraftServer server) {
         int now = server.getTicks();
+        var saved=SpiritState.get(server);
+        for (var player : server.getPlayerManager().getPlayerList()) {
+            if (saved.creativeView.contains(player.getUuid()) != player.isCreative()) sync(player);
+        }
         if (now%20==0) {
-            var saved=SpiritState.get(server);
             if (!saved.memories.isEmpty())
                 for (var player:server.getPlayerManager().getPlayerList()) restoreMarker(player,saved);
         }

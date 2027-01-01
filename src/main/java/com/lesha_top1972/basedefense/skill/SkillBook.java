@@ -135,12 +135,10 @@ public final class SkillBook extends Item {
             Skill skill = Skill.byId(id);
             if (skill == null || skill.passive() != (slot >= SpiritState.ACTIVE)) return false;
             var state = SpiritState.get(p.getServer());
-            if (state.level(p.getUuid(), skill) == 0) {
+            if (!state.available(p.getUuid(), skill, p.isCreative())) {
                 if (!admin) return false;
                 state.learn(p.getUuid(), skill);
             }
-            String[] slots = Spirit.loadout(p);
-            for (int i = 0; i < slots.length; i++) if (slots[i].equals(id)) slots[i] = "";
         }
         Spirit.setSlot(p, slot, id);
         return true;

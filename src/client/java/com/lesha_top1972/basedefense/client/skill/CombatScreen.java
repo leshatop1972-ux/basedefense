@@ -2,6 +2,11 @@ package com.lesha_top1972.basedefense.client.skill;
 
 import com.lesha_top1972.basedefense.skill.*;
 import java.util.UUID;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.Screens;
+import net.minecraft.client.gui.screen.ingame.CreativeInventoryScreen;
+import net.minecraft.client.gui.tooltip.Tooltip;
+import net.minecraft.client.gui.widget.ButtonWidget;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.client.gui.DrawContext;
@@ -40,7 +45,20 @@ public final class CombatScreen extends Screen {
         this.book=book;
     }
 
+    private static final Identifier MENU = new Identifier("basedefense", "textures/gui/skill/menu.png");
+
     static void initNetwork() {
+        ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+            if (!(screen instanceof CreativeInventoryScreen inventory)) return;
+            int x = (width - 195) / 2 - 23, y = (height - 136) / 2 + 4;
+            var button = ButtonWidget.builder(Text.empty(), b -> {
+                if (inventory.getScreenHandler().getCursorStack().isEmpty())
+                    client.setScreen(new CombatScreen(inventory));
+            }).dimensions(x, y, 20, 18).tooltip(Tooltip.of(Text.literal("Боевое меню"))).build();
+            Screens.getButtons(screen).add(button);
+            ScreenEvents.afterRender(screen).register((s, draw, mx, my, delta) ->
+                    draw.drawTexture(MENU, x + 3, y + 2, 0, 0, 14, 14, 14, 14));
+        });
         ClientPlayNetworking.registerGlobalReceiver(SkillBook.OPEN,(client,handler,buf,sender)->{
             Book offer=new Book(buf.readUuid(),buf.readEnumConstant(Hand.class),buf.readString(),
                     Skill.byOrdinal(buf.readVarInt()),Skill.byOrdinal(buf.readVarInt()));
@@ -92,7 +110,11 @@ public final class CombatScreen extends Screen {
     private void center(DrawContext d,String text,int x,int y,int color) {
         label(d,text,x-textRenderer.getWidth(text)/2,y,color);
     }
-    private static int rank(Skill skill) { return SkillClient.levels[skill.ordinal()]; }
+    private boolean creativeMenu() { return book == null && client.player.isCreative(); }
+    private int rank(Skill skill) {
+        int learned = SkillClient.levels[skill.ordinal()];
+        return creativeMenu() ? Math.max(1, learned) : learned;
+    }
     private static int tint(Skill skill) {
         return switch(skill) { case BLOCK -> GOLD; case BLOCK_TREMOR -> RED; case STRENGTH_TEST -> 0xffff9448; case SEVERANCE -> 0xffe47a35; case STORM_WING, METAL_RING, SPACE_RIFT -> 0xff77caff; };
     }
@@ -116,7 +138,7 @@ public final class CombatScreen extends Screen {
         d.fill(0,0,W,2,accent);
         d.fill(12,11,16,23,accent);
         label(d,book==null?"БОЕВОЕ МЕНЮ":Text.translatable(book.key).getString(),23,13,accent);
-        right(d,book==null?"ПРОФИЛЬ  /  НАВЫКИ":"ВЫБЕРИ ОДИН НАВЫК",W-42,13,MUTED);
+        right(d,book!=null?"ВЫБЕРИ ОДИН НАВЫК":creativeMenu()?"КРЕАТИВ  /  ВСЕ НАВЫКИ":"ПРОФИЛЬ  /  НАВЫКИ",W-42,13,MUTED);
         center(d,"×",W-20,12,over(W-32,4,24,23)?RED:PAPER);
         if (book==null) profile(d);
         else {
@@ -203,7 +225,7 @@ public final class CombatScreen extends Screen {
         else {
             d.fill(252,33,484,285,BASE);
             center(d,slot>=3?"Пассивные навыки":"Карточка навыка",368,142,GOLD);
-            center(d,slot>=3?"Пока нет доступных навыков":"Изучай навыки с помощью книг",368,163,MUTED);
+            center(d,slot>=3?"Пока нет доступных навыков":creativeMenu()?"Выбери слот слева":"Изучай навыки с помощью книг",368,163,MUTED);
         }
     }
 

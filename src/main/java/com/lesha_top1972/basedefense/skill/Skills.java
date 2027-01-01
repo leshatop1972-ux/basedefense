@@ -152,7 +152,7 @@ public final class Skills {
             return;
         }
         Skill skill = Skill.byId(Spirit.loadout(p)[slot]);
-        if (skill == null || skill.passive() || SpiritState.get(server).level(p.getUuid(), skill) == 0) {
+        if (skill == null || skill.passive() || !SpiritState.get(server).available(p.getUuid(), skill, p.isCreative())) {
             return;
         }
         int now = server.getTicks();
