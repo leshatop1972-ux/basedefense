@@ -8,13 +8,10 @@ uniform float StormFlash;
 uniform float Clock;
 uniform vec2 CameraXZ;
 uniform sampler2D Sampler0;
-uniform sampler2D Sampler1;
 uniform float CameraHeight;
 uniform float Aurora;
 uniform float Anomaly;
 uniform float AnomalyKind;
-uniform vec2 TargetSize;
-uniform float CloudLayer;
 uniform vec3 Horizon;
 uniform float Eternal;
 uniform vec3 SunDir;
@@ -102,7 +99,7 @@ vec3 atmosphere(vec3 d,float h,float dawn,float storm) {
 }
 vec3 fogSlice(vec2 xy,float slice) {
     vec2 tile=vec2(mod(slice,8.0),floor(slice/8.0));
-    return texture(Sampler1,(tile*50.0+vec2(1.5)+xy*48.0)/vec2(400.0,300.0)).rgb;
+    return texture(Sampler0,(tile*50.0+vec2(1.5)+xy*48.0)/vec2(400.0,300.0)).rgb;
 }
 vec3 fogNoise(vec3 p) {
     vec3 f=fract(p);
@@ -175,7 +172,7 @@ void main() {
     float e=smoothstep(.015,.96,Eternal);
     if(e>=1.0){
         fragColor=vec4(clamp(mix(Horizon,hauntedCanopy(d,h),horizon),0.0,1.0),1.0);
-        return; // Cloud layer is already suppressed at this density.
+        return; // Ordinary sky is hidden by the eternal fog.
     }
     float dawn=smoothstep(-.4,.4,SunDir.x);
     float storm=smoothstep(.62,1.0,Rain);
@@ -185,10 +182,5 @@ void main() {
     col=mix(col,vec3(.74,.80,1.0),StormFlash*.48);
     if(e>.001)col=mix(col,hauntedCanopy(d,h),e);
     col=mix(Horizon,col,horizon);
-    // Premultiplied cloud radiance from the real 3D volume, not a projected sky pattern.
-    if(CloudLayer>.5) {
-        vec4 clouds=texture(Sampler0,gl_FragCoord.xy/TargetSize);
-        col=col*(1.0-clouds.a)+clouds.rgb;
-    }
     fragColor=vec4(clamp(col,0.0,1.0),1.0);
 }

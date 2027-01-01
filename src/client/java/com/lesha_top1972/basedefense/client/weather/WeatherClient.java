@@ -34,7 +34,7 @@ public final class WeatherClient {
     private static SkyPalette.Sample lightPalette;
     public static void init() {
         WeatherOptions.init();
-        WetShader.init();
+        WeatherShaders.init();
         AmbientScene.init();
         ClientPlayNetworking.registerGlobalReceiver(Atmosphere.SYNC, (client, handler, buf, sender) -> {
             float a = buf.readFloat(), b = buf.readFloat(), x = buf.readFloat(), z = buf.readFloat();

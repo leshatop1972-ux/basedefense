@@ -2,7 +2,6 @@ package com.lesha_top1972.basedefense.client.weather;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.lesha_top1972.basedefense.weather.Atmosphere;
-import com.lesha_top1972.basedefense.weather.PuddleField;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.*;
@@ -20,9 +19,9 @@ import org.joml.Matrix4f;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Bounded, local rendering. No real puddle blocks or chunk mutation; never loads chunks. */
+/** Bounded, local rendering. No chunk mutation; never loads chunks. */
 public final class WeatherGeometry {
-    record Column(int x,int y,int z, float brightness, boolean flat, boolean leaves, boolean water, boolean snow, int foliage, int edgeY, long seed,PuddleField.Patch patch) {}
+    record Column(int x,int y,int z, float brightness, boolean flat, boolean leaves, boolean water, boolean snow, int foliage, int edgeY, long seed) {}
     private record Segment(Vec3d a,Vec3d b,double width) {}
     private record Bolt(List<Segment> segments,int age) {}
     private record Spray(double x,double y,double z,int age,long seed,float light,float intensity) {}
@@ -135,7 +134,7 @@ public final class WeatherGeometry {
         }
     }
 
-    // Wet materials continue on the GPU while the CPU drops empty rain/puddle columns.
+    // Wet materials continue on the GPU; retain local columns while roof drips can still form.
     private static boolean rainInactive() { return WeatherClient.rain(1)<.065f&&WeatherClient.wet(1)<.20f; }
     private static boolean within(int x,int z,int cx,int cz,int radius) {
         return (x-cx)*(x-cx)+(z-cz)*(z-cz)<=radius*radius;
@@ -192,15 +191,13 @@ public final class WeatherGeometry {
             int dx=(seed&1)==0?1:-1;
             if(w.isChunkLoaded((x+dx)>>4,z>>4))edgeY=w.getTopY(Heightmap.Type.MOTION_BLOCKING,x+dx,z);
         }
-        PuddleField.Patch patch=flat&&!snow?PuddleField.at(x,z):null;
-        if(patch!=null&&!patch.mayTouch(x,z))patch=null;
-        return new Column(x,y,z,MathHelper.clamp(lum,.16f,1),flat,leaves,water,snow,foliage,edgeY,seed,patch);
+        return new Column(x,y,z,MathHelper.clamp(lum,.16f,1),flat,leaves,water,snow,foliage,edgeY,seed);
     }
 
     static void render(WorldRenderContext ctx) {
         if(!WeatherClient.active() || ctx.matrixStack()==null || ctx.camera().getSubmersionType()!=CameraSubmersionType.NONE) return;
-        float d=ctx.tickDelta(),rain=WeatherClient.rain(d),wet=WeatherClient.wet(d);
-        if(rain<.065 && wet<.486 && leaves.isEmpty() && sprays.isEmpty() && SnowGeometry.empty()) return;
+        float d=ctx.tickDelta(),rain=WeatherClient.rain(d);
+        if(rain<.065 && leaves.isEmpty() && sprays.isEmpty() && SnowGeometry.empty()) return;
         int quality=WeatherClient.quality();
         Vec3d cam=ctx.camera().getPos();
         Matrix4f mat=ctx.matrixStack().peek().getPositionMatrix();
@@ -213,12 +210,6 @@ public final class WeatherGeometry {
             RenderSystem.setShader(GameRenderer::getPositionColorProgram);
             b.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
             float time=(ticks+d);
-            if(wet>.486f&&(quality==0||WetShader.program==null)) for(Column col:columns) {
-                double dx=col.x+.5-cam.x,dz=col.z+.5-cam.z;
-                float dist=(float)Math.sqrt(dx*dx+dz*dz);
-                if(puddleAllowed(col,wet) && dist<(quality==0?10:quality==1?14:18) && Math.abs(col.y-cam.y)<12)
-                    puddle(b,mat,cam,col,wet,dist);
-            }
             float density=MathHelper.clamp((rain-.045f)/.955f,0,1);
             float gateLimit=density*density*.86f+density*.07f;
             float windX=WeatherClient.windX(d),windZ=WeatherClient.windZ(d);
@@ -254,22 +245,6 @@ public final class WeatherGeometry {
             for(Spray sp:sprays) spray(b,mat,cam,sp,d,quality);
             if(quality>0 && rain>.24f) runoff(b,mat,cam,time,rain);
             BufferRenderer.drawWithGlobalProgram(b.end());
-            if (quality>0 && WetShader.program!=null && wet>.486f) {
-                RenderSystem.setShader(()->WetShader.program);
-                WetShader.update(d,rain);
-                b.begin(VertexFormat.DrawMode.QUADS,VertexFormats.POSITION_COLOR_TEXTURE);
-                for(Column col:columns) {
-                    double dist=Math.hypot(col.x+.5-cam.x,col.z+.5-cam.z);
-                    if(!puddleAllowed(col,wet) || dist>(quality==1?14:19) || Math.abs(col.y-cam.y)>12) continue;
-                    PuddleField.Patch patch=col.patch;
-                    float fill=patch.fill(wet);
-                    puddleVertex(b,mat,cam,col,patch,col.x,col.z,fill,rain);
-                    puddleVertex(b,mat,cam,col,patch,col.x+1,col.z,fill,rain);
-                    puddleVertex(b,mat,cam,col,patch,col.x+1,col.z+1,fill,rain);
-                    puddleVertex(b,mat,cam,col,patch,col.x,col.z+1,fill,rain);
-                }
-                BufferRenderer.drawWithGlobalProgram(b.end());
-            }
             SnowGeometry.render(ctx);
         } finally {
             RenderSystem.depthMask(true); RenderSystem.enableCull(); RenderSystem.disableBlend();
@@ -278,44 +253,6 @@ public final class WeatherGeometry {
     static Column surface(double x,double z) {
         int ix=MathHelper.floor(x)-gridX,iz=MathHelper.floor(z)-gridZ;
         return ix>=0 && iz>=0 && ix<gridSize && iz<gridSize ? grid[ix*gridSize+iz] : null;
-    }
-    private static boolean puddleAllowed(Column c,float wet) {
-        if(c.patch==null||c.patch.fill(wet)<.04f) return false;
-        PuddleField.Patch p=c.patch;
-        // Keep the basin on one exposed, contiguous level; never wet isolated crenellations.
-        Column center=surface(p.x(),p.z());
-        if(center==null||!center.flat||center.y!=c.y) return false;
-        int neighbors=0;
-        for(int x=-1;x<=1;x++) for(int z=-1;z<=1;z++) {
-            if(Math.abs(x)+Math.abs(z)!=1) continue;
-            Column n=surface(c.x+x+.5,c.z+z+.5);
-            if(n!=null&&n.flat&&n.y==c.y) neighbors++;
-        }
-        if(neighbors<2) return false;
-        for(int i=0;i<=2;i++) for(int j=0;j<=2;j++)
-            if(PuddleField.Patch.edge(p.u(c.x+i*.5,c.z+j*.5),p.v(c.x+i*.5,c.z+j*.5),p.fill(wet))>-.12) return true;
-        return false;
-    }
-    private static void puddleVertex(BufferBuilder b,Matrix4f m,Vec3d cam,Column c,PuddleField.Patch p,double x,double z,float fill,float rain) {
-        double y=c.y+.004,dx=x-cam.x,dz=z-cam.z,dy=y-cam.y;
-        float grazing=(float)(1-Math.abs(dy)/Math.max(.001,Math.sqrt(dx*dx+dz*dz+dy*dy)));
-        b.vertex(m,(float)dx,(float)dy,(float)dz).color(c.brightness,grazing,rain,fill)
-                .texture((float)p.u(x,z),(float)p.v(x,z)).next();
-    }
-    private static void puddle(BufferBuilder b,Matrix4f m,Vec3d cam,Column c,float wet,float dist) {
-        PuddleField.Patch p=c.patch; float fill=p.fill(wet);
-        // Same continuous field in low quality; 4x4 tessellation joins across block edges.
-        int density=4;
-        for(int i=0;i<density;i++) for(int j=0;j<density;j++) {
-            for(int k=0;k<4;k++) {
-                double x=c.x+(i+(k==1||k==2?1:0))/(double)density;
-                double z=c.z+(j+(k>=2?1:0))/(double)density;
-                float edge=(float)PuddleField.Patch.edge(p.u(x,z),p.v(x,z),fill);
-                float a=MathHelper.clamp(edge*8,0,1)*fill*.45f;
-                float l=c.brightness;
-                vert(b,m,cam,x,c.y+.004,z,.27f*l,.36f*l,.43f*l,a);
-            }
-        }
     }
     private static void runoff(BufferBuilder b,Matrix4f m,Vec3d cam,float t,float rain) {
         // Drips at exposed edges, on ground-height discontinuities (roof edges/cliffs).

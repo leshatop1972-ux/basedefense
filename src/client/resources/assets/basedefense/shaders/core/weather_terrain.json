@@ -215,17 +215,7 @@
       ]
     },
     {
-      "name": "CloudOrigin",
-      "type": "float",
-      "count": 3,
-      "values": [
-        0,
-        64,
-        0
-      ]
-    },
-    {
-      "name": "CloudOffset",
+      "name": "CloudPhase",
       "type": "float",
       "count": 2,
       "values": [
@@ -234,7 +224,7 @@
       ]
     },
     {
-      "name": "CloudRain",
+      "name": "CloudHeight",
       "type": "float",
       "count": 1,
       "values": [
@@ -247,14 +237,6 @@
       "count": 1,
       "values": [
         0
-      ]
-    },
-    {
-      "name": "ShadowDetail",
-      "type": "float",
-      "count": 1,
-      "values": [
-        1
       ]
     }
   ]

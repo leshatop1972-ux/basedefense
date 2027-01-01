@@ -13,9 +13,6 @@
   "samplers": [
     {
       "name": "Sampler0"
-    },
-    {
-      "name": "Sampler1"
     }
   ],
   "uniforms": [
@@ -156,23 +153,6 @@
       "count": 1,
       "values": [
         0
-      ]
-    },
-    {
-      "name": "CloudLayer",
-      "type": "float",
-      "count": 1,
-      "values": [
-        0
-      ]
-    },
-    {
-      "name": "TargetSize",
-      "type": "float",
-      "count": 2,
-      "values": [
-        1,
-        1
       ]
     },
     {

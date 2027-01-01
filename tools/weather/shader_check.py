@@ -30,11 +30,11 @@ glGetProgramiv=bind(G,'glGetProgramiv',None,U,U,c.POINTER(I))
 glGetProgramInfoLog=bind(G,'glGetProgramInfoLog',None,U,I,c.POINTER(I),c.c_char_p)
 root=Path(__file__).resolve().parents[2] / 'src/client/resources/assets/basedefense/shaders/core'
 compiled={}
-for name in ['weather_sky','weather_clouds','weather_wet','weather_terrain','weather_fog','weather_fog_composite']:
+for name in ['weather_sky','weather_terrain','weather_fog','weather_fog_composite']:
     prog=glCreateProgram()
     for typ,ext in [(0x8b31,'vsh'),(0x8b30,'fsh')]:
      s=glCreateShader(typ)
-     src=c.c_char_p((root/(('weather_fog' if name=='weather_fog_composite' and ext=='vsh' else 'weather_sky' if name=='weather_clouds' and ext=='vsh' else name)+'.'+ext)).read_bytes())
+     src=c.c_char_p((root/(('weather_fog' if name=='weather_fog_composite' and ext=='vsh' else name)+'.'+ext)).read_bytes())
      glShaderSource(s,1,c.byref(src),None);glCompileShader(s)
      status=I();glGetShaderiv(s,0x8b81,c.byref(status))
      log=c.create_string_buffer(4096);glGetShaderInfoLog(s,len(log),None,log)

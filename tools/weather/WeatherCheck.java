@@ -1,15 +1,10 @@
 import com.lesha_top1972.basedefense.client.atmosphere.AmbientProfile;
 import com.lesha_top1972.basedefense.weather.WeatherModel;
 import com.lesha_top1972.basedefense.weather.WeatherModel.Mode;
-import com.lesha_top1972.basedefense.weather.PuddleField;
 import com.lesha_top1972.basedefense.weather.SkyPalette;
 import com.lesha_top1972.basedefense.client.fog.FogProfile;
 public class WeatherCheck {
     private static void check(boolean b,String m) { if(!b) throw new AssertionError(m); }
-    private static boolean covered(int x,int z,float wet) {
-        var p=PuddleField.at(x,z);
-        return p!=null && wet>p.threshold() && PuddleField.Patch.edge(p.u(x+.5,z+.5),p.v(x+.5,z+.5),p.fill(wet))>0;
-    }
     public static void main(String[] args) {
         check(WeatherModel.wrap(-4096.25,4096)==4095.75,"negative world coordinates");
         check(WeatherModel.wrap(8192.25,4096)==.25,"positive world coordinates");
@@ -100,18 +95,6 @@ public class WeatherCheck {
             check(Math.abs(WeatherModel.direction(i+1,78712)-WeatherModel.direction(i,78712))<.003,"wind direction continuity");
         }
         check(max-min>.25,"storm variation");
-        int count=0,isolated=0;
-        for(int x=-180;x<180;x++)for(int z=-180;z<180;z++) {
-            check(!covered(x,z,0),"dry field");
-            if(covered(x,z,1)) {
-                check(PuddleField.at(x,z).mayTouch(x,z),"conservative puddle bound");
-                count++;
-                if(!covered(x-1,z,1)&&!covered(x+1,z,1)&&!covered(x,z-1,1)&&!covered(x,z+1,1)) isolated++;
-            }
-        }
-        float ratio=count/(360f*360);
-        check(ratio>.015&&ratio<.09,"sparse coverage "+ratio);
-        check(isolated<count*.025,"connected basins");
         // Count the exact circular scan geometry: refresh stripes partition the old full scan,
         // and moving 4 blocks only creates a new border (on fully loaded rainy terrain).
         for(int radius:new int[]{10,15,20}){
@@ -125,6 +108,6 @@ public class WeatherCheck {
             check(newBorder<total*.26,"border reuse");
             System.out.printf("Radius %d: full %d, peak stripe %d, 4-block move %d%n",radius,total,peak,newBorder);
         }
-        System.out.printf("Weather checks passed; storm wind %.2f–%.2f; puddles %.2f%% on flat, saturated ground (%d isolated centers)%n",min,max,ratio*100,isolated);
+        System.out.printf("Weather checks passed; storm wind %.2f–%.2f%n",min,max);
     }
 }
