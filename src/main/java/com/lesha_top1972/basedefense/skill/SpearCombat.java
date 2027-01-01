@@ -34,7 +34,7 @@ public final class SpearCombat {
         final ItemStack stack;
         final int slot;
         final ServerWorld world;
-        int stage,start;
+        int stage,start,skillSlot=-1;
         final Map<UUID,Integer> contacts=new HashMap<>();
         boolean queued,alternate;
         Chain(ServerPlayerEntity p){
@@ -56,23 +56,34 @@ public final class SpearCombat {
         }
     }
     public static boolean holding(PlayerEntity p){return p.getMainHandStack().getItem() instanceof SpearItem;}
-    static boolean swinging(ServerPlayerEntity p){return ACTIVE.containsKey(p);}
+    static boolean deferStorm(ServerPlayerEntity p,int slot){
+        var c=ACTIVE.get(p);
+        if(c==null)return false;
+        if(!c.valid(p))return true;
+        int wait=beat(c.animation()).next()-(p.getServer().getTicks()-c.start);
+        if(wait<=0)return false;
+        if(wait<=BUFFER)c.skillSlot=slot;
+        return true;
+    }
     private static boolean ready(ServerPlayerEntity p){
         return holding(p) && p.isAlive() && !p.isSpectator() && !p.isUsingItem() && !p.isSleeping()
                 && !p.isSwimming() && !p.isFallFlying() && !p.hasVehicle() && !Skills.busy(p)
                 && !ModEffects.isFrozen(p) && !ModEffects.isStunned(p) && !KatanaCombat.busy(p) && !CleaverCombat.busy(p);
     }
+    static void press(ServerPlayerEntity p){
+        if(!ready(p))return;
+        int now=p.getServer().getTicks();
+        Chain c=ACTIVE.get(p);
+        if(c==null){c=new Chain(p);ACTIVE.put(p,c);c.begin(p,0,now);return;}
+        if(!c.valid(p))return;
+        int age=now-c.start,wait=beat(c.animation()).next()-age;
+        if(wait<=0 && c.skillSlot<0)c.begin(p,next(c.stage,age),now);
+        else if(wait<=BUFFER)c.queued=true;
+    }
     public static void init(){
         AttackEntityCallback.EVENT.register((p,w,hand,e,h)->holding(p)?ActionResult.FAIL:ActionResult.PASS);
         ServerPlayNetworking.registerGlobalReceiver(INPUT,(server,p,handler,buf,sender)->server.execute(()->{
-            if(!ready(p) || server.getPlayerManager().getPlayer(p.getUuid())!=p)return;
-            int now=server.getTicks();
-            Chain c=ACTIVE.get(p);
-            if(c==null){c=new Chain(p);ACTIVE.put(p,c);c.begin(p,0,now);return;}
-            if(!c.valid(p))return;
-            int age=now-c.start,wait=beat(c.animation()).next()-age;
-            if(wait<=0)c.begin(p,next(c.stage,age),now);
-            else if(wait<=BUFFER)c.queued=true;
+            if(server.getPlayerManager().getPlayer(p.getUuid())==p)press(p);
         }));
         ServerTickEvents.END_SERVER_TICK.register(server->{
             int now=server.getTicks();
@@ -80,9 +91,16 @@ public final class SpearCombat {
                 var entry=it.next();var p=entry.getKey();var c=entry.getValue();
                 int age=now-c.start;
                 if(!c.valid(p)){
-                    broadcast(p,-1);it.remove();continue;
+                    if(!Skills.isActive(p,Skill.STORM_WING))broadcast(p,-1);
+                    it.remove();continue;
                 }
                 var beat=beat(c.animation());
+                if(c.skillSlot>=0 && age>=beat.next()){
+                    int slot=c.skillSlot;
+                    c.skillSlot=-1;
+                    if(Skill.STORM_WING.id.equals(Spirit.loadout(p)[slot]))Skills.use(server,p,slot);
+                    if(Skills.isActive(p,Skill.STORM_WING)){it.remove();continue;}
+                }
                 if(c.queued && age>=beat.next()){c.begin(p,next(c.stage,age),now);continue;}
                 if(age>Math.max(WINDOW,beat.length())){it.remove();continue;}
                 if(c.alternate && c.stage==2 && age==2)sound(p,ModSounds.SPEAR_SWEEP,.18f,.87f);

@@ -28,7 +28,8 @@ public final class SpearClient {
         SpearMotion.Rig rig;
         final HammerPath history=new HammerPath();
         int stage=-1,start;
-        float[] entry;
+        float[] entry,stormEntry,stormExit;
+        int exitTime;
         float aim,armor,depth,entryWeight,entryWidth;
         float framing(float t){
             float k=KatanaMotion.smooth(t/4);
@@ -45,6 +46,22 @@ public final class SpearClient {
         }
     }
     static State state(AbstractClientPlayerEntity p){return states.get(p);}
+    public static void beginStorm(AbstractClientPlayerEntity p,int elapsed){
+        State st=states.computeIfAbsent(p,k->new State());
+        st.stormEntry=elapsed==0 && st.stage>=0 && st.age()<beat(st.stage).length()
+                ?st.keys(st.age(),0,0,0,st.aim):null;
+        st.stormExit=null;
+        st.stage=-1;
+        st.entry=null;
+        st.entryWeight=st.entryWidth=0;
+    }
+
+    public static void finishStorm(AbstractClientPlayerEntity p,float age){
+        State st=states.computeIfAbsent(p,k->new State());
+        st.stormExit=StormMotion.pose(age);
+        st.exitTime=ticks;
+    }
+
     public static void init(){
         SpearView.init();
         SpearImpact.init();
@@ -58,6 +75,11 @@ public final class SpearClient {
                         ?st.keys(st.age(),0,0,0,0):null;
                 st.entryWidth=st.entry==null?0:st.framing(st.age());
                 st.entryWeight=st.entry==null?0:st.weight(st.age());
+                if(age==0 && st.stormExit!=null && ticks-st.exitTime<=2){
+                    st.entry=st.stormExit;
+                    st.entryWeight=1;
+                }
+                st.stormExit=null;
                 st.stage=stage;st.start=ticks-age;st.stepStopped=age!=0;
             });
         });
@@ -158,6 +180,7 @@ public final class SpearClient {
         float cycle=p.limbAnimator.getPos(delta)*.6662f;
         st.aim=MathHelper.clamp(p.getPitch(delta),-27,31);
         float[] v=storm?StormMotion.pose(t):st.keys(t,speed,cycle,p.isSprinting()?1:0,st.aim);
+        if(storm && st.stormEntry!=null)WeaponTransfer.sweep(v,st.stormEntry,t);
         float w=storm?1:st.weight(t);
         float plant=p.isOnGround()?w:0;
         var legs=step(v[12],plant,speed,p.isOnGround()?1:0,p.isInSneakingPose());

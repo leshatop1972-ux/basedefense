@@ -67,7 +67,8 @@ public final class CleaverClient {
 
     static final class State {
         float test = -1, returnStart = -100;
-        float[] returnPose;
+        float[] returnPose,testEntry,testExit;
+        float testSupport,exitTime;
         int clip = -1;
         float start = -1000f;
         float[] entry;
@@ -227,9 +228,35 @@ public final class CleaverClient {
         predUntil = ticks + 12;
     }
 
+    public static void beginTest(AbstractClientPlayerEntity p,int elapsed){
+        State s=state(p.getId());
+        float t=now()-s.start;
+        s.testEntry=elapsed==0 && s.clip>=0 && s.clip<6 ?
+                CleaverMotion.sample(s.clip,t-CleaverMotion.delay(s.clip,now()-s.impact),s.entry,s.charge1,s.charge2):null;
+        s.testSupport=s.testEntry==null?0:CleaverMotion.plantWeight(s.clip,t,s.carry);
+        s.testExit=null;
+    }
+
+    public static void finishTest(AbstractClientPlayerEntity p,float t,boolean local){
+        State s=state(p.getId());
+        s.testExit=TestMotion.body(t);
+        s.exitTime=now();
+        s.test=-1;
+        s.returnPose=null;
+        if(local && CleaverCombat.holding(p)){
+            comboIdx=-1;
+            startSwing(MinecraftClient.getInstance().player,false,false);
+        }
+    }
+
     private static void begin(State s, int idx, float t) {
         s.entry=CleaverMotion.sample(s.clip,t-s.start,s.entry,s.charge1,s.charge2);
         s.carry=CleaverMotion.plantWeight(s.clip,t-s.start,s.carry);
+        if(s.testExit!=null && idx==0 && Math.abs(t-s.exitTime)<=2){
+            s.entry=s.testExit;
+            s.carry=1;
+        }
+        s.testExit=null;
         s.impact=-100;
         s.charge1=s.charge2=0;
         s.clip = idx;
@@ -293,7 +320,9 @@ public final class CleaverClient {
         startSwing(p, blast);
     }
 
-    private static void startSwing(ClientPlayerEntity p, boolean blast) {
+    private static void startSwing(ClientPlayerEntity p, boolean blast) { startSwing(p,blast,true); }
+
+    private static void startSwing(ClientPlayerEntity p, boolean blast,boolean request) {
         if (blast && rounds(p) <= 0) {
             buffered = 0;
             return;
@@ -316,7 +345,7 @@ public final class CleaverClient {
             st.addHeat(ticks, 0.4f);
         }
         startAction((blast ? "b" : "n") + (idx + 1), 0.09f);
-        send(CleaverCombat.ACT_SWING, idx | (blast ? 4 : 0));
+        if(request)send(CleaverCombat.ACT_SWING, idx | (blast ? 4 : 0));
     }
 
     private static int comboSlot = -1;
@@ -874,13 +903,14 @@ public final class CleaverClient {
         st.charge1=st.chargeKind==1?clamp((now-st.chargeStart)/10):Math.max(0,st.charge1-dt/4);
         st.charge2=st.chargeKind==2?clamp((now-st.chargeStart)/12):Math.max(0,st.charge2-dt/4);
         float[] v=test>=0 ? TestMotion.body(test) : CleaverMotion.sample(st.clip,age-CleaverMotion.delay(st.clip,now-st.impact),st.entry,st.charge1,st.charge2);
+        if(test>=0 && st.testEntry!=null)WeaponTransfer.load(v,st.testEntry,test);
         if (st.returnPose!=null) {
             if (now-st.returnStart>=4 || st.clip>=0 || st.chargeKind!=0) st.returnPose=null;
             else KatanaMotion.blend(v,st.returnPose,1-smooth((now-st.returnStart)/4));
         }
         boolean ground=pl.isOnGround() && !pl.hasVehicle() && !pl.isSwimming() && !pl.isFallFlying();
         float support=ground?Math.max(Math.max(st.charge1,st.charge2),CleaverMotion.plantWeight(st.clip,age,st.carry)):0;
-        if (test>=0) support=TestMotion.weight(test);
+        if (test>=0) support=Math.max(TestMotion.weight(test),st.testSupport*(1-smooth(test/15)));
         float delta=MinecraftClient.getInstance().getTickDelta();
         float speed=pl.limbAnimator.getSpeed(delta);
         float sway=MathHelper.sin(pl.limbAnimator.getPos(delta)*.6662f)*speed*(1-support);

@@ -1,6 +1,8 @@
 package com.lesha_top1972.basedefense.client.skill;
 
 import com.lesha_top1972.basedefense.skill.TestSequence;
+import com.lesha_top1972.basedefense.client.weapon.SpearView;
+import com.lesha_top1972.basedefense.skill.WeaponTempo;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.Perspective;
 import net.minecraft.entity.Entity;
@@ -46,6 +48,7 @@ public final class SkillView {
             java.util.Arrays.fill(history,mid);
             Vec3d center=mid.add(0,1.25,0);
             side=clearance(center,entryYaw+74,6)>clearance(center,entryYaw-74,6)+.85?1:-1;
+            if(SkillClient.stormAge(owner.getId())>=0)side=-SpearView.shoulderSide();
             avoidance=previousAvoidance=requested=0;
             foeWidth=.6;foeHeight=1.9;
         }
@@ -78,7 +81,12 @@ public final class SkillView {
                         float storm=SkillClient.stormAge(owner.getId());
                         if(storm>=0 && storm<17)cutYaw=yaw;
                         if(storm>=17 && storm<34)yaw=cutYaw+com.lesha_top1972.basedefense.skill.StormWing.pivot(storm);
-                        if(age<0 && SkillClient.sliceAge(owner.getId())>=(SkillClient.rift(owner.getId())?21:16)) yaw=cutYaw;
+                        float slice=SkillClient.sliceAge(owner.getId());
+                        boolean rift=SkillClient.rift(owner.getId());
+                        if(slice>=(rift?21:16)){
+                            yaw=d.horizontalLengthSquared()>36 ? owner.getYaw() :
+                                    WeaponTempo.returnYaw(rift,slice,cutYaw,owner.getYaw(),yaw,side);
+                        }
                         owner.setYaw(owner.getYaw()+net.minecraft.util.math.MathHelper.wrapDegrees(yaw-owner.getYaw()));
                         c.player.setHeadYaw(owner.getYaw());
                     }
@@ -156,8 +164,33 @@ public final class SkillView {
         if(t<0)return null;
         var scene=compose(MinecraftClient.getInstance(),t,delta,previousAvoidance+(avoidance-previousAvoidance)*delta);
         boolean front=saved==Perspective.THIRD_PERSON_FRONT;
-        var frame=TigerCamera.transition(scene,t,eye,actor.getYaw(delta)+(front?180:0),
-                actor.getPitch(delta)*(front?-1:1),saved.isFirstPerson()?1.15f:4,SkillClient.stormAge(actor.getId())>=0 || SkillClient.sliceAge(actor.getId())>=0,SkillClient.stormAge(actor.getId())>=0?Skill.STORM_WING.duration:SkillClient.rift(actor.getId())?com.lesha_top1972.basedefense.skill.SeveranceSequence.RIFT_LENGTH:85);
+        // Resolve the camera before the first legal follow-up, even if the
+        // player lets the entire recovery run. Keep both fighters in the middle.
+        Skill skill=Skill.byOrdinal(SkillClient.skillOf(actor.getId()));
+        float elapsed=SkillClient.elapsed(actor.getId());
+        float yaw=actor.getYaw(delta)+(front?180:0), pitch=actor.getPitch(delta)*(front?-1:1);
+        float distance=saved.isFirstPerson()?1.15f:4;
+        Vec3d pivot=eye;
+        if(skill==Skill.STORM_WING){
+            var shoulder=SpearView.frame(actor.getWorld(),actor,yaw,pitch,delta);
+            if(shoulder!=null){
+                pivot=shoulder.position();
+                yaw=shoulder.yaw();
+                pitch=shoulder.pitch();
+                distance=0;
+            }
+        }
+        float in=skill==Skill.STRENGTH_TEST?12:skill==Skill.STORM_WING?10:9;
+        float out=switch(skill){
+            case STRENGTH_TEST -> 12;
+            case SPACE_RIFT -> 12;
+            case STORM_WING -> 8;
+            default -> 6;
+        };
+        float mix=ease(elapsed/in)*ease((WeaponTempo.next(skill)-elapsed)/out);
+        var frame=new TigerCamera.Frame(pivot.lerp(scene.pivot(),mix),
+                yaw+(float)Math.IEEEremainder(scene.yaw()-yaw,360)*mix,
+                pitch+(scene.pitch()-pitch)*mix,distance+(scene.distance()-distance)*mix);
         var ray=new RaycastContext(eye,frame.pivot(),RaycastContext.ShapeType.VISUAL,
                 RaycastContext.FluidHandling.NONE,actor);
         var hit=actor.getWorld().raycast(ray);

@@ -2,6 +2,10 @@ package com.lesha_top1972.basedefense.client.skill;
 
 import static com.lesha_top1972.basedefense.skill.SkillTimeline.COUNTER;
 import com.lesha_top1972.basedefense.client.weapon.HammerClient;
+import com.lesha_top1972.basedefense.client.weapon.KatanaClient;
+import com.lesha_top1972.basedefense.client.weapon.CleaverClient;
+import com.lesha_top1972.basedefense.client.weapon.SpearClient;
+import com.lesha_top1972.basedefense.skill.WeaponTempo;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 
 import com.lesha_top1972.basedefense.skill.Skill;
@@ -47,9 +51,11 @@ public final class SkillClient {
     /** Поза навыка одного игрока. */
     private static final class Anim {
         final int skill;
+        final Skill type;
         final float start;
         float end;
         float confirmedAt = -1;
+        boolean queued;
         float released = -1f;
         float hit = -100f;
         /** Начало контратаки «Блок‑Тремора» (тик клиента), −100 — нет. */
@@ -57,6 +63,7 @@ public final class SkillClient {
 
         Anim(int skill, float start, float end) {
             this.skill = skill;
+            this.type = Skill.byOrdinal(skill);
             this.start = start;
             this.end = end;
         }
@@ -74,7 +81,7 @@ public final class SkillClient {
             if (player != MinecraftClient.getInstance().player) return false;
             Anim a = ANIMS.get(player.getId());
             if (a == null || a.released >= 0 || ticks >= a.end) return false;
-            Skill skill = Skill.byOrdinal(a.skill);
+            Skill skill = a.type;
             return skill != null && skill.holdsStance();
         });
         CombatScreen.initNetwork();
@@ -120,15 +127,34 @@ public final class SkillClient {
                         if(a.skill==Skill.METAL_RING.ordinal() && client.world!=null
                                 && client.world.getEntityById(id) instanceof AbstractClientPlayerEntity actor)
                             HammerClient.finishRing(actor,ringAge(id));
+                        float exit=age(id);
                         a.released = ticks;
-                        if (client.player!=null && id==client.player.getId()) SkillView.end(client);
+                        boolean local=client.player!=null && id==client.player.getId();
+                        if (local) SkillView.end(client);
+                        if (skill==Skills.FOLLOW_ANIM && client.world!=null
+                                && client.world.getEntityById(id) instanceof AbstractClientPlayerEntity actor) {
+                            switch(a.type){
+                                case SEVERANCE,SPACE_RIFT -> KatanaClient.finishCut(actor,exit,a.skill==Skill.SPACE_RIFT.ordinal(),local);
+                                case STRENGTH_TEST -> CleaverClient.finishTest(actor,exit,local);
+                                case STORM_WING -> SpearClient.finishStorm(actor,exit);
+                                default -> {}
+                            }
+                        }
                     }
                 } else {
                     if (client.player != null && client.player.getId()==id) MotionStudio.stop();
-                    int elapsed=aimed?Math.max(0,Skill.byOrdinal(skill).duration-duration):0;
+                    int elapsed=aimed?Math.max(0,WeaponTempo.duration(Skill.byOrdinal(skill))-duration):0;
                     if(skill==Skill.METAL_RING.ordinal() && client.world!=null
                             && client.world.getEntityById(id) instanceof AbstractClientPlayerEntity actor)
                         HammerClient.beginRing(actor,elapsed);
+                    if(aimed && client.world!=null && client.world.getEntityById(id) instanceof AbstractClientPlayerEntity actor){
+                        switch(Skill.byOrdinal(skill)){
+                            case SEVERANCE,SPACE_RIFT -> KatanaClient.beginCut(actor,elapsed);
+                            case STRENGTH_TEST -> CleaverClient.beginTest(actor,elapsed);
+                            case STORM_WING -> SpearClient.beginStorm(actor,elapsed);
+                            default -> {}
+                        }
+                    }
                     ANIMS.put(id, new Anim(skill, ticks-elapsed, ticks + duration));
                     if (client.player!=null && id==client.player.getId()) SkillView.begin(client,foe,aim);
                     if (aimed && client.player != null && client.player.getId() == id) {
@@ -219,6 +245,25 @@ public final class SkillClient {
     }
 
     /** В стойке или оглушён: удар, использование и (при оглушении) прыжок отключены — как на сервере. */
+    static float elapsed(int id) {
+        Anim a=ANIMS.get(id);
+        return a==null?MotionStudio.time():Math.max(0,now()-a.start);
+    }
+
+    public static boolean queueFollow() {
+        var c=MinecraftClient.getInstance();
+        if(c.player==null || c.currentScreen!=null || c.player.hasStatusEffect(SkillEffects.DAZE))return false;
+        Anim a=ANIMS.get(c.player.getId());
+        if(a==null || a.released>=0 || !WeaponTempo.accepts(a.type,(int)(now()-a.start)))return false;
+        if(!a.queued){
+            a.queued=true;
+            var buf=PacketByteBufs.create();
+            buf.writeVarInt(Skills.FOLLOW_INPUT);
+            ClientPlayNetworking.send(Skills.C2S_USE,buf);
+        }
+        return true;
+    }
+
     private static void lockInput(MinecraftClient client) {
         ClientPlayerEntity p = client.player;
         if (p == null) {
@@ -233,6 +278,7 @@ public final class SkillClient {
         boolean follow=!daze && com.lesha_top1972.basedefense.skill.SkillTimeline.ringFollow((int)ringAge(p.getId()));
         while (client.options.attackKey.wasPressed()) {
             if(follow && client.currentScreen==null)HammerClient.onAttack();
+            else if(!daze)queueFollow();
             follow=false;
         }
         while (client.options.useKey.wasPressed()) {
@@ -260,7 +306,7 @@ public final class SkillClient {
     /** Навык игрока идёт (стойка держится, ещё не отпущена). */
     static float age(int id) {
         Anim a=ANIMS.get(id);
-        return a==null?MotionStudio.time():Math.max(0,now()-a.start);
+        return a==null?MotionStudio.time():WeaponTempo.score(a.type,Math.max(0,now()-a.start));
     }
 
     public static boolean rift(int id) {
@@ -290,7 +336,7 @@ public final class SkillClient {
     public static float testAge(int entityId) {
         Anim a=ANIMS.get(entityId);
         if (a==null || a.skill!=Skill.STRENGTH_TEST.ordinal() || a.released>=0 || now()>=a.end) return -1;
-        return Math.max(0,now()-a.start);
+        return age(entityId);
     }
 
     public static boolean casting(int entityId) {

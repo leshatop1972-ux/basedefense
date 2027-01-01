@@ -46,8 +46,7 @@ public final class StormWing {
 
     static StormWing start(ServerPlayerEntity p){
         if(!SpearCombat.holding(p))return fail(p,"weapon");
-        if(!StrengthTest.mobile(p) || p.isUsingItem() || !p.isOnGround() || p.isTouchingWater()
-                || SpearCombat.swinging(p))return fail(p,"stance");
+        if(!StrengthTest.mobile(p) || p.isUsingItem() || !p.isOnGround() || p.isTouchingWater())return fail(p,"stance");
         Vec3d eye=p.getEyePos(),look=p.getRotationVector();
         LivingEntity foe=null;
         double best=Double.MAX_VALUE;
@@ -159,7 +158,7 @@ public final class StormWing {
         return true;
     }
     private void sound(Vec3d point,SoundEvent event){
-        world.playSound(null,point.x,point.y,point.z,event,SoundCategory.PLAYERS,.72f,1);
+        world.playSound(null,point.x,point.y,point.z,event,SoundCategory.PLAYERS,.68f,1);
     }
     private void mark(ServerPlayerEntity p,Vec3d a,Vec3d b,int stage){
         var viewers=new java.util.ArrayList<>(PlayerLookup.tracking(p));

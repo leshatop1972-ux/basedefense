@@ -25,6 +25,7 @@ public final class SpearView {
     private SpearView(){}
     static final double FOCUS=3.6;
     private static int side=1;
+    public static int shoulderSide(){return side;}
     private static float shoulder=1,oldShoulder=1,zoom,oldZoom;
     private static float headroom,oldHeadroom;
     private static Entity owner;
@@ -62,7 +63,7 @@ public final class SpearView {
         var p=c.player;
         return p!=null && c.world!=null && p==c.getCameraEntity() && (SpearClient.holdingLocal() || BloodBladesClient.holdingLocal() || HammerClient.holdingLocal())
                 && p.isAlive() && !p.isSleeping() && !p.hasVehicle() && !p.isSwimming() && !p.isFallFlying()
-                && !p.isUsingItem() && (!SkillClient.casting(p.getId()) || SkillClient.ringAge(p.getId())>=0)
+                && !p.isUsingItem() && (!SkillClient.casting(p.getId()) || SkillClient.ringAge(p.getId())>=0 || SkillClient.stormAge(p.getId())>=0)
                 && c.options.getPerspective()==Perspective.THIRD_PERSON_BACK;
     }
     // Only suppress the local world model if the camera has been pushed inside the helmet.

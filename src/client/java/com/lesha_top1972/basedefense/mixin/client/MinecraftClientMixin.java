@@ -26,7 +26,7 @@ public abstract class MinecraftClientMixin {
 
     @Inject(method = "doAttack", at = @At("HEAD"), cancellable = true)
     private void basedefense$katanaAttack(CallbackInfoReturnable<Boolean> cir) {
-        if (SpearClient.onAttack() || HammerClient.onAttack() || BloodBladesClient.onAttack() || KatanaClient.onAttack() || CleaverClient.onAttack()) {
+        if (com.lesha_top1972.basedefense.client.skill.SkillClient.queueFollow() || SpearClient.onAttack() || HammerClient.onAttack() || BloodBladesClient.onAttack() || KatanaClient.onAttack() || CleaverClient.onAttack()) {
             cir.setReturnValue(false);
         }
     }

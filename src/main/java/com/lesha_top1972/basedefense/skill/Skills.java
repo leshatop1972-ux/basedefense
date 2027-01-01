@@ -1,6 +1,8 @@
 package com.lesha_top1972.basedefense.skill;
 
 import com.lesha_top1972.basedefense.Basedefense;
+import com.lesha_top1972.basedefense.weapon.KatanaCombat;
+import com.lesha_top1972.basedefense.weapon.CleaverCombat;
 import com.lesha_top1972.basedefense.effect.ModEffects;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
@@ -38,9 +40,9 @@ import java.util.UUID;
  */
 public final class Skills {
 
-    /** C2S: varInt номер ячейки 0..3. */
+    /** C2S: varInt номер ячейки 0..2 или FOLLOW_INPUT для продолжения ЛКМ. */
     public static final Identifier C2S_USE = new Identifier(Basedefense.MOD_ID, "skill_use");
-    /** S2C: varInt entityId, varInt номер навыка (−1 — конец), varInt длительность. */
+    /** S2C: varInt entityId, varInt номер навыка (−1 — конец, −2 — продолжение ЛКМ), varInt длительность. */
     public static final Identifier S2C_ANIM = new Identifier(Basedefense.MOD_ID, "skill_anim");
     /** S2C: varInt entityId — удар приняла стойка. */
     public static final Identifier S2C_HIT = new Identifier(Basedefense.MOD_ID, "skill_hit");
@@ -65,7 +67,7 @@ public final class Skills {
         Severance slice;
         MetalRing ring;
         StormWing storm;
-        boolean pendingDaze;
+        boolean pendingDaze,follow;
         SkillTimeline.Cursor contacts;
         public UUID counterTarget;
         boolean steppedBack, lunged;
@@ -79,6 +81,18 @@ public final class Skills {
         }
     }
 
+    // A short press during recovery belongs only to this weapon, world and equipped skill.
+    private record Link(Skill skill,int slot,int hotbar,net.minecraft.item.ItemStack weapon,
+                        net.minecraft.server.world.ServerWorld world,int due) {
+        boolean valid(ServerPlayerEntity p) {
+            return p.isAlive() && !p.isRemoved() && !p.isUsingItem() && !busy(p)
+                    && p.getServerWorld()==world && p.getInventory().selectedSlot==hotbar
+                    && p.getMainHandStack()==weapon && !ModEffects.isFrozen(p) && !ModEffects.isStunned(p)
+                    && skill.id.equals(Spirit.loadout(p)[slot]);
+        }
+    }
+    private static final Map<ServerPlayerEntity,Link> LINKS=new HashMap<>();
+    public static final int FOLLOW_INPUT=-1, FOLLOW_ANIM=-2;
     private static final Map<UUID, Active> ACTIVE = new HashMap<>();
     private static final Map<UUID, EnumMap<Skill, Integer>> COOLDOWN = new HashMap<>();
 
@@ -93,16 +107,23 @@ public final class Skills {
         Spirit.init();
         ServerPlayNetworking.registerGlobalReceiver(C2S_USE, (server, player, handler, buf, sender) -> {
             int slot = buf.readVarInt();
-            server.execute(() -> use(server, player, slot));
+            server.execute(() -> {
+                if (server.getPlayerManager().getPlayer(player.getUuid())!=player) return;
+                if (slot!=FOLLOW_INPUT) { use(server,player,slot); return; }
+                Active cast=active(player);
+                if (cast!=null && WeaponTempo.accepts(cast.skill,server.getTicks()-cast.start)) cast.follow=true;
+            });
         });
         ServerTickEvents.END_SERVER_TICK.register(Skills::tick);
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            LINKS.remove(handler.player);
             StrengthTest.release(handler.player);
             removeCast(handler.player.getUuid());
             FAST_CD.remove(handler.player.getUuid());
             COOLDOWN.remove(handler.player.getUuid());
         });
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+            LINKS.remove(oldPlayer);
             StrengthTest.release(newPlayer);
             removeCast(newPlayer.getUuid());
             COOLDOWN.remove(newPlayer.getUuid());
@@ -124,6 +145,7 @@ public final class Skills {
         });
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             for (UUID id : new ArrayList<>(ACTIVE.keySet())) removeCast(id);
+            LINKS.clear();
             FAST_CD.clear();
             COOLDOWN.clear();
         });
@@ -160,12 +182,23 @@ public final class Skills {
         if (cds.getOrDefault(skill, 0) > now) {
             return;
         }
-        Active cast = new Active(skill, now, now + skill.duration);
+        int delay=switch(skill){
+            case SEVERANCE, SPACE_RIFT -> KatanaCombat.skillDelay(p);
+            case STRENGTH_TEST -> CleaverCombat.skillDelay(p);
+            default -> 0;
+        };
+        if(delay>0){
+            if(delay<=5) LINKS.put(p,new Link(skill,slot,p.getInventory().selectedSlot,p.getMainHandStack(),p.getServerWorld(),now+delay));
+            return;
+        }
+        int length=WeaponTempo.duration(skill);
+        Active cast = new Active(skill, now, now + length);
         if (skill == Skill.SEVERANCE || skill == Skill.SPACE_RIFT) {
             cast.slice = Severance.start(p,skill == Skill.SPACE_RIFT);
             if (cast.slice == null) return;
         }
         if (skill == Skill.STORM_WING) {
+            if(SpearCombat.deferStorm(p,slot))return;
             cast.storm = StormWing.start(p);
             if (cast.storm == null) return;
         }
@@ -180,6 +213,7 @@ public final class Skills {
         }
         int duration = skill.cooldownTicks(FAST_CD.contains(p.getUuid()));
         cds.put(skill, now + duration);
+        LINKS.remove(p);
         ACTIVE.put(p.getUuid(), cast);
         Entity foe = cast.test != null ? p.getWorld().getEntityById(cast.test.targetId())
                 : cast.slice != null ? cast.slice.target : cast.storm != null ? cast.storm.target
@@ -199,7 +233,7 @@ public final class Skills {
             p.velocityModified = true;
         } else if (cast.slice == null && cast.storm == null && cast.ring == null) p.getServerWorld().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ITEM_ARMOR_EQUIP_IRON,
                 SoundCategory.PLAYERS, 1.0f, 0.7f);
-        sendAnim(p, skill.ordinal(), skill.duration);
+        sendAnim(p, skill.ordinal(), length);
         sendCooldown(p, skill, duration);
     }
 
@@ -241,16 +275,30 @@ public final class Skills {
     }
 
     static void end(MinecraftServer server, UUID id) {
+        end(server,id,false);
+    }
+
+    private static void end(MinecraftServer server, UUID id, boolean follow) {
         Active a = removeCast(id);
         ServerPlayerEntity p = server.getPlayerManager().getPlayer(id);
         if (a != null && p != null) {
             if (a.test!=null || a.slice!=null || a.ring!=null || a.storm!=null) StrengthTest.release(p);
             if (a.pendingDaze && p.isAlive()) Spirit.daze(p);
-            sendAnim(p, -1, 0);
+            sendAnim(p, follow ? FOLLOW_ANIM : -1, 0);
         }
     }
 
     private static void tick(MinecraftServer server) {
+        if(!LINKS.isEmpty())for(var p:new ArrayList<>(LINKS.keySet())){
+            var link=LINKS.get(p);
+            if(!link.valid(p)){ LINKS.remove(p); continue; }
+            if(server.getTicks()>=link.due){
+                LINKS.remove(p);
+                // A later ordinary swing supersedes the old request.
+                int delay=link.skill==Skill.STRENGTH_TEST ? CleaverCombat.skillDelay(p) : KatanaCombat.skillDelay(p);
+                if(server.getTicks()==link.due && delay==0)use(server,p,link.slot);
+            }
+        }
         if (ACTIVE.isEmpty()) {
             return;
         }
@@ -264,7 +312,9 @@ public final class Skills {
                 end(server, id);
                 continue;
             }
-            if (a.storm != null && !a.storm.tick(p, now - a.start)) {
+            int ageTicks=now-a.start;
+            int score=Math.round(WeaponTempo.score(a.skill,ageTicks));
+            if (a.storm != null && !a.storm.tick(p, score)) {
                 end(server, id);
                 continue;
             }
@@ -277,12 +327,20 @@ public final class Skills {
                 HammerCombat.press(p);
                 continue;
             }
-            if (a.slice != null && !a.slice.tick(p, now - a.start)) {
+            if (a.slice != null && !a.slice.tick(p, score)) {
                 end(server, id);
                 continue;
             }
-            if (a.test != null && !a.test.tick(p, now - a.start)) {
+            if (a.test != null && !a.test.tick(p, score)) {
                 end(server, id);
+                continue;
+            }
+            if (a.follow && ageTicks>=WeaponTempo.next(a.skill) && !p.isUsingItem() && !a.pendingDaze
+                    && !ModEffects.isFrozen(p) && !ModEffects.isStunned(p) && !SkillEffects.isDazed(p)) {
+                end(server,id,true);
+                if (a.storm!=null) SpearCombat.press(p);
+                else if(a.test!=null) CleaverCombat.followSkill(p);
+                else KatanaCombat.followSkill(p);
                 continue;
             }
             if (a.counterStart >= 0) {                       // контратака «Блок‑Тремора»

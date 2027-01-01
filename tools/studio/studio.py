@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 import shutil
+import struct
 import subprocess
 from pathlib import Path
 
@@ -30,6 +31,24 @@ def export(opts):
             raise SystemExit("Use Gradle or --classpath with compiled main, client and mapped dependencies.")
         run(gradle,"-I",HERE/"studio.gradle","studioTake","-PstudioArgs="+json.dumps(list(map(str,args))))
 
+def combat_time(take):
+    # Keep source takes intact. The client and server supply the same 60 Hz frame map.
+    samples = json.loads((OUT/"tempo.json").read_text())
+    assert samples[0] == 0 and samples[-1] == len(take["frames"])-1
+    assert all(a < b for a,b in zip(samples,samples[1:]))
+    path = OUT/"impact.bin"
+    with path.open("rb") as stream:
+        chunks = []
+        for _ in take["frames"]:
+            head = stream.read(4)
+            chunks.append(head + stream.read(64*struct.unpack(">I",head)[0]))
+        assert not stream.read(1)
+    path.write_bytes(b"".join(chunks[i] for i in samples))
+    take["frames"] = [take["frames"][i] for i in samples]
+    take["hits"] = [samples.index(i) for i in take["hits"]]
+    take["score"] = samples
+    (OUT/"take.json").write_text(json.dumps(take))
+
 def mix(take):
     # Dry close perspective. Match Severance and StrengthTest without 3D attenuation.
     h = take["hits"]
@@ -42,8 +61,8 @@ def mix(take):
         folder = "skill/strength_test"
     elif take["skill"]=="storm_wing":
         folder="skill/storm_wing"
-        cues=[(0,"draw",1,.72),(87,"spiral",1,.72),(231,"focus",1,.72)]
-        cues.extend((f,n,1,.72) for f,n in zip(h,("slice","wheel","pierce")))
+        cues=[(0,"draw",1,.68),(87,"spiral",1,.68),(231,"focus",1,.68)]
+        cues.extend((f,n,1,.68) for f,n in zip(h,("slice","wheel","pierce")))
     elif take["skill"]=="spear":
         folder="item/spear"
         gold=take["target"]-.3>=3
@@ -75,6 +94,10 @@ def mix(take):
         pitches = [.86,1.12,.98,1.23,.79,1.01,.89,1.18,1.32,.96]
         assert len(h)==len(names)
         cues += [(f,n,p,1 if n=="split" else .87) for f,n,p in zip(h,names,pitches)]
+    if "score" in take:
+        # Hit-relative cues already use real frames. Retarget the absolute cues.
+        absolute = {"ignite","load","spiral","focus","pass","seat"}
+        cues = [(take["score"].index(f) if n in absolute else f,n,p,v) for f,n,p,v in cues]
     inputs,fx = [],[]
     for i,(frame,name,pitch,volume) in enumerate(cues):
         inputs.extend(["-i",assets/("item/hammer" if name=="grip" and folder!="item/spear" else "item/cleaver" if name=="ignite" else folder)/(name+".ogg")])
@@ -94,6 +117,7 @@ def main():
     parser.add_argument("--side",type=int,choices=(-1,1),default=-1,help="SkillView prefers -1 with equal clearance")
     parser.add_argument("--unarmored",action="store_true")
     parser.add_argument("--classpath")
+    parser.add_argument("--combat",action="store_true",help="Use live weapon tempo in a separate take")
     parser.add_argument("--blender",default="blender")
     parser.add_argument("--render",choices=["Action","Side","Reverse","Overhead"])
     parser.add_argument("--frames",help="Only render selected frame numbers, e.g. 51,90,144")
@@ -106,12 +130,16 @@ def main():
     if opts.moving and opts.skill in ("severance","metal_ring","spear","storm_wing"):
         parser.error("--moving requires --skill strength or space_rift")
     OUT = ROOT/"build/studio"/opts.skill
+    if opts.combat:
+        if opts.skill=="spear":parser.error("Spear basics already use live time")
+        OUT=OUT/"combat"
     if opts.direction!="live":OUT=OUT/"takes"/opts.direction
     if opts.frames and (not opts.render or not all(i.isdecimal() for i in opts.frames.split(","))):
         parser.error("--frames requires --render and comma-separated nonnegative frame numbers")
     OUT.mkdir(parents=True,exist_ok=True)
     export(opts)
     take = json.loads((OUT/"take.json").read_text())
+    if opts.combat:combat_time(take)
     selected = sorted(set(map(int,opts.frames.split(",")))) if opts.frames else []
     if selected and selected[-1]>=len(take["frames"]):
         parser.error(f"Max frame is {len(take['frames'])-1}")

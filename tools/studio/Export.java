@@ -88,6 +88,13 @@ public final class Export {
         return data;
     }
     public static void main(String[] args)throws Exception{
+        var skill=com.lesha_top1972.basedefense.skill.Skill.byId(args[4].equals("strength")?"strength_test":args[4]);
+        if(skill!=null){
+            int[] samples=new int[SUB*com.lesha_top1972.basedefense.skill.WeaponTempo.duration(skill)+1];
+            for(int i=0;i<samples.length;i++)
+                samples[i]=Math.round(SUB*com.lesha_top1972.basedefense.skill.WeaponTempo.score(skill,i/(float)SUB));
+            Files.writeString(Path.of(args[0]).resolveSibling("tempo.json"),new Gson().toJson(samples));
+        }
         if(args[4].equals("storm_wing")){
             SpearStage.storm(Path.of(args[0]),Double.parseDouble(args[1]),Boolean.parseBoolean(args[2]),Integer.parseInt(args[3]),SUB);
             return;

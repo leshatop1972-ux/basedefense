@@ -273,7 +273,7 @@ for j,f in enumerate(take["hits"]):
     if spear: continue
     if ring or strength or j in (0,5):
         launch = (15 if j in (1,2) else 18) if strength else 21 if ring else 3
-        scene.timeline_markers.new(f"Dash {j+1}",frame=63 if take["skill"]=="space_rift" else f-launch)
+        scene.timeline_markers.new(f"Dash {j+1}",frame=(take["score"].index(63) if "score" in take else 63) if take["skill"]=="space_rift" else f-launch)
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from blade_metrics import measure

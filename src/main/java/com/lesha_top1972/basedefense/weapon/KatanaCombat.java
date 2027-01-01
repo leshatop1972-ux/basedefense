@@ -188,6 +188,17 @@ public final class KatanaCombat {
     }
 
     /** Занят особой атакой (сервер). */
+    public static int skillDelay(ServerPlayerEntity player) {
+        int[] last=LAST.get(player.getUuid());
+        if (last==null || !holding(player)) return 0;
+        int next=last[1]==2 ? HITS[2][1]+3 : NEXT_MIN;
+        return Math.max(0,next-(player.getServer().getTicks()-last[0]));
+    }
+
+    public static void followSkill(ServerPlayerEntity player) {
+        swing(player.getServer(),player,0);
+    }
+
     public static boolean canDraw(PlayerEntity p) {
         return holding(p) && !p.isUsingItem() && !busy(p) && !CHARGES.containsKey(p.getUuid())
                 && PENDING.stream().noneMatch(hit -> hit.player.equals(p.getUuid()));

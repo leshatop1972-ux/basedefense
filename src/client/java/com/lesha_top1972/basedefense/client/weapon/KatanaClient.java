@@ -55,7 +55,8 @@ public final class KatanaClient {
     static final class State {
         int clip = -1;
         float start = -1000f;
-        float[] entry;
+        float[] entry,cutEntry,cutExit;
+        float cutSupport,exitTime;
         float returnAt=0, impactAt=-1000, recoilAt=-1000, strength;
         int lastContact=-1;
         float weight, opening, incomingSupport;
@@ -182,9 +183,32 @@ public final class KatanaClient {
         return p != null && KatanaCombat.holding(p);
     }
 
+    public static void beginCut(AbstractClientPlayerEntity p,int elapsed){
+        State s=state(p.getId());
+        float t=now();
+        s.cutEntry=elapsed==0 && s.clip>=0 && s.clip<3 ? pose(s,t) : null;
+        s.cutSupport=s.cutEntry==null?0:KatanaMotion.support(s.clip,t-s.start,s.incomingSupport);
+        s.cutExit=null;
+        cancelChargePose(s);
+    }
+
+    public static void finishCut(AbstractClientPlayerEntity p,float t,boolean rift,boolean local){
+        State s=state(p.getId());
+        s.cutExit=rift?RiftMotion.pose(RiftMotion.frame(t),CutDirection.LIVE):SeveranceMotion.pose(t);
+        s.exitTime=now();
+        if(local && holdingLocal()){
+            comboIdx=-1;
+            drawn=!rift;
+            startSwing(MinecraftClient.getInstance().player,false);
+        }
+    }
+
     private static void begin(State s, int idx, float t) {
         s.incomingSupport=idx==3 ? 1 : Math.max(s.charge,KatanaMotion.support(s.clip,t-s.start,s.incomingSupport));
-        s.entry = pose(s,t);
+        boolean linked=s.cutExit!=null && idx==0 && Math.abs(t-s.exitTime)<=2;
+        s.entry = linked?s.cutExit:pose(s,t);
+        if(linked)s.incomingSupport=1;
+        s.cutExit=null;
         s.recoilAt = -1000;
         s.returnAt = KatanaMotion.returnAt(idx);
         s.impactAt = -1000;
@@ -309,7 +333,9 @@ public final class KatanaClient {
         }
     }
 
-    private static void startSwing(ClientPlayerEntity p) {
+    private static void startSwing(ClientPlayerEntity p) { startSwing(p,true); }
+
+    private static void startSwing(ClientPlayerEntity p,boolean request) {
         long age = ticks - comboStart;
         int idx = comboIdx >= 0 && comboIdx < 2 && age <= KatanaCombat.COMBO_WINDOW ? comboIdx + 1 : 0;
         comboIdx = idx;
@@ -331,6 +357,7 @@ public final class KatanaClient {
         } else {
             startAction("slash" + (idx + 1), 0.05f);
         }
+        if(!request)return;
         PacketByteBuf buf = PacketByteBufs.create();
         buf.writeByte(idx);
         ClientPlayNetworking.send(KatanaCombat.C2S, buf);
@@ -718,12 +745,13 @@ public final class KatanaClient {
         boolean rift=SkillClient.rift(pl.getId());
         if(rift)cut=RiftMotion.frame(cut);
         float[] v=rift?RiftMotion.pose(cut,CutDirection.LIVE):cut>=0?SeveranceMotion.pose(cut):pose(st,now);
+        if(cut>=0 && st.cutEntry!=null) WeaponTransfer.draw(v,st.cutEntry,cut);
         float age=now-st.start;
         boolean grounded=pl.isOnGround() && !pl.hasVehicle() && !pl.isSwimming() && !pl.isFallFlying();
         float delta=MinecraftClient.getInstance().getTickDelta();
         float speed=pl.limbAnimator.getSpeed(delta);
         float plant=grounded?Math.max(st.charge,KatanaMotion.support(st.clip,age,st.incomingSupport))*(1-st.block):0;
-        if(cut>=0) plant=KatanaMotion.smooth(cut/4)*KatanaMotion.smooth(((rift?66:85)-cut)/3);
+        if(cut>=0) plant=(st.cutSupport+(1-st.cutSupport)*KatanaMotion.smooth(cut/4))*KatanaMotion.smooth(((rift?66:85)-cut)/3);
         var step=KatanaMotion.step(cut>=0?v[10]*1.22f:v[10],plant,speed,grounded?v[12]:0,pl.isInSneakingPose());
         float stride=step.angle(),drop=step.drop();
         float ready=st.chargeStart<0?0:KatanaMotion.smooth((now-st.chargeStart-5)/19);

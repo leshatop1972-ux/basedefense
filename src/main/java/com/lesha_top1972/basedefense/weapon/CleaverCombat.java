@@ -218,6 +218,17 @@ public final class CleaverCombat {
         return SPECIALS.containsKey(id) || CHARGES.containsKey(id) || RELOADS.containsKey(id);
     }
 
+    public static int skillDelay(ServerPlayerEntity player) {
+        int[] last=LAST.get(player.getUuid());
+        if (last==null || !holding(player)) return 0;
+        int next=last[1]==2 ? (last[2]==1 ? B_HIT[2] : N_HIT[2])+4 : last[2]==1 ? NEXT_MIN_B : NEXT_MIN_N;
+        return Math.max(0,next-(player.getServer().getTicks()-last[0]));
+    }
+
+    public static void followSkill(ServerPlayerEntity player) {
+        swing(player.getServer(),player,0,false);
+    }
+
     public static boolean canStartSkill(ServerPlayerEntity player) {
         return holding(player) && !busy(player) && PENDING.stream().noneMatch(x -> x.player.equals(player.getUuid()));
     }
