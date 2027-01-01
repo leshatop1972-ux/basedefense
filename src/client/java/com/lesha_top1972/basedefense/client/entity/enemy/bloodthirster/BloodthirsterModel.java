@@ -27,6 +27,12 @@ public class BloodthirsterModel extends BedrockEntityModel<BloodthirsterEntity> 
     private static final Map<String, BedrockAnimations.Clip> C = BedrockAnimations.load("bloodthirster");
     private static final String[] IDLE = {"idle1", "idle2"};
     private static final String[] WALK = {"walk1", "walk2"};
+    private static final String[] WATCH = {"watch1","watch2"};
+    private static final String[] LEFT = {"left1","left2"};
+    private static final String[] RIGHT = {"right1","right2"};
+    private static final String[] BACK = {"back1","back2"};
+    private static final String[][] STEPS = { {}, {"slip_l1","slip_l2"}, {"slip_r1","slip_r2"},
+            {"withdraw1","withdraw2"}, {"press1","press2"} };
     private static final String[] RUN = {"run1", "run2"};
     /** С этого момента смены облика видны мечи и венец (они вырастают в анимации). */
     private static final float SWORDS_APPEAR = 2.0f;
@@ -111,6 +117,8 @@ public class BloodthirsterModel extends BedrockEntityModel<BloodthirsterEntity> 
         int a = entity.clientAction;
         float t = (animationProgress - entity.clientActionAge) / 20f;
         boolean p2 = entity.isPhase2();
+        float delta=clamp01(animationProgress-entity.age);
+        int ph = p2 ? 1 : 0;
 
         // --- атака ---
         String clip = null;
@@ -118,7 +126,7 @@ public class BloodthirsterModel extends BedrockEntityModel<BloodthirsterEntity> 
         float w = 0f;
         CrimsonDance dance = entity.dance();
         if (entity.ritualPose()>0) {
-            clip = entity.ritualPose()==1 ? "offering" : "collapse";
+            clip = "collapse";
             float frames=entity.ritualAge(animationProgress-entity.age);
             ct=Math.min(frames/20,C.get(clip).length());
             w=clamp01(frames/3);
@@ -126,7 +134,12 @@ public class BloodthirsterModel extends BedrockEntityModel<BloodthirsterEntity> 
             clip = dance.clip;
             float frame = entity.danceTick(animationProgress - entity.age);
             ct = frame / 20f;
-            w = Math.min(dance==CrimsonDance.BANQUET ? 1 : clamp01(frame / 4), clamp01((dance.length - frame) / 6));
+            w = Math.min(clamp01(frame / 4), clamp01((dance.length - frame) / 6));
+        } else if (entity.footwork()>0 && entity.footwork()<STEPS.length) {
+            float frame=entity.footworkTick(delta);
+            clip=STEPS[entity.footwork()][ph];
+            ct=frame/20;
+            w=Math.min(clamp01(frame/2),clamp01((14-frame)/3));
         } else {
             clip = switch (a) {
                 case TRANSFORM -> "transform";
@@ -142,23 +155,23 @@ public class BloodthirsterModel extends BedrockEntityModel<BloodthirsterEntity> 
         float free = 1f - w;
 
         // --- покой / шаг / бег (по фазе) ---
-        int ph = p2 ? 1 : 0;
-        float move = clamp01(limbDistance * 2.5f);
-        float run = clamp01((limbDistance - 0.5f) / 0.3f);
-        this.playW(IDLE[ph], animationProgress / 20f, free * (1f - move));
-        double yaw = Math.toRadians(entity.combatYaw(entity.bodyYaw));
-        double dx = entity.getX() - entity.prevX, dz = entity.getZ() - entity.prevZ;
-        double forward = dz * Math.cos(yaw) - dx * Math.sin(yaw);
-        double side = dx * Math.cos(yaw) + dz * Math.sin(yaw);
-        float lateral = clamp01((float)(Math.abs(side) / Math.max(.025, Math.hypot(dx,dz))));
-        float stride = free * move * (1 - lateral);
-        float walkTime = limbAngle * (p2 ? .07f : .06f);
-        float cycle = p2 ? 1.2f : 1.4f;
-        this.playW(WALK[ph], forward < 0 ? cycle - walkTime % cycle : walkTime, stride * (1-run));
-        float sprint = p2 ? .7f : .8f;
-        this.playW(RUN[ph], forward < 0 ? sprint - limbAngle * .035f % sprint : limbAngle * .035f, stride * run);
-        this.playW(side > 0 ? (p2 ? "left2" : "left1") : (p2 ? "right2" : "right1"),
-                limbAngle * .068f, free * move * lateral);
+        float forward=entity.gaitForward(delta), side=entity.gaitSide(delta);
+        float speed=(float)Math.hypot(forward,side);
+        float move=clamp01(speed/.115f);
+        float distance=entity.stride(delta);
+        float watch=entity.readiness(delta);
+        float idle=free*(1-move);
+        this.playW(IDLE[ph],animationProgress/20,idle*(1-watch));
+        this.playW(WATCH[ph],animationProgress/20,idle*watch);
+        float lateral=Math.abs(side)/Math.max(.001f,Math.abs(side)+Math.abs(forward));
+        float straight=free*move*(1-lateral);
+        float run=clamp01((speed-.215f)/.12f);
+        this.playW(side>0 ? LEFT[ph] : RIGHT[ph],distance/1.04f,free*move*lateral);
+        if (forward<0) this.playW(BACK[ph],distance/1.46f,straight);
+        else {
+            this.playW(WALK[ph],distance*(p2?.92f:.96f),straight*(1-run));
+            this.playW(RUN[ph],distance*(p2?.32f:.33f),straight*run);
+        }
         if (clip != null) {
             this.playW(clip, ct, w);
         }
@@ -184,6 +197,12 @@ public class BloodthirsterModel extends BedrockEntityModel<BloodthirsterEntity> 
             bone("fan_right").roll-=.08f*breath;
         }
 
-        HeadLook.apply(this.head, headYaw + entity.bodyYaw - entity.combatYaw(entity.bodyYaw), headPitch, free * 0.7f);
+        // Инерция краёв при смене направления. Знак берём из движения, не из времени мира.
+        float lean=Math.max(-1,Math.min(1,side*3.2f))*free;
+        bone("cloak").roll+=lean*.13f;
+        bone("fan_left").yaw-=lean*.23f;
+        bone("fan_right").yaw-=lean*.23f;
+        float look=net.minecraft.util.math.MathHelper.wrapDegrees(headYaw+entity.bodyYaw-entity.displayYaw(entity.bodyYaw,delta));
+        HeadLook.apply(this.head,look,headPitch,free*.7f);
     }
 }

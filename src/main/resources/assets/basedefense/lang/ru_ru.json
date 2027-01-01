@@ -1,6 +1,9 @@
 {
+  "subtitles.basedefense.crimson.slip": "Кровожад отскакивает",
+  "subtitles.basedefense.crimson.press": "Кровожад бросается вперёд",
+  "subtitles.basedefense.crimson.steel": "Тяжёлый взмах меча",
+  "subtitles.basedefense.crimson.cross": "Клинки скрещиваются",
   "entity.basedefense.blood_knot": "Кровавая нить",
-  "entity.basedefense.blood_knot.feast": "Кровавый пир · %s с · Сердца %s/3",
   "entity.basedefense.blood_knot.thread": "Разорвите нить ударом · %s с",
   "entity.basedefense.blood_knot.clash": "Противостояние · Атакующий навык!",
   "entity.basedefense.blood_knot.frenzy": "Безумие",

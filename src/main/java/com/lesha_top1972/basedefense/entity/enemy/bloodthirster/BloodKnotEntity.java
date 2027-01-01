@@ -22,7 +22,7 @@ public final class BloodKnotEntity extends MobEntity {
     }
 
     public static DefaultAttributeContainer.Builder attributes() {
-        return MobEntity.createMobAttributes().add(EntityAttributes.GENERIC_MAX_HEALTH, 10)
+        return MobEntity.createMobAttributes().add(EntityAttributes.GENERIC_MAX_HEALTH, 1)
                 .add(EntityAttributes.GENERIC_KNOCKBACK_RESISTANCE, 1);
     }
 
@@ -36,12 +36,11 @@ public final class BloodKnotEntity extends MobEntity {
         this.boss = boss;
         dataTracker.set(OWNER, boss.getId());
         dataTracker.set(INDEX, index);
-        if (!heart()) setHealth(1);
+        setHealth(1);
     }
 
     public int ownerId() { return dataTracker.get(OWNER); }
     public int index() { return dataTracker.get(INDEX); }
-    public boolean heart() { return index() < 0; }
     @Override public boolean isPushable() { return false; }
     @Override public void travel(net.minecraft.util.math.Vec3d input) { setVelocity(0,0,0); }
     @Override public void tick() {
@@ -55,10 +54,8 @@ public final class BloodKnotEntity extends MobEntity {
                 || !(source.getAttacker() instanceof PlayerEntity player) || player.isSpectator()
                 || !boss.ritual.owns(this)) return false;
         BloodFx.splash(getWorld(),getX(),getBodyY(.5),getZ(),7,.16);
-        if (heart() && amount < getHealth()) {
-            setHealth(getHealth()-amount);
-            getWorld().sendEntityStatus(this,(byte)2);
-        } else boss.ritual.breakKnot(this);
+        boss.ritual.breakKnot();
+        boss.reactTo(player);
         return true;
     }
 }

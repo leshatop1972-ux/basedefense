@@ -1,4 +1,8 @@
 {
+  "entity.bloodthirster.slip": {"sounds": ["basedefense:entity/bloodthirster/slip"], "subtitle": "subtitles.basedefense.crimson.slip"},
+  "entity.bloodthirster.press": {"sounds": ["basedefense:entity/bloodthirster/press"], "subtitle": "subtitles.basedefense.crimson.press"},
+  "entity.bloodthirster.steel": {"sounds": ["basedefense:entity/bloodthirster/steel"], "subtitle": "subtitles.basedefense.crimson.steel"},
+  "entity.bloodthirster.cross": {"sounds": ["basedefense:entity/bloodthirster/cross"], "subtitle": "subtitles.basedefense.crimson.cross"},
   "entity.bloodthirster.draw": {"sounds": ["basedefense:entity/bloodthirster/draw"], "subtitle": "subtitles.basedefense.crimson.draw"},
   "entity.bloodthirster.whip": {"sounds": ["basedefense:entity/bloodthirster/whip"], "subtitle": "subtitles.basedefense.crimson.whip"},
   "entity.bloodthirster.pierce": {"sounds": ["basedefense:entity/bloodthirster/pierce"], "subtitle": "subtitles.basedefense.crimson.pierce"},

@@ -1371,35 +1371,86 @@ recital("scissors",[(0,armed,"ease"),(9,spread_swords,"out"),(18,wind,"ease"),
                     (22,wind,"ease"),(26,meet,"in"),(29,shear,"out"),(34,shear,"ease"),
                     (42,crossed,"ease"),(54,armed,"ease")])
 
-# Пир: вдох с раскрытым веером, два разнонаправленных оборота и низкий разрыв.
-altar = court(0,-13,1,(-24,-24,-4),(24,-24,-4),58,foot=(-4,22,0),rear=(4,22,0))
+# Срыв атаки встречным навыком.
 fold = court(-16,24,7,(3,-16,-10),(-3,-12,-13),8,bank=-8)
 kneel = court(13,34,13,(-11,5,-13),(6,-7,-8),3,foot=(-5,22,-10),rear=(5,21,11),bank=9)
-recital("banquet",[(0,altar,"ease"),(9,fold,"in"),(15,coil,"out"),(20,high,"in"),
-                   (26,low,"out"),(33,hold,"ease"),(39,rake,"in"),(45,recover,"out"),
-                   (52,open_hand,"ease"),(61,altar,"ease"),(66,high,"in"),(73,pin,"out"),
-                   (78,kneel,"ease"),(92,rest,"ease")],[(13,26,-1),(32,45,1),(61,75,-1)])
-recital("offering",[(0,rest,"ease"),(8,fold,"ease"),(19,altar,"out"),(27,altar,"ease")])
 recital("collapse",[(0,fold,"ease"),(4,backhand,"out"),(11,kneel,"in"),(17,kneel,"ease")])
 
-def lateral(t, direction, phase):
-    w = math.tau*t
-    p = P(UPRIGHT if phase==2 else HUNCH)
-    for i, key in enumerate(("rf","lf")):
-        a = w+i*math.pi
-        x = (-4 if i==0 else 4) + 3*direction*math.cos(a)
-        p[key] = (x,22-3*max(0,math.sin(a)),(-2 if i==0 else 2))
-    p["body_pos"] = (direction*1.1*math.sin(w),p["body_pos"][1]+1+.65*math.cos(2*w),0)
-    p["torso"] = (p["torso"][0],9*math.sin(w),direction*6)
-    p["head"] = (p["head"][0],-8*math.sin(w),-direction*4)
-    p["flow"] = w
-    p["ribbon"] = 7+4*math.cos(w)
+# Боевая стойка, отход и короткие перестроения. Стопы — в координатах
+# модели, клинки — по мировому направлению. У второй фазы ниже левый клинок.
+def guard_pose(phase):
+    if phase == 1:
+        return P(HUNCH,body_pos=(0,4.7,0),body=(8,9,0),torso=(23,12,-5),head=(-28,-18,4),
+                 rf=(-4.8,22,4),lf=(4.8,22,-4),rh=(-12,4,-9),lh=(10,-6,-17),
+                 lcurl=12,rcurl=37,spread=9)
+    return P(UPRIGHT,body_pos=(0,2,0),body=(2,9,0),torso=(2,7,-4),head=(-3,-14,2),
+             rf=(-4,22,4),lf=(4,22,-4),rh=(-10,-6,-9),lh=(9,1,-11),
+             rdir=(-.34,-.88,-.5),ldir=(.56,.16,-1),spread=13)
+
+def watch(t,phase):
+    w=math.pi*t
+    p=guard_pose(phase)
+    p["body_pos"]=(.42*math.sin(w),p["body_pos"][1]+.55*math.sin(w),0)
+    p["head"]=add(p["head"],(2*math.cos(w),3*math.sin(w+.6),0))
+    p["rh"]=add(p["rh"],(0,.82*math.cos(w),.65*math.sin(w)))
+    p["lh"]=add(p["lh"],(0,-.52*math.cos(w),1.2*math.sin(w-.5)))
+    p["flow"]=w
     return resolve(p)
 
-for ph in (1,2):
-    for d, prefix in ((-1,"right"),(1,"left")):
-        name = prefix+str(ph)
-        animations[name] = B(name,lambda t: lateral(t,d,ph),1,30,True,A_BONES)
+def circle(t,phase,d):
+    w=math.tau*t
+    p=guard_pose(phase)
+    # Движение внешней стопы начинается раньше переноса таза. Ноль — отход.
+    for sign,key,toe in ((-1,"rf","toe_r"),(1,"lf","toe_l")):
+        a=w if sign==(d or -1) else w+math.pi
+        lift=max(0,math.sin(a))
+        sweep=-math.cos(a)
+        p[key]=(sign*5+d*3.1*sweep,22-3.7*lift,-sign*3.1+(4.5*sweep if not d else -.8*lift))
+        p[toe]=(-13 if d else 16)*lift
+    p["body_pos"]=(1.15*(d or -1)*math.sin(w-.6),p["body_pos"][1]+.7*math.cos(2*w),1.1*(not d))
+    p["body"]=add(p["body"],(0,7*math.sin(w),-4*d))
+    p["torso"]=add(p["torso"],(-5 if not d else 1,-11*math.sin(w),-3*d))
+    p["head"]=add(p["head"],(4 if not d else 0,4*math.sin(w),5*d))
+    p["rh"]=add(p["rh"],(2*d,1.7*math.cos(w),2.1*math.sin(w)))
+    p["lh"]=add(p["lh"],(-d,-1.2*math.cos(w),-1.6*math.sin(w)))
+    p["flow"]=w
+    p["ribbon"]=12+6*math.cos(w-.4)
+    return resolve(p)
+
+def footwork(t,phase,d):
+    base=guard_pose(phase)
+    # d = ±1 — срыв в сторону, 0 — отскок назад, 2 — разгон вперёд.
+    side=d if abs(d)==1 else 0
+    f=1 if d==2 else 0 if side else -1
+    lead=side or f
+    load=P(base,body_pos=(-side*2,7,1),torso=(21 if phase==2 else 38,lead*23,lead*9),
+           head=(-19 if phase==2 else -37,-lead*20,-lead*6),rh=(-9,-5,-11),lh=(6,-9,-15),spread=4)
+    fly=P(base,body_pos=(side*2,2,-f*2),body=(8*f,-lead*15,-side*10),
+          torso=(base["torso"][0]+f*10,lead*6,-side*9),head=(base["head"][0]-f*14,lead*11,side*14),
+          rh=(-19,-9,4),lh=(15,-14,-13),ribbon=37,spread=36,
+          rdir=(-.93,.11,.5),ldir=(.66,-.3,-1))
+    land=P(base,body_pos=(side*1.1,8,-f*1.4),body=(8,lead*6,-side*7),
+           torso=(base["torso"][0]+13,-lead*19,side*3),head=(base["head"][0]-16,lead*15,side*3),
+           rh=(-14,1,-8),lh=(12,-11,-10),spread=24,ribbon=26)
+    for sign,key in ((-1,"rf"),(1,"lf")):
+        front=sign==lead
+        fly[key]=(sign*(9 if side else 5),17 if front else 20,
+                  (-sign*3 if side else (-f*9 if front else f*8)))
+        land[key]=(sign*(7 if side else 5),22 if front else 20,
+                   (-sign*3 if side else (-f*7 if front else f*6)))
+    p=keyed([(0,base,"ease"),(3,load,"ease"),(6,fly,"out"),(9,land,"in"),(14,base,"ease")],20*t)
+    p["flow"]=t*8
+    return resolve(p)
+
+for phase in (1,2):
+    def motion(prefix,fn,duration,loop):
+        name=prefix+str(phase)
+        animations[name]=B(name,fn,duration,40 if loop else 60,loop,A_BONES)
+    motion("watch",lambda t:watch(t,phase),2,True)
+    for d,prefix in ((-1,"right"),(1,"left"),(0,"back")):
+        motion(prefix,lambda t:circle(t,phase,d),1,True)
+    for d,prefix in ((-1,"slip_r"),(1,"slip_l"),(0,"withdraw"),(2,"press")):
+        motion(prefix,lambda t:footwork(t,phase,d),.7,False)
 
 animations = {"animation.%s.%s" % (NAME, k): v for k, v in animations.items()}
 

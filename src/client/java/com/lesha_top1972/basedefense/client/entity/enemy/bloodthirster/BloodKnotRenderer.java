@@ -6,7 +6,6 @@ import net.minecraft.client.render.entity.*;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.math.RotationAxis;
 
 public final class BloodKnotRenderer extends EntityRenderer<BloodKnotEntity> {
     private static final Identifier WHITE = new Identifier("minecraft","textures/misc/white.png");
@@ -46,12 +45,12 @@ public final class BloodKnotRenderer extends EntityRenderer<BloodKnotEntity> {
         stack.push();
         stack.translate(0,.475,0);
         var mesh=new CrimsonRibbon.Mesh(stack.peek().getPositionMatrix(),buffers.getBuffer(CrimsonRibbon.LAYER));
-        if (e.index()<=0) {
+        if (e.index()==0) {
             Vec3d end=b.getLerpedPos(delta).subtract(e.getLerpedPos(delta)).add(0,1.975,0);
             Vec3d axis=end.normalize();
             Vec3d side=axis.crossProduct(new Vec3d(0,1,0)).normalize();
             Vec3d up=axis.crossProduct(side);
-            double radius=e.heart()?.026:.075;
+            double radius=.075;
             Vec3d last=Vec3d.ZERO;
             for (int i=1;i<=36;i++) {
                 double u=i/36.0;
@@ -63,11 +62,7 @@ public final class BloodKnotRenderer extends EntityRenderer<BloodKnotEntity> {
                 last=next;
             }
         }
-        if (e.heart()) {
-            stack.multiply(dispatcher.getRotation());
-            stack.multiply(RotationAxis.POSITIVE_Y.rotation((float)Math.sin(t*.1)*.48f));
-            heart(stack,buffers,t,1.06f,e.getHealth()/10f);
-        } else {
+        {
             stack.multiply(dispatcher.getRotation());
             double r=.11+.022*Math.sin(t*.42-e.index());
             mesh.quad(new Vec3d(-r,0,0),new Vec3d(0,r*1.6,0),new Vec3d(r,0,0),new Vec3d(0,-r*1.6,0),0xff425b,236);

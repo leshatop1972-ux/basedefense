@@ -23,11 +23,7 @@ public enum CrimsonDance {
             new Cut(39, 46, 42, -54, 14, 10, .9, false)),
     SCISSORS("scissors", 54, 15, 28,
             new Cut(23, 29, -83, 61, 5.6, 19, 1, false),
-            new Cut(23, 29, 83, -61, 5.6, 19, 1, false)),
-    BANQUET("banquet",92,10,38,
-            new Cut(16,26,-150,210,8,9,.18,false),
-            new Cut(35,45,210,-150,10,12,.2,false),
-            new Cut(64,75,-170,190,12,18,1.45,false));
+            new Cut(23, 29, 83, -61, 5.6, 19, 1, false));
 
     public boolean clashAt(int tick) {
         int hit = switch(this) {

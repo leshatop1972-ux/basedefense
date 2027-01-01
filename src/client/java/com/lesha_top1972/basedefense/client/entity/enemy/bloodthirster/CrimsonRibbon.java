@@ -28,24 +28,79 @@ final class CrimsonRibbon extends FeatureRenderer<BloodthirsterEntity, Bloodthir
         if (move == null || !entity.isAlive()) return;
         double t = entity.danceTick(delta);
         if (t >= move.length) return;
-        BloodthirsterModel model = getContextModel();
-        MatrixStack hand = new MatrixStack();
-        for (ModelPart part : model.handChain(0)) part.rotate(hand);
-        var track = model.weaponTrack(0);
-        hand.translate(track.handX / 16f, track.handY / 16f, track.handZ / 16f);
-        var p = hand.peek().getPositionMatrix().getTranslation(new Vector3f());
         float scale = BloodthirsterEntity.MODEL_SCALE;
-        Vec3d grip = new Vec3d(p.x * scale, (1.501-p.y)*scale, p.z * scale);
+        boolean swords = move==CLEAVE || move==SCISSORS;
+        boolean drawing = false;
         stack.push();
         stack.translate(0,1.501,0);
         stack.scale(1/scale,-1/scale,1/scale);
         Mesh mesh = new Mesh(stack.peek().getPositionMatrix(), buffers.getBuffer(LAYER));
         for (Cut cut : move.cuts) {
             if (t >= cut.start()-11 && t < cut.start()) mesh.warning(cut, t);
-            if (t >= cut.start()-1 && t < cut.end()+6) mesh.trail(move, cut, t);
+            if (swords) drawing |= t>=cut.start()-2 && t<=cut.end()+1;
+            else if (t >= cut.start()-1 && t < cut.end()+6) mesh.trail(move, cut, t);
         }
-        if (move != CLEAVE && move != SCISSORS) mesh.chain(grip, move, t);
+        if (swords) {
+            blade(mesh,entity,0,t,delta,drawing);
+            blade(mesh,entity,1,t,delta,drawing);
+        } else mesh.chain(grip(getContextModel(),0),move,t);
         stack.pop();
+    }
+
+    // Снимки хранятся в координатах мира. Отдельная история для каждого босса и каждой руки.
+    private record Edge(double tick, Vec3d base, Vec3d tip) {}
+    private record Pair(java.util.ArrayDeque<Edge> right, java.util.ArrayDeque<Edge> left) {
+        Pair() { this(new java.util.ArrayDeque<>(), new java.util.ArrayDeque<>()); }
+    }
+    private final java.util.Map<BloodthirsterEntity,Pair> trails = new java.util.WeakHashMap<>();
+
+    private static Vec3d grip(BloodthirsterModel model, int slot) {
+        MatrixStack hand = new MatrixStack();
+        for (ModelPart part : model.handChain(slot)) part.rotate(hand);
+        var track = model.weaponTrack(slot);
+        hand.translate(track.handX / 16f, track.handY / 16f, track.handZ / 16f);
+        var p = hand.peek().getPositionMatrix().getTranslation(new Vector3f());
+        return new Vec3d(p.x,1.501-p.y,p.z).multiply(BloodthirsterEntity.MODEL_SCALE);
+    }
+
+    // Преобразование между локальными осями модели и миром симметрично.
+    private static Vec3d axes(Vec3d v, double cos, double sin) {
+        return new Vec3d(v.x*cos+v.z*sin,v.y,v.x*sin-v.z*cos);
+    }
+
+    private void blade(Mesh mesh, BloodthirsterEntity boss, int slot, double t, float delta, boolean drawing) {
+        var pair=trails.computeIfAbsent(boss,key->new Pair());
+        var samples=slot==0 ? pair.right : pair.left;
+        var model=getContextModel();
+        double yaw=Math.toRadians(boss.combatYaw(boss.bodyYaw));
+        double cos=Math.cos(yaw), sin=Math.sin(yaw);
+        Vec3d origin=boss.getLerpedPos(delta);
+        Vec3d start=origin.add(axes(grip(model,slot),cos,sin));
+        float length=34.4f/16*BloodthirsterEntity.MODEL_SCALE*model.weaponScale(slot);
+        var point=new Vector3f(0,0,-length).rotate(model.weaponRotation(slot));
+        Vec3d end=start.add(axes(new Vec3d(point.x,-point.y,point.z),cos,sin));
+        Edge newest=samples.peekLast();
+        if (newest!=null && (t<newest.tick || t-newest.tick>2 || newest.base.squaredDistanceTo(start)>16)) {
+            samples.clear();
+            newest=null;
+        }
+        if (drawing && (newest==null || t-newest.tick>=.09)) samples.addLast(new Edge(t,start,end));
+        while (!samples.isEmpty() && (t-samples.peekFirst().tick>3.6 || samples.size()>40)) samples.removeFirst();
+        Vec3d oldBase=null, oldTip=null;
+        for (Edge e:samples) {
+            Vec3d base=axes(e.base.subtract(origin),cos,sin);
+            Vec3d tip=axes(e.tip.subtract(origin),cos,sin);
+            if (oldTip!=null && oldTip.squaredDistanceTo(tip)>.0001) {
+                double life=1-(t-e.tick)/3.6;
+                int a=(int)(220*life*life);
+                mesh.quad(oldBase.lerp(oldTip,.32),base.lerp(tip,.32),tip,oldTip,WINE,a/2);
+                mesh.quad(oldBase.lerp(oldTip,.72),base.lerp(tip,.72),tip,oldTip,RED,a);
+                mesh.quad(oldBase.lerp(oldTip,.976),base.lerp(tip,.976),tip,oldTip,EDGE,a);
+                mesh.quad(oldBase.lerp(oldTip,.58),base.lerp(tip,.58),base.lerp(tip,.6),oldBase.lerp(oldTip,.6),RED,a);
+            }
+            oldBase=base;
+            oldTip=tip;
+        }
     }
 
     private static double smooth(double u) {
@@ -59,12 +114,10 @@ final class CrimsonRibbon extends FeatureRenderer<BloodthirsterEntity, Bloodthir
     }
 
     private static double height(CrimsonDance move, Cut cut, double u) {
-        if (move == SCISSORS) return cut.from() < 0 ? 2.76-2.35*u : .44+2.35*u;
         if (move == FLOURISH && !cut.line()) return 2.25-1.66*u;
         if (move == RETURN) return .48;
-        if (move == CLEAVE) return 3.45 - 3.15*u;
         if (cut.line()) return move == NEEDLE && cut.start() < 22 ? .56 : 1.22;
-        if (move == REVEL || move == BANQUET) return 1.35 + .72*Math.sin(Math.PI*2*u);
+        if (move == REVEL) return 1.35 + .72*Math.sin(Math.PI*2*u);
         return cut.from() < 0 ? 1.64-u : 2.9-2.1*u;
     }
 
@@ -113,7 +166,7 @@ final class CrimsonRibbon extends FeatureRenderer<BloodthirsterEntity, Bloodthir
                 strip(start,end,UP.multiply(.04),EDGE,(int)(255*life));
                 return;
             }
-            double tail = Math.max(0,u-(move == REVEL || move == BANQUET ? .51 : .8)*life);
+            double tail = Math.max(0,u-(move == REVEL ? .51 : .8)*life);
             for (int i=0;i<38;i++) {
                 double f = i/38.0;
                 double v = tail + f*(u-tail), w = v+(u-tail)/38;
@@ -146,10 +199,12 @@ final class CrimsonRibbon extends FeatureRenderer<BloodthirsterEntity, Bloodthir
             if (carry > 0) taut = 1;
             double u = Math.max(0,Math.min(1,(t-active.start()+1)/(active.end()-active.start()+1)));
             Vec3d last = grip;
+            double twist = .39*Math.sin(t*.27);
             for (int i=1;i<=48;i++) {
-                double f = i/48.0, phase = f*5.5;
+                double f = i/48.0, phase = f*(5.5+twist);
                 Vec3d loop = new Vec3d(-3.45*Math.sin(phase),1.3*(1-Math.cos(phase))+f*1.8,
                         -2.6*(1-Math.cos(phase))+.44*Math.sin(t*.31+phase));
+                loop=loop.rotateZ((float)(twist*.5+f*.23*Math.sin(t*.35-f*4)));
                 double angle = active.angle(t-(1-f)*1.4);
                 Vec3d tip = polar(angle,active.reach(),height(move,active,u));
                 if (carry > 0) tip = polar(42*carry,16-2*carry,1.22+1.03*carry);
@@ -164,7 +219,7 @@ final class CrimsonRibbon extends FeatureRenderer<BloodthirsterEntity, Bloodthir
                 if (i%3==0) {
                     double roll = t*.24+i*.38;
                     Vec3d wing = normal.multiply(Math.cos(roll)).add(across.multiply(Math.sin(roll))).multiply(.43*size);
-                    for (int sign : new int[]{-1,1}) {
+                    for (int sign=-1;sign<=1;sign+=2) {
                         Vec3d root = next.add(wing.multiply(.12*sign));
                         Vec3d crown = next.add(wing.multiply(sign));
                         Vec3d point = next.add(wing.multiply(.66*sign));

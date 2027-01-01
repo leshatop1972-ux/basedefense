@@ -48,7 +48,7 @@ public class BloodthirsterRenderer extends MobEntityRenderer<BloodthirsterEntity
 
     @Override
     protected void setupTransforms(BloodthirsterEntity entity, MatrixStack matrices, float age, float yaw, float delta) {
-        super.setupTransforms(entity, matrices, age, entity.combatYaw(yaw), delta);
+        super.setupTransforms(entity, matrices, age, entity.displayYaw(yaw,delta), delta);
     }
 
     @Override

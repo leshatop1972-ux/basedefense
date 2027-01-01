@@ -1,6 +1,9 @@
 {
+  "subtitles.basedefense.crimson.slip": "Bloodthirster sidesteps",
+  "subtitles.basedefense.crimson.press": "Bloodthirster rushes forward",
+  "subtitles.basedefense.crimson.steel": "Heavy sword swings",
+  "subtitles.basedefense.crimson.cross": "Blades cross",
   "entity.basedefense.blood_knot": "Blood thread",
-  "entity.basedefense.blood_knot.feast": "Blood feast · %s s · Hearts %s/3",
   "entity.basedefense.blood_knot.thread": "Strike the thread · %s s",
   "entity.basedefense.blood_knot.clash": "Clash · Use an attack skill!",
   "entity.basedefense.blood_knot.frenzy": "Frenzy",

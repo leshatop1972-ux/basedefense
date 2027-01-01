@@ -91,6 +91,15 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
     public static final int EGGS_CD = 2400;
 
     // Точка начала остаётся доступной и тем, кто вошёл в радиус видимости в середине серии.
+    private static final TrackedData<Long> FOOTWORK =
+            DataTracker.registerData(BloodthirsterEntity.class, TrackedDataHandlerRegistry.LONG);
+
+    public int footwork() { return (int)(dataTracker.get(FOOTWORK)&255); }
+    public float footworkTick(float delta) {
+        return Math.max(0,getWorld().getTime()-(dataTracker.get(FOOTWORK)>>>8)+delta);
+    }
+    public boolean watching() { return dataTracker.get(FACING)!=Float.MAX_VALUE; }
+
     private static final TrackedData<Long> DANCE =
             DataTracker.registerData(BloodthirsterEntity.class, TrackedDataHandlerRegistry.LONG);
     private static final TrackedData<Float> FACING =
@@ -155,7 +164,7 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
         ritualPose(-contact);
         Vec3d hit = getPos().add(0,1.9,0).lerp(player.getEyePos(),.35);
         ((ServerWorld)getWorld()).spawnParticles(ParticleTypes.ELECTRIC_SPARK,hit.x,hit.y,hit.z,32,.28,.22,.28,.32);
-        sound(SoundEvents.ITEM_SHIELD_BLOCK,1.1f,1.38f);
+        sound(ModSounds.CRIMSON_CROSS,1.15f,.83f);
     }
 
     private final ServerBossBar bossBar = new ServerBossBar(this.getDisplayName(), BossBar.Color.RED,
@@ -168,6 +177,40 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
     /** Только клиент: текущее действие и когда началось. */
     public int clientAction = NONE;
     public int clientActionAge;
+
+    // Поза зависит от пройденного пути этой сущности. Модель рендера общая для всех боссов.
+    private float oldPath, path, oldForward, forwardSpeed, oldSide, sideSpeed, oldAlert, alert;
+    private float oldFacing=Float.MAX_VALUE, lastFacing=Float.MAX_VALUE;
+    public float stride(float delta) { return MathHelper.lerp(delta,oldPath,path); }
+    public float gaitForward(float delta) { return MathHelper.lerp(delta,oldForward,forwardSpeed); }
+    public float gaitSide(float delta) { return MathHelper.lerp(delta,oldSide,sideSpeed); }
+    public float readiness(float delta) { return MathHelper.lerp(delta,oldAlert,alert); }
+    public float displayYaw(float yaw,float delta) {
+        if (!watching() || oldFacing==Float.MAX_VALUE || dance()!=null) return combatYaw(yaw);
+        return MathHelper.lerpAngleDegrees(delta,oldFacing,danceYaw());
+    }
+
+    @Override public void tick() {
+        super.tick();
+        if (!getWorld().isClient) return;
+        oldFacing=lastFacing;
+        lastFacing=danceYaw();
+        oldPath=path;
+        oldForward=forwardSpeed;
+        oldSide=sideSpeed;
+        oldAlert=alert;
+        alert=MathHelper.clamp(alert+(watching()?.23f:-.17f),0,1);
+        double dx=getX()-prevX, dz=getZ()-prevZ;
+        double distance=Math.hypot(dx,dz);
+        if (distance>1.5) {
+            forwardSpeed=sideSpeed=oldForward=oldSide=0;
+            return;
+        }
+        path+=(float)distance;
+        double yaw=Math.toRadians(combatYaw(bodyYaw));
+        forwardSpeed=MathHelper.lerp(.48f,oldForward,(float)(dz*Math.cos(yaw)-dx*Math.sin(yaw)));
+        sideSpeed=MathHelper.lerp(.48f,oldSide,(float)(dx*Math.cos(yaw)+dz*Math.sin(yaw)));
+    }
 
     public BloodthirsterEntity(EntityType<? extends HostileEntity> type, World world) {
         super(type, world);
@@ -194,6 +237,7 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
         dataTracker.startTracking(POSE_START,0L);
         dataTracker.startTracking(FRENZY,false);
         dataTracker.startTracking(CLASH,false);
+        dataTracker.startTracking(FOOTWORK, 0L);
         dataTracker.startTracking(DANCE, 0L);
         dataTracker.startTracking(FACING, Float.MAX_VALUE);
     }
@@ -330,7 +374,10 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
             return false;
         }
         boolean hurt = super.damage(source, amount);
-        if (hurt && isAlive() && !getWorld().isClient) ritual.observe();
+        if (hurt && isAlive() && !getWorld().isClient) {
+            ritual.observe();
+            if (source.getAttacker() instanceof PlayerEntity player) reactTo(player);
+        }
         if (hurt && amount >= 2f) {
             BloodFx.splash(this.getWorld(), this.getX(), this.getBodyY(0.6), this.getZ(), 6, 0.4);
         }
@@ -459,6 +506,13 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
     Vec3d forward() {
         float yaw = this.getYaw() * MathHelper.RADIANS_PER_DEGREE;
         return new Vec3d(-MathHelper.sin(yaw), 0, MathHelper.cos(yaw));
+    }
+
+    void reactTo(PlayerEntity player) {
+        if (combat != null && !player.isCreative() && !player.isSpectator()) {
+            combat.threat = player;
+            combat.threatAge = 45;
+        }
     }
 
     void faceTarget(LivingEntity target) {
@@ -721,11 +775,15 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
         private int tick;
         private int cooldown = 40;
         private int lastAction = NONE;
+        private final BloodTactics tactics = new BloodTactics();
+        private int pause, stepCd, stepAge, moveAge, focusCd, threatAge;
+        private PlayerEntity threat;
+        private boolean hit, tryStep;
+        private LivingEntity committed;
         private int pathDelay;
         private int side = 1;
         private int revelCd;
         private int flourishCd;
-        private int feastStrength;
         private int chain;
         private boolean canClash() {
             CrimsonDance move = CrimsonDance.of(action);
@@ -764,11 +822,18 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
         @Override
         public void start() {
             this.boss.setAttacking(true);
+            side = boss.random.nextBoolean() ? 1 : -1;
+            tryStep = true;
+            moveAge = 0;
         }
 
         @Override
         public void stop() {
             boss.ritual.close();
+            committed = null;
+            threat = null;
+            pause = chain = threatAge = stepCd = 0;
+            boss.dataTracker.set(FOOTWORK,0L);
             boss.ritualPose(0);
             boss.dataTracker.set(CLASH,false);
             this.boss.setAttacking(false);
@@ -784,6 +849,9 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
 
         private void begin(int a) {
             this.action = a;
+            committed = boss.getTarget();
+            hit = false;
+            boss.dataTracker.set(FOOTWORK,0L);
             this.tick = 0;
             this.hitIds.clear();
             this.boss.getNavigation().stop();
@@ -793,15 +861,29 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
         private void finish(int cooldownTicks) {
             boss.dataTracker.set(CLASH,false);
             this.boss.dataTracker.set(DANCE, 0L);
-            this.boss.dataTracker.set(FACING, Float.MAX_VALUE);
-            this.side = this.boss.random.nextBoolean() ? 1 : -1;
+            if (action == TRANSFORM || action == EGGS || action == SUMMON) boss.dataTracker.set(FACING, Float.MAX_VALUE);
+            CrimsonDance move = CrimsonDance.of(action);
+            if (move != null) tactics.remember(move,hit);
+            if (boss.random.nextInt(3)!=0) side = -side;
+            committed = null;
+            pause = 0;
+            moveAge = 0;
+            tryStep = cooldownTicks > 0;
+            if (cooldownTicks == 0) chain = 0;
             this.lastAction = this.action;
             this.action = NONE;
             this.cooldown = cooldownTicks;
-            if (boss.frenzy() && cooldownTicks > 0 && CrimsonDance.of(lastAction)!=null && lastAction!=BANQUET.id()) {
+            if (boss.frenzy() && cooldownTicks > 0 && move!=null) {
                 if (chain == 0) chain = 2 + boss.random.nextInt(2);
                 --chain;
                 cooldown = chain == 0 ? 14 : 3;
+            } else if (move != null && cooldownTicks > 0) {
+                // На промахе есть честное окно для ответа. Успешный контакт ведёт в новую позицию.
+                if (!hit) {
+                    pause = move==CLEAVE || move==REVEL || move==SCISSORS ? 10 : 5;
+                    if (pause==10) cooldown += 4;
+                } else cooldown = Math.max(15,cooldownTicks-5);
+                cooldown += boss.random.nextInt(5)-2;
             }
         }
 
@@ -814,18 +896,18 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
             if (!b.frenzy() && b.isPhase2() && summonCd <= 0 && dist < 22 && b.countNearby(BloodlingEntity.class, 32) < 4) {
                 options.add(new int[]{SUMMON, 25});
             }
-            if (flourishCd == 0 && dist > 6 && dist < 16) {
-                options.add(new int[]{FLOURISH.id(), dist > 10 ? 65 : 29});
+            boolean group = b.getWorld().getPlayers().stream()
+                    .filter(p -> valid(p) && p.squaredDistanceTo(b)<81 && b.canSee(p)).limit(2).count() > 1;
+            int attacks = 0;
+            for (CrimsonDance move : CrimsonDance.values()) {
+                if ((move == FLOURISH && flourishCd>0) || (move == REVEL && revelCd>0)) continue;
+                int weight = tactics.weight(move,dist,b.isPhase2(),group);
+                if (weight>0) {
+                    options.add(new int[]{move.id(),weight});
+                    attacks++;
+                }
             }
-            if (dist < 8.3) options.add(new int[]{LASH.id(), 38});
-            if (dist > 3 && dist < 11) options.add(new int[]{NEEDLE.id(), 34});
-            if (dist < 5.3) options.add(new int[]{RETURN.id(), 29});
-            if (dist > 3 && dist < 7) options.add(new int[]{FLANK.id(), 32});
-            if (b.isPhase2()) {
-                if (dist < 5.6) options.add(new int[]{SCISSORS.id(), 42});
-                if (dist < 6.5) options.add(new int[]{CLEAVE.id(), 46});
-                if (dist < 9 && revelCd == 0) options.add(new int[]{REVEL.id(), 73});
-            }
+            if (attacks>1) options.removeIf(o -> o[0]==lastAction);
             int total = 0;
             for (int[] o : options) {
                 if (o[0] == this.lastAction) {
@@ -859,36 +941,54 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
             BloodthirsterEntity b = this.boss;
             LivingEntity target = b.getTarget();
             boolean hasTarget = valid(target);
+            if (stepCd>0) stepCd--;
+            if (focusCd>0) focusCd--;
+            if (threatAge>0 && --threatAge==0) threat=null;
+            if (hasTarget) tactics.observe(target.getId(),target.getX(),target.getZ(),
+                    target.getX()-b.getX(),target.getZ()-b.getZ());
             if (b.ritual.busy()) {
-                int power = b.ritual.tick();
-                if (power>0) {
-                    feastStrength = power;
-                    if (hasTarget) b.faceTarget(target);
-                    begin(BANQUET.id());
-                }
+                b.ritual.tick();
                 return;
             }
             if (b.frenzy() && (action == SUMMON || action == EGGS)) finish(0);
             if (this.action != NONE) {
                 this.tick++;
-                this.runAction(hasTarget ? target : null);
+                LivingEntity fixed = CrimsonDance.of(action)!=null ? committed : target;
+                this.runAction(valid(fixed) && fixed.getWorld()==b.getWorld() ? fixed : null);
                 return;
             }
             if (!hasTarget) {
                 return;
             }
+            // Меняем фокус только между приёмами. В кооперативе можно отвлечь босса ударом с фланга.
+            if (b.footwork()==0 && focusCd==0 && threat!=null && threat!=target && valid(threat)
+                    && threat.getWorld()==b.getWorld() && threat.squaredDistanceTo(b)<100 && b.canSee(threat)
+                    && (b.squaredDistanceTo(target)>49 || Math.abs(b.rel(threat)[0])>58)) {
+                target = threat;
+                b.setTarget(target);
+                focusCd = 75;
+                cooldown = Math.max(cooldown,12);
+                side = b.rel(target)[0] > 0 ? 1 : -1;
+                chain = 0;
+            }
             double dist = b.distanceTo(target);
             b.getLookControl().lookAt(target, 30.0f, 30.0f);
 
-            if (b.ritual.pending() && (b.isPhase2() || !b.ritual.firstDone())) {
-                cooldown = 0;
-                b.ritual.start();
-                return;
-            }
-            if (!b.isPhase2() && (b.getHealth() <= PHASE2_HEALTH || b.ritual.pending())) {
+            if (!b.isPhase2() && b.getHealth() <= PHASE2_HEALTH) {
                 b.faceTarget(target);
                 b.transforming = true;
                 this.begin(TRANSFORM);
+                return;
+            }
+            if (pause>0) {
+                pause--;
+                cooldown = Math.max(0,cooldown-1);
+                brake();
+                return;
+            }
+            if (b.footwork()!=0) {
+                maneuver(target,dist);
+                cooldown = Math.max(0,cooldown-1);
                 return;
             }
             if (this.cooldown > 0) {
@@ -900,6 +1000,12 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
                 this.chase(target, dist);
                 return;
             }
+            if (Math.abs(b.rel(target)[0])>16) {
+                b.getNavigation().stop();
+                turn(target,17);
+                brake();
+                return;
+            }
             int a = this.pick(dist);
             if (a == NONE) {
                 this.chase(target, dist);
@@ -909,23 +1015,81 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
             this.begin(a);
         }
 
+        private void turn(LivingEntity target, float limit) {
+            if (boss.watching()) boss.setYaw(boss.danceYaw());
+            float angle = (float)boss.rel(target)[0];
+            float yaw = boss.getYaw()-MathHelper.clamp(angle,-limit,limit);
+            boss.setYaw(yaw);
+            boss.setBodyYaw(yaw);
+            boss.setHeadYaw(yaw);
+            boss.dataTracker.set(FACING,yaw);
+        }
+
+        private void maneuver(LivingEntity target,double dist) {
+            int kind = boss.footwork();
+            int age = ++stepAge;
+            if (age >= 14) {
+                boss.dataTracker.set(FOOTWORK,0L);
+                brake();
+                return;
+            }
+            if (age<4 || age>9) turn(target,12);
+            else {
+                boss.setYaw(boss.danceYaw());
+                boss.setBodyYaw(boss.danceYaw());
+            }
+            double speed = BloodTactics.speed(age);
+            double forward = switch(kind) {
+                case BloodTactics.BACK -> -.83*speed;
+                case BloodTactics.PRESS -> dist>3.7 ? speed : 0;
+                default -> (dist<4 ? -.29 : .25)*speed;
+            };
+            double left = kind==BloodTactics.RIGHT ? -speed : kind==BloodTactics.LEFT ? speed : 0;
+            if (speed==0 || !step(forward,left)) brake();
+            else if (age==5) {
+                boss.groundDust(-.2,.36,9);
+                boss.sound(kind==BloodTactics.PRESS ? ModSounds.CRIMSON_PRESS : ModSounds.CRIMSON_SLIP,.88f,1f);
+            }
+        }
+
         private void chase(LivingEntity target, double dist) {
-            BloodthirsterEntity b = this.boss;
-            if (dist > 8.5 || !b.getVisibilityCache().canSee(target)) {
-                b.dataTracker.set(FACING, Float.MAX_VALUE);
-                if (--this.pathDelay <= 0) {
-                    this.pathDelay = 8;
+            BloodthirsterEntity b = boss;
+            boolean visible = b.getVisibilityCache().canSee(target);
+            if (!visible || dist>11 || Math.abs(target.getY()-b.getY())>1.6 || !b.isOnGround()) {
+                b.dataTracker.set(FACING,Float.MAX_VALUE);
+                if (--pathDelay<=0) {
+                    pathDelay = 7;
                     b.getNavigation().startMovingTo(target, CHASE);
                 }
-            } else {
-                b.getNavigation().stop();
-                b.faceTarget(target);
-                b.dataTracker.set(FACING, b.getYaw());
-                double forward = dist < 3.4 ? -.16 : dist > 5.8 ? .15 : 0;
-                if (!step(forward, .16 * side)) {
-                    side = -side;
-                    if (!step(0, .14 * side)) brake();
+                return;
+            }
+            pathDelay=0;
+            b.getNavigation().stop();
+            turn(target,14);
+            if (Math.abs(b.rel(target)[0])>45) { brake(); return; }
+            if (tryStep && stepCd==0 && cooldown>=13) {
+                tryStep=false;
+                side=tactics.side(side);
+                int kind=tactics.reposition(dist,threatAge>12,b.frenzy(),side,b.random.nextInt(100));
+                if (kind!=0) {
+                    stepAge=0;
+                    stepCd=b.frenzy()?30:46;
+                    b.dataTracker.set(FOOTWORK,(b.getWorld().getTime()<<8)|kind);
+                    brake();
+                    return;
                 }
+            }
+            moveAge++;
+            // Сначала набирает скорость, в конце дуги притормаживает и ставит опорную ногу.
+            double pace = Math.min(1,moveAge/5.0)*Math.min(1,(cooldown+2)/5.0);
+            double forward = dist<3.25 ? -.18 : dist>6.1 ? .23 : dist>5 ? .08 : 0;
+            if (tactics.closing() && dist<5) forward=-.17;
+            if (tactics.escaping() && dist>4) forward=.25;
+            double across=(tactics.circling()?.24:dist>7?.08:.16)*side;
+            if (!step(forward*pace,across*pace)) {
+                if (step(forward*pace,-across*pace)) side=-side;
+                else if (dist>5) b.getNavigation().startMovingTo(target,CHASE);
+                else brake();
             }
         }
 
@@ -942,8 +1106,11 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
             double x = -Math.sin(yaw) * forward + Math.cos(yaw) * left;
             double z = Math.cos(yaw) * forward + Math.sin(yaw) * left;
             Box next = b.getBoundingBox().offset(x * 1.6, 0, z * 1.6);
-            if (!b.getWorld().isSpaceEmpty(b, next) ||
-                    b.getWorld().isSpaceEmpty(b, next.contract(.55, 0, .55).offset(0, -.65, 0)) ||
+            BlockPos foot = BlockPos.ofFloored(b.getX()+x*1.6,b.getY()-.15,b.getZ()+z*1.6);
+            if (!b.getWorld().isChunkLoaded(foot) || !b.getWorld().isSpaceEmpty(b, b.getBoundingBox().stretch(x*1.6,0,z*1.6)) ||
+                    !b.getWorld().getBlockCollisions(b,next.contract(.55,0,.55).offset(0,-.65,0)).iterator().hasNext() ||
+                    b.getWorld().getBlockState(foot).isOf(net.minecraft.block.Blocks.MAGMA_BLOCK) ||
+                    b.getWorld().getBlockState(foot.up()).isIn(net.minecraft.registry.tag.BlockTags.FIRE) ||
                     b.getWorld().containsFluid(next.offset(0, -.1, 0))) return false;
             b.setVelocity(x, b.getVelocity().y, z);
             b.velocityModified = true;
@@ -953,33 +1120,34 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
         private void dance(CrimsonDance move, LivingEntity target, int t) {
             BloodthirsterEntity b = boss;
             b.dataTracker.set(CLASH, canClash());
-            if (move == BANQUET && (t==16 || t==35 || t==64)) {
-                b.sound(SoundEvents.ENTITY_WARDEN_SONIC_BOOM,.6f,t==64?.72f:1.26f);
-                b.geyserRing(t==16?5:t==35?8:11);
-            }
             // Если ИИ удерживали навыком, возвращаем часы анимации к фактическому тику удара.
             if (Math.abs(b.danceTick(0) - t) > 1) {
                 b.dataTracker.set(DANCE, ((b.getWorld().getTime() - t) << 8) | action);
             }
             if (target != null && (t <= move.lock || move == REVEL && t >= 62 && t <= 68)) {
-                b.faceTarget(target);
-                b.dataTracker.set(FACING, b.getYaw());
+                if (b.canSee(target)) turn(target,move==FLANK ? 14 : 9);
             }
             float yaw = b.danceYaw();
             b.setYaw(yaw);
             b.setBodyYaw(yaw);
             b.setHeadYaw(yaw);
             if (move == FLANK && t >= 4 && t <= 10) {
-                if (!step(.07, -.34)) brake();
+                if (!step(.07, -(.18+.24*Math.sin((t-4)*Math.PI/6)))) brake();
             } else if (move == FLANK && t >= 15 && t <= 18) {
-                if (!step(.66, 0)) brake();
+                if (!step(t==15 ? .35 : t==18 ? .4 : .82, 0)) brake();
+            } else if (move == NEEDLE && t>=4 && t<=10 && target!=null && b.squaredDistanceTo(target)<30) {
+                if (!step(-.14,.085*side)) brake();
+            } else if (move == LASH && t>=5 && t<=11) {
+                if (!step(.045,.13*side)) brake();
+            } else if (move == SCISSORS && t>=20 && t<=23 && target!=null && b.squaredDistanceTo(target)>10) {
+                if (!step(.22,0)) brake();
             } else if (move == RETURN && t <= 5) {
                 if (!step(-.13, 0)) brake();
             } else if (move == CLEAVE && t >= 40 && t <= 42) {
                 if (!step(.32, 0)) brake();
             } else brake();
 
-            if (move == SCISSORS && t == 26) b.sound(SoundEvents.BLOCK_ANVIL_LAND, .42f, 1.65f);
+            if (move == SCISSORS && t == 26) b.sound(ModSounds.CRIMSON_CROSS,.9f,1f);
             if (t == 3) b.sound(ModSounds.CRIMSON_DRAW, 1.15f, move == REVEL ? .66f : 1f);
             // Оба клинка «Ножниц» сходятся одновременно. Один звук и одно попадание на цель.
             int previousStart = -1;
@@ -987,7 +1155,8 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
                 boolean newSwing = cut.start() != previousStart;
                 previousStart = cut.start();
                 if (newSwing && t == cut.start() - 2) {
-                    b.sound(cut.line() ? ModSounds.CRIMSON_PIERCE : ModSounds.CRIMSON_WHIP,
+                    b.sound(move==CLEAVE || move==SCISSORS ? ModSounds.CRIMSON_STEEL
+                            : cut.line() ? ModSounds.CRIMSON_PIERCE : ModSounds.CRIMSON_WHIP,
                             1.25f, move == CLEAVE ? .74f : 1f + (t % 5) * .045f);
                 }
                 if (t < cut.start() || t > cut.end()) continue;
@@ -998,9 +1167,9 @@ public class BloodthirsterEntity extends HostileEntity implements BloodKin {
                     if (!cut.touches(t, r[0], r[1], r[2]) || !b.canSee(e)) continue;
                     hitIds.add(e.getId());
                     float before = e.getHealth() + e.getAbsorptionAmount();
-                    float power = move==BANQUET ? feastStrength / 3f : 1f;
-                    b.strike(e, cut.damage()*power, cut.knock(), move == RETURN ? .44 : .12, true);
+                    b.strike(e, cut.damage(), cut.knock(), move == RETURN ? .44 : .12, true);
                     if (e.getHealth() + e.getAbsorptionAmount() < before) {
+                        if (e == committed || e instanceof PlayerEntity) hit=true;
                         b.getWorld().playSound(null, e.getX(), e.getY(), e.getZ(), ModSounds.CRIMSON_HIT,
                                 SoundCategory.HOSTILE, .85f, cut.damage() >= 12 ? .8f : 1.12f);
                     }
