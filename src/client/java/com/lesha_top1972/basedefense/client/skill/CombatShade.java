@@ -23,7 +23,7 @@ public record CombatShade(int divisor,int rim,int inner,int tint) {
             float d=t-com.lesha_top1972.basedefense.skill.SkillTimeline.RING.hit(i);
             weight+=(.65f+.17f*i)*(ease((d+10)/9)-ease((d-.5f)/5));
         }
-        return new CombatShade(3,((int)(weight*143)<<24)|0x100836,0x000f113b,((int)(weight*19)<<24)|0x10072a);
+        return new CombatShade(3,((int)(weight*96)<<24)|0x100836,0x000f113b,((int)(weight*11)<<24)|0x10072a);
     }
     public static CombatShade rift(float t,float strength){
         float draw=ease(t/18)-ease((t-22)/10)+ease((t-32)/31)-ease((t-78)/20);

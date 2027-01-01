@@ -1,10 +1,32 @@
 package com.lesha_top1972.basedefense.client.weapon;
 
-import static com.lesha_top1972.basedefense.skill.SkillTimeline.RING;
+import static com.lesha_top1972.basedefense.skill.SkillTimeline.*;
+import com.lesha_top1972.basedefense.weapon.HammerSequence;
 
 public final class MetalRingCheck {
     private static void check(boolean b,String msg){if(!b)throw new AssertionError(msg);}
+    private static HammerMotion.Input input(int stage,float[] entry,float weight,float armor){
+        return new HammerMotion.Input(stage,entry,weight,0,0,0,0,0,armor,true,false,12,0,-1,1);
+    }
+    private static void link(int from,int to,int t,float armor){
+        var last=input(from,null,0,armor).frame(t);
+        var next=input(to,HammerTracks.handoff(last.keys()),last.weight(),armor);
+        var first=next.frame(0);
+        check(first.inPlayer(first.body().head()).distance(last.inPlayer(last.body().head()))<.01f,
+                "jump "+from+" at "+t);
+        for(int i=0;i<=120;i++){
+            var frame=next.frame(i/20f);
+            var body=frame.body();
+            check(body.lowest()-16*frame.lift()<24.06f,"floor during link "+from+" "+t+" "+i);
+            check(body.right().distance(body.lead())<8.6f && body.left().distance(body.rear())<8.6f,"link reach");
+        }
+    }
     public static void main(String[] args){
+        check(!ringFollow(45) && ringFollow(46) && RING_NEXT==52 && ringFollow(59) && !ringFollow(60),"window");
+        var clock=new HammerSequence.Clock();
+        check(clock.press(0),"open");
+        clock.queueFallback();
+        check(!clock.advance(11) && clock.advance(12) && !clock.advance(24),"single fallback");
         var cursor=RING.start();
         int count=0;
         for(int t=0;t<=RING.duration();t++){
@@ -14,7 +36,12 @@ public final class MetalRingCheck {
         }
         check(count==3,"three contacts");
         for(float armor:new float[]{0,.6f}){
-            var input=new HammerMotion.Input(RingMotion.TRACK,null,0,0,0,0,0,0,armor,true,false,12,0,-1,1);
+            for(var beat:HammerSequence.Beat.values()){
+                for(int t=beat.next;t<beat.length;t++)link(beat.ordinal(),RingMotion.TRACK,t,armor);
+            }
+            for(int t=RING_NEXT;t<RING.duration();t++)
+                link(RingMotion.TRACK,0,t,armor);
+            var input=input(RingMotion.TRACK,null,0,armor);
             for(int j=0;j<=RING.duration()*20;j++){
                 float t=j/20f;
                 var f=input.frame(t);

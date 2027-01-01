@@ -62,7 +62,7 @@ public final class SpearView {
         var p=c.player;
         return p!=null && c.world!=null && p==c.getCameraEntity() && (SpearClient.holdingLocal() || BloodBladesClient.holdingLocal() || HammerClient.holdingLocal())
                 && p.isAlive() && !p.isSleeping() && !p.hasVehicle() && !p.isSwimming() && !p.isFallFlying()
-                && !p.isUsingItem() && !SkillClient.casting(p.getId())
+                && !p.isUsingItem() && (!SkillClient.casting(p.getId()) || SkillClient.ringAge(p.getId())>=0)
                 && c.options.getPerspective()==Perspective.THIRD_PERSON_BACK;
     }
     // Only suppress the local world model if the camera has been pushed inside the helmet.
@@ -87,6 +87,16 @@ public final class SpearView {
         return forward.multiply(-3.45+.88*focus-.48*lift)
                 .add(right.multiply(lateral*(1.48-.32*focus)*vertical))
                 .add(up.multiply((.78-.28*focus+.24*lift)*vertical));
+    }
+    // Keep the selected shoulder and existing collision probes throughout a chain.
+    static float ringWidth(float age,float side){
+        float d=RingMotion.offset(age);
+        // Hold a wider line across all three blows, with only a small recoil
+        // on each impact. Ease back before the first legal follow-up.
+        float spread=KatanaMotion.smooth(age/9)*KatanaMotion.smooth((com.lesha_top1972.basedefense.skill.SkillTimeline.RING_NEXT-age)/6);
+        float recoil=KatanaMotion.pulse(d,-2,1,6);
+        float scoop=KatanaMotion.pulse(age,14,25,36)*Math.max(0,side);
+        return 1+spread*(.84f+.72f*scoop+(RingMotion.beatIndex(age)==2?.27f:.16f)*recoil);
     }
     static Frame compose(Vec3d eye,Vec3d forward,Vec3d displacement,float baseYaw){
         Vec3d target=forward.multiply(FOCUS).subtract(displacement);
@@ -127,6 +137,8 @@ public final class SpearView {
         float shoulderNow=MathHelper.lerp(delta,oldShoulder,shoulder);
         float zoomNow=MathHelper.lerp(delta,oldZoom,zoom);
         float room=KatanaMotion.smooth(MathHelper.lerp(delta,oldHeadroom,headroom));
+        float ring=SkillClient.ringAge(player.getId());
+        if(ring>=0)shoulderNow*=ringWidth(ring,shoulderNow);
         if(SpearClient.active(c.player)){
             var spear=SpearClient.state(c.player);
             shoulderNow*=1+spear.framing(spear.age())*(1-zoomNow);
@@ -141,7 +153,7 @@ public final class SpearView {
         }
         long now=System.nanoTime();
         double dt=(now-lastFrame)*1e-9;
-        anchor=owner==player && (SpearClient.active(c.player) || BloodBladesClient.dashing(c.player))?follow(anchor,eye,dt):eye;
+        anchor=owner==player && (ring>=0 || SpearClient.active(c.player) || BloodBladesClient.dashing(c.player))?follow(anchor,eye,dt):eye;
         Vec3d damping=anchor.subtract(eye);
         float desired=1;
         if(owner!=player)wallScale=1;

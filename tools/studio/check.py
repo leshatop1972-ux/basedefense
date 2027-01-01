@@ -81,8 +81,8 @@ def check(skill):
     rift = skill=="space_rift"
     hits = take["hits"]
     assert take["skill"]==skill and take["fps"]==60
-    assert len(frames)==(361 if storm else 394 if spear else 259 if ring else 532 if tiger else 313 if rift else 256)
-    assert hits==([54,180,282] if storm else [12,36,72,114,162,198,222,258,300,348] if spear else [60,132,192] if ring else [144,186,222,312,441] if tiger else [204] if rift else [51,69,87,105,123,144,162,180,198,216])
+    assert len(frames)==(361 if storm else 394 if spear else 181 if ring else 532 if tiger else 313 if rift else 256)
+    assert hits==([54,180,282] if storm else [12,36,72,114,162,198,222,258,300,348] if spear else [33,78,132] if ring else [144,186,222,312,441] if tiger else [204] if rift else [51,69,87,105,123,144,162,180,198,216])
     parts = ("body","head","spear") if spear or storm else ("body","head","hammer") if ring else ("body","head","cleaver") if tiger else ("body","head","katana","saya")
     for i,row in enumerate(frames):
         assert all(math.isfinite(x) for v in row.values() for x in (v if isinstance(v,list) else [v]))
@@ -155,7 +155,7 @@ def check(skill):
         assert not any(counts[:hits[0]]) and not any(counts[hits[-1]+39:])
         assert counts[hits[9]]>counts[hits[0]]
     elif ring:
-        assert not any(counts[:hits[0]]) and not any(counts[hits[-1]+54:])
+        assert not any(counts[:hits[0]]) and counts[-1]<counts[hits[-1]+8]
         assert counts[hits[-1]+8]>counts[hits[0]+8]
     elif rift:
         assert not any(counts[:23]) and 0<counts[48]<counts[hits[0]]

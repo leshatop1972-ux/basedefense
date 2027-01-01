@@ -7,10 +7,41 @@ import static com.lesha_top1972.basedefense.skill.SkillTimeline.RING;
 /** Continuous two-hand score, same axes and grip constraints as HammerTracks. */
 final class RingMotion {
     static final int TRACK=-2;
-    static int beatIndex(float t){return t<32?0:t<54?1:2;}
+    static int beatIndex(float t){return t<18.5f?0:t<35?1:2;}
+    // Keep the original strike speed around each contact. Take time out of
+    // the long preparatory holds, never out of the head passing through the foe.
+    static float score(float age){
+        if(age<8)return age*17/8;
+        if(age<14)return age+9;
+        if(age<23)return 23+(age-14)*2;
+        if(age<29)return age+18;
+        if(age<41)return 47+(age-29)*14/12;
+        if(age<48)return age+20;
+        return 68+(age-48)*1.5f;
+    }
+    static float weight(float age,float carry){
+        return (carry+(1-carry)*smooth(age/3))*smooth((RING.duration()-age)/5);
+    }
+    static float[] at(float age,float[] entry){
+        var v=at(age);
+        if(entry!=null && age<6){
+            // Carry the previous swing through the outside hip. Lead with
+            // the supporting leg, follow with the grip, then the heavy head.
+            float legs=smooth(age/3.4f),chest=smooth(age/4.6f),hands=smooth(age/5.6f);
+            for(int k=1;k<v.length;k++){
+                float f=switch(k){
+                    case PIVOT,STANCE,HEEL,LIFT,HIP,LOOK -> legs;
+                    case TWIST,PITCH,BANK -> chest;
+                    default -> hands;
+                };
+                v[k]=entry[k]+(v[k]-entry[k])*f;
+            }
+        }
+        return v;
+    }
     static float offset(float t){return t-RING.hit(beatIndex(t));}
-    static float[] at(float t){
-        float d=offset(t);
+    static float[] at(float age){
+        float t=score(age),d=offset(age);
         // Dwell against the plate. Keep the incoming arc fast and the contact exact.
         float hold=(t<54?.72f:.89f)*(1-smooth(Math.abs(d)/(d<0?1.4f:t<54?3:4.5f)));
         float[] v=sample(SCORE,t-d*hold);

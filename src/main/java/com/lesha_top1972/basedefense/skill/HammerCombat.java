@@ -32,9 +32,20 @@ public final class HammerCombat {
     private static final Map<ServerPlayerEntity,Chain> CHAINS=new HashMap<>();
     public static final Identifier IMPACT=new Identifier(Basedefense.MOD_ID,"hammer_impact");
     public static boolean holding(PlayerEntity p){return p.getMainHandStack().getItem() instanceof HammerItem;}
+    // Use the same window as the next ordinary swing. Nothing is spent
+    // until the skill can actually start and the server has acquired a target.
+    static boolean deferRing(ServerPlayerEntity p,int slot){
+        var chain=CHAINS.get(p);
+        if(chain==null)return false;
+        if(!chain.matches(p))return true;
+        int age=chain.clock.age(p.getServer().getTicks());
+        if(age>=chain.clock.current().next)return false;
+        if(chain.clock.current().canBuffer(age))chain.skillSlot=slot;
+        return true;
+    }
     static boolean swinging(ServerPlayerEntity p){
         var chain=CHAINS.get(p);
-        return chain!=null && chain.clock.age(p.getServer().getTicks())<chain.clock.current().length;
+        return chain!=null && chain.clock.age(p.getServer().getTicks())<chain.clock.current().next;
     }
     private static boolean ready(ServerPlayerEntity p){
         return holding(p) && p.isAlive() && !p.isSpectator() && !p.isSleeping() && !p.isUsingItem()
@@ -47,6 +58,7 @@ public final class HammerCombat {
         final ItemStack stack;
         final ServerWorld world;
         final int slot;
+        int skillSlot=-1;
         boolean landed;
         final Clock clock=new Clock();
         Chain(ServerPlayerEntity p){
@@ -65,14 +77,30 @@ public final class HammerCombat {
         }
     }
 
+    static void press(ServerPlayerEntity p){
+        if(!ready(p))return;
+        var chain=CHAINS.computeIfAbsent(p,Chain::new);
+        if(!chain.matches(p))return;
+        int now=p.getServer().getTicks();
+        // A buffered skill gets first refusal on the boundary tick. Queue
+        // the ordinary press as fallback if the target has moved out of range.
+        if(chain.skillSlot>=0 && chain.clock.age(now)>=chain.clock.current().next){
+            chain.clock.queueFallback();
+            return;
+        }
+        if(chain.clock.press(now))chain.begin(p);
+    }
+
     public static void init(){
         AttackEntityCallback.EVENT.register((p,w,hand,e,h)->holding(p)?ActionResult.FAIL:ActionResult.PASS);
         ServerPlayNetworking.registerGlobalReceiver(INPUT,(server,p,handler,buf,sender)->server.execute(()->{
-            if(server.getPlayerManager().getPlayer(p.getUuid())!=p || !ready(p))return;
-            int now=server.getTicks();
-            var chain=CHAINS.computeIfAbsent(p,Chain::new);
-            if(!chain.matches(p))return;
-            if(chain.clock.press(now))chain.begin(p);
+            if(server.getPlayerManager().getPlayer(p.getUuid())!=p)return;
+            var cast=Skills.active(p);
+            if(cast!=null && cast.ring!=null){
+                if(SkillTimeline.ringFollow(server.getTicks()-cast.start))cast.ring.follow=true;
+                return;
+            }
+            press(p);
         }));
         ServerTickEvents.END_SERVER_TICK.register(server->{
             int now=server.getTicks();
@@ -82,9 +110,16 @@ public final class HammerCombat {
                 var chain=entry.getValue();
                 var clock=chain.clock;
                 if(!chain.matches(p)){
-                    notifyViewers(p,-1);it.remove();continue;
+                    if(!Skills.isActive(p,Skill.METAL_RING))notifyViewers(p,-1);
+                    it.remove();continue;
                 }
                 if(clock.expired(now)){it.remove();continue;}
+                if(chain.skillSlot>=0 && clock.age(now)>=clock.current().next){
+                    int slot=chain.skillSlot;
+                    chain.skillSlot=-1;
+                    if(Skill.METAL_RING.id.equals(Spirit.loadout(p)[slot]))Skills.use(server,p,slot);
+                    if(Skills.isActive(p,Skill.METAL_RING)){it.remove();continue;}
+                }
                 if(clock.advance(now)){chain.begin(p);continue;}
                 int age=clock.age(now);
                 var beat=clock.current();

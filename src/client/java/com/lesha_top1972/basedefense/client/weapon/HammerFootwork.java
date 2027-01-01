@@ -28,6 +28,7 @@ final class HammerFootwork {
         // Knees rise at different times. A foot slides only during its lifted step.
         switch(stage){
             case RingMotion.TRACK -> {
+                t=RingMotion.score(t);
                 lead=pulse(t,11,16,19)+.57f*pulse(t,44,47,51)+pulse(t,57,61,63.6f);
                 trail=pulse(t,30,35,39)+.58f*pulse(t,49,52,56);
                 brace=pulse(t,15,20,26)-pulse(t,38,44,49)+pulse(t,60,64,74);

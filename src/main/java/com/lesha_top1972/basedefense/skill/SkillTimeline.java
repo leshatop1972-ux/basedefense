@@ -4,7 +4,11 @@ package com.lesha_top1972.basedefense.skill;
  * Each cast owns its own cursor. Client scrubbing never dispatches hits. */
 public final class SkillTimeline {
     public static final SkillTimeline STORM = new SkillTimeline(120,18,60,94);
-    public static final SkillTimeline RING = new SkillTimeline(86, 20, 44, 64);
+    public static final SkillTimeline RING = new SkillTimeline(60, 11, 26, 44);
+    public static final int RING_NEXT=RING.hit(2)+8;
+    public static boolean ringFollow(int age){
+        return age>=RING_NEXT-6 && age<RING.duration();
+    }
     public static final SkillTimeline COUNTER = new SkillTimeline(36, 17);
     private final int duration;
     private final int[] hits;

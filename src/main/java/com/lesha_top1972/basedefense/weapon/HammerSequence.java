@@ -49,6 +49,7 @@ public final class HammerSequence {
             if(current().canBuffer(age(now)))queued=true;
             return false;
         }
+        public void queueFallback(){queued=true;}
         public boolean advance(int now){
             return queued && age(now)>=current().next && press(now);
         }

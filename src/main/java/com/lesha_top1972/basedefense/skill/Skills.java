@@ -170,6 +170,7 @@ public final class Skills {
             if (cast.storm == null) return;
         }
         if (skill == Skill.METAL_RING) {
+            if(HammerCombat.deferRing(p,slot))return;
             cast.ring = MetalRing.start(p);
             if (cast.ring == null) return;
         }
@@ -269,6 +270,11 @@ public final class Skills {
             }
             if (a.ring != null && !a.ring.tick(p, now - a.start)) {
                 end(server, id);
+                continue;
+            }
+            if (a.ring!=null && a.ring.follow && now-a.start>=SkillTimeline.RING_NEXT){
+                end(server,id);
+                HammerCombat.press(p);
                 continue;
             }
             if (a.slice != null && !a.slice.tick(p, now - a.start)) {

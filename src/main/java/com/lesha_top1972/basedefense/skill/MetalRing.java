@@ -21,7 +21,7 @@ public final class MetalRing {
     private final ItemStack weapon;
     private final int slot;
     private final SkillTimeline.Cursor contacts=RING.start();
-    boolean striking;
+    boolean striking,follow;
     private int recover=-1;
     private MetalRing(ServerPlayerEntity p,LivingEntity e){
         target=e;world=p.getServerWorld();weapon=p.getMainHandStack();slot=p.getInventory().selectedSlot;
@@ -71,7 +71,7 @@ public final class MetalRing {
             int left=RING.hit(i)-t;
             if(left==7)sound(p.getPos(),ModSounds.RING_SWING,.58f,i==1?1.06f:1);
             if(left>0 && left<=6)stride(p,left,i);
-            if(left>=11 && left<=14)makeRoom(p,i);
+            if(left>=8 && left<=11)makeRoom(p,i);
         }
         int i=contacts.poll(t);
         if(i<0)return true;

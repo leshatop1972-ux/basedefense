@@ -1,6 +1,8 @@
 package com.lesha_top1972.basedefense.client.skill;
 
 import static com.lesha_top1972.basedefense.skill.SkillTimeline.COUNTER;
+import com.lesha_top1972.basedefense.client.weapon.HammerClient;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
 
 import com.lesha_top1972.basedefense.skill.Skill;
 import com.lesha_top1972.basedefense.skill.StrengthTest;
@@ -115,12 +117,18 @@ public final class SkillClient {
                 if (skill < 0) {
                     Anim a = ANIMS.get(id);
                     if (a != null && a.released < 0f) {
+                        if(a.skill==Skill.METAL_RING.ordinal() && client.world!=null
+                                && client.world.getEntityById(id) instanceof AbstractClientPlayerEntity actor)
+                            HammerClient.finishRing(actor,ringAge(id));
                         a.released = ticks;
                         if (client.player!=null && id==client.player.getId()) SkillView.end(client);
                     }
                 } else {
                     if (client.player != null && client.player.getId()==id) MotionStudio.stop();
                     int elapsed=aimed?Math.max(0,Skill.byOrdinal(skill).duration-duration):0;
+                    if(skill==Skill.METAL_RING.ordinal() && client.world!=null
+                            && client.world.getEntityById(id) instanceof AbstractClientPlayerEntity actor)
+                        HammerClient.beginRing(actor,elapsed);
                     ANIMS.put(id, new Anim(skill, ticks-elapsed, ticks + duration));
                     if (client.player!=null && id==client.player.getId()) SkillView.begin(client,foe,aim);
                     if (aimed && client.player != null && client.player.getId() == id) {
@@ -222,8 +230,10 @@ public final class SkillClient {
         }
         client.options.attackKey.setPressed(false);
         client.options.useKey.setPressed(false);
+        boolean follow=!daze && com.lesha_top1972.basedefense.skill.SkillTimeline.ringFollow((int)ringAge(p.getId()));
         while (client.options.attackKey.wasPressed()) {
-            // съедаем нажатия
+            if(follow && client.currentScreen==null)HammerClient.onAttack();
+            follow=false;
         }
         while (client.options.useKey.wasPressed()) {
             // съедаем нажатия

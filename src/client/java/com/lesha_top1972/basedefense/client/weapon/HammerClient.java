@@ -27,12 +27,30 @@ public final class HammerClient {
         final CombatStride push=new CombatStride();
         int stage=-1,start,equipped=ticks;
         float[] entry;
+        int ringExit=-10;
         float entryWeight,ageAtRender,contact=-1;
         HammerMotion.Input input;
         HammerMotion.Frame frame;
         float age(){return ticks-start+MinecraftClient.getInstance().getTickDelta();}
     }
     static State state(AbstractClientPlayerEntity p){return STATES.get(p);}
+    public static void beginRing(AbstractClientPlayerEntity p,int elapsed){
+        var st=STATES.computeIfAbsent(p,key->new State());
+        float t=HammerMotion.time(st.stage,st.age(),st.contact);
+        boolean linked=elapsed==0 && st.stage>=0 && t<beat(st.stage).length;
+        st.entry=linked?handoff(keys(st.stage,t,st.entry)):null;
+        st.entryWeight=linked?HammerMotion.weight(st.stage,t,st.entryWeight):0;
+        st.stage=-1;
+        st.ringExit=-10;
+        st.contact=-1;
+    }
+    public static void finishRing(AbstractClientPlayerEntity p,float age){
+        var st=STATES.get(p);
+        if(st==null || age<0)return;
+        st.entry=handoff(RingMotion.at(age,st.entry));
+        st.entryWeight=RingMotion.weight(age,st.entryWeight);
+        st.ringExit=ticks;
+    }
     public static void init(){
         ClientPlayNetworking.registerGlobalReceiver(HammerCombat.ANIM,(c,h,b,s)->{
             int id=b.readVarInt(),stage=b.readByte(),age=b.readVarInt();
@@ -41,9 +59,12 @@ public final class HammerClient {
                 if(!valid(stage) || age<0 || age>=beat(stage).length){STATES.remove(p);return;}
                 var st=STATES.computeIfAbsent(p,key->new State());
                 float t=HammerMotion.time(st.stage,st.age(),st.contact);
-                st.entry=age==0 && st.stage>=0 && t<beat(st.stage).length
-                        ?handoff(keys(st.stage,t,st.entry)):null;
-                st.entryWeight=st.entry==null?0:HammerMotion.weight(st.stage,t,st.entryWeight);
+                if(age!=0 || ticks-st.ringExit>1){
+                    st.entry=age==0 && st.stage>=0 && t<beat(st.stage).length
+                            ?handoff(keys(st.stage,t,st.entry)):null;
+                    st.entryWeight=st.entry==null?0:HammerMotion.weight(st.stage,t,st.entryWeight);
+                }
+                st.ringExit=-10;
                 st.contact=-1;
                 st.stage=stage;
                 st.start=ticks-age;
@@ -94,9 +115,12 @@ public final class HammerClient {
     public static boolean onAttack(){
         if(!holdingLocal())return false;
         var p=MinecraftClient.getInstance().player;
-        if(poses(p) && !SkillClient.casting(p.getId()))
+        if(poses(p) && (!SkillClient.casting(p.getId()) || canFollow(p)))
             ClientPlayNetworking.send(HammerCombat.INPUT,PacketByteBufs.create());
         return true;
+    }
+    private static boolean canFollow(AbstractClientPlayerEntity p){
+        return com.lesha_top1972.basedefense.skill.SkillTimeline.ringFollow((int)SkillClient.ringAge(p.getId()));
     }
     static boolean poses(AbstractClientPlayerEntity p){
         return HammerCombat.holding(p) && p.isAlive() && !p.isSpectator() && !p.isUsingItem()
@@ -106,7 +130,8 @@ public final class HammerClient {
         if(!poses(p))return;
         float ring=SkillClient.ringAge(p.getId());
         if(ring>=0){
-            float[] v=RingMotion.at(ring);
+            State previous=state(p);
+            float[] v=RingMotion.at(ring,previous==null?null:previous.entry);
             m.translate(0,v[LIFT],0);
             m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-v[PIVOT]));
             return;

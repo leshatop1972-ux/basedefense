@@ -16,7 +16,7 @@ final class RingStage {
         double z=0;
         for(int left=6;left>0;left--){
             double max=.83*(left==6?.35:left==5?.7:left==1?.55:1);
-            z+=Math.max(0,Math.min(gap-1.96-z,max))*Math.max(0,Math.min(1,t-19+left));
+            z+=Math.max(0,Math.min(gap-1.96-z,max))*Math.max(0,Math.min(1,t-RING.hit(0)+1+left));
         }
         return new Vec3d(0,0,z);
     }
@@ -47,7 +47,10 @@ final class RingStage {
                 var row=new LinkedHashMap<String,Object>();
                 row.put("root",new double[]{0,pos.z,frame.pivot()});
                 row.put("lift",frame.lift());
-                row.put("camera",StageAccess.ring(t,pos,position(gap,t-3),foe,side));
+                var shot=SpearView.compose(pos.add(0,1.62,0),new Vec3d(0,0,1),
+                        SpearView.offset(0,0,side*SpearView.ringWidth(t,side),0,1),0);
+                var eye=shot.position();
+                row.put("camera",new double[]{eye.x,eye.z,eye.y,shot.yaw(),shot.pitch(),0});
                 row.put("shade",CombatShade.ring(t).channels());
                 row.put("body",poseAt(r.neck(),r.chest().getNormalizedRotation(new Quaternionf())));
                 row.put("head",poseAt(r.neck(),new Quaternionf().rotateY(frame.headYaw()).rotateX(frame.headPitch(0))));
