@@ -1,6 +1,7 @@
 package com.lesha_top1972.basedefense.client.fog;
 
 import com.lesha_top1972.basedefense.client.weather.WeatherClient;
+import com.lesha_top1972.basedefense.client.atmosphere.AmbientScene;
 import com.lesha_top1972.basedefense.client.weather.WeatherSky;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
@@ -38,12 +39,15 @@ public final class FogPass {
         var mc=MinecraftClient.getInstance();
         float d=ctx.tickDelta(), eternal=FogVisuals.fog(d), mist=WeatherClient.mist(d);
         int q=WeatherClient.quality();
+        float dungeon=AmbientScene.dungeon(d);
+        var palette=WeatherSky.palette(d);
+        boolean scattering=WeatherClient.active()&&FogLightVolume.hasScattering(palette.day());
         // Respect fog/blindness of fluids, effects and third-party/Fabulous render pipelines.
         boolean effect=ctx.camera().getFocusedEntity() instanceof LivingEntity living &&
                 (living.hasStatusEffect(StatusEffects.BLINDNESS)||living.hasStatusEffect(StatusEffects.DARKNESS));
         if(failed||program==null||composite==null||q==0||ctx.advancedTranslucency()||ctx.matrixStack()==null||
                 ctx.camera().getSubmersionType()!=CameraSubmersionType.NONE||effect||
-                (eternal<.012f&&mist<.16f)) {
+                (eternal<.012f&&mist<.16f&&dungeon<.055f&&!scattering)) {
             if(layer!=null&&++idle>=240) release();
             return;
         }
@@ -66,7 +70,7 @@ public final class FogPass {
             inverseView.set(ctx.matrixStack().peek().getPositionMatrix()).invert();
             var cam=ctx.camera().getPos();
             Vec3d col=FogVisuals.sceneColor();
-            int lightTexture=eternal>.012f?FogLightVolume.upload():0;
+            int lightTexture=eternal>.012f||scattering?FogLightVolume.upload():0;
             layer.beginWrite(true);
             RenderSystem.disableDepthTest(); RenderSystem.depthMask(false); RenderSystem.disableCull();
             RenderSystem.disableBlend();
@@ -89,6 +93,11 @@ public final class FogPass {
             program.getUniform("FogDrift").set(WeatherSky.fogDriftX(),WeatherSky.fogDriftZ());
             program.getUniform("Flash").set(WeatherClient.flash(d));
             program.getUniform("Exposure").set(WeatherClient.exposure());
+            program.getUniform("Dungeon").set(dungeon);
+            program.getUniform("Scattering").set(scattering?1f:0f);
+            program.getUniform("SunDir").set(palette.sunX(),palette.sunY(),0f);
+            program.getUniform("Daylight").set(palette.day()*(1-.82f*WeatherClient.rain(d)));
+            program.getUniform("Twilight").set(palette.twilight());
             program.getUniform("Detail").set((float)q);
             quad();
             main.beginWrite(true);

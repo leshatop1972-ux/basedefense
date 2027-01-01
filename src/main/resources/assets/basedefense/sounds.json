@@ -2196,5 +2196,7 @@
         "stream": false
       }
     ]
-  }
+  },
+  "ambient.cave_air": {"sounds": [{"name": "basedefense:ambient/cave_air", "stream": true}]},
+  "ambient.anomaly": {"sounds": [{"name": "basedefense:ambient/anomaly", "stream": true}]}
 }

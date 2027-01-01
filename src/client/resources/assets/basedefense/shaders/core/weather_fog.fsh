@@ -4,6 +4,11 @@ uniform sampler2D Sampler1; // local block-light atlas
 uniform sampler2D Sampler2; // periodic 3D noise atlas
 uniform vec3 LightOrigin;
 uniform float HasLightVolume;
+uniform float Dungeon;
+uniform float Scattering;
+uniform vec3 SunDir;
+uniform float Daylight;
+uniform float Twilight;
 uniform mat4 InverseProjection;
 uniform mat4 InverseView;
 uniform vec3 CameraOrigin;
@@ -49,17 +54,22 @@ vec3 noiseVolume(vec3 p) {
     float z=f.z*48.0;
     return mix(sliceNoise(f.xy,floor(z)),sliceNoise(f.xy,mod(floor(z)+1.0,48.0)),fract(z));
 }
-float blockLight(vec3 local) {
-    if(HasLightVolume<.5)return LocalLight*.38*exp(-length(local)*.45);
+vec4 lightField(vec3 local) {
+    if(HasLightVolume<.5)return vec4(0);
     vec3 g=(local-LightOrigin)*.5;
     vec3 limit=vec3(12.0,8.0,12.0);
-    if(any(lessThan(g,vec3(0.0)))||any(greaterThan(g,limit)))return 0.0;
+    if(any(lessThan(g,vec3(0.0)))||any(greaterThan(g,limit)))return vec4(0);
     float z=floor(g.z);
     vec2 a=(vec2(g.x,g.y+9.0*z)+.5)/vec2(13.0,117.0);
     vec2 b=(vec2(g.x,g.y+9.0*min(z+1.0,12.0))+.5)/vec2(13.0,117.0);
-    float level=mix(texture(Sampler1,a).r,texture(Sampler1,b).r,fract(g.z));
+    vec3 level=mix(texture(Sampler1,a).rgb,texture(Sampler1,b).rgb,fract(g.z));
     vec3 edge=min(g,limit-g);
-    return level*smoothstep(0.0,1.3,min(edge.x,min(edge.y,edge.z)));
+    return vec4(level,smoothstep(0.0,1.3,min(edge.x,min(edge.y,edge.z))));
+}
+float blockLight(vec3 local) {
+    if(HasLightVolume<.5)return LocalLight*.38*exp(-length(local)*.45);
+    vec4 f=lightField(local);
+    return f.r*f.a;
 }
 float eventDensity(vec3 world) {
     // Continuous slow billows, long horizontal banks and vertically layered curling detail.
@@ -106,6 +116,50 @@ vec4 eternalVolume(vec3 ray,float dist) {
     float finish=smoothstep(.55,2.15,dist);
     return vec4(col,min(alpha,.54)*finish*boundary);
 }
+// A short, depth-clipped integral of illuminated air. The shaft signal comes
+// from real sampled skylight gradients and occupied blocks, not angular masks.
+vec4 lightVolume(vec3 ray,float dist) {
+    if((Scattering<.01&&Dungeon<.01)||dist<.65)return vec4(0);
+    float travel=min(dist,26.0);
+    int steps=Detail>1.5?14:8;
+    float stride=travel/float(steps);
+    float trans=1.0;vec3 sum=vec3(0);
+    vec3 sun=normalize(SunDir+vec3(.00001));
+    float phase=.52+.48*pow(max(0.0,dot(ray,sun)),6.0);
+    for(int i=0;i<14;i++){
+        if(i>=steps)break;
+        vec3 pos=ray*(float(i)+.5)*stride;
+        vec4 field=lightField(pos);
+        float lamp=pow(field.r,2.2)*field.a*(1.0-field.b*.8)*Scattering;
+        float beam=0.0;
+        if(Daylight>.06&&field.g>.45&&field.a>.01&&Scattering>.01&&sun.y>.04){
+            vec4 side=lightField(pos+vec3(0,-1.7,2.3));
+            vec4 other=lightField(pos+vec3(0,-.8,-2.3));
+            vec4 toward=lightField(pos+sun*4.0);
+            float shade=min(mix(field.g,side.g,side.a),mix(field.g,other.g,other.a));
+            float contrast=smoothstep(.06,.43,field.g-shade);
+            beam=pow(field.g,4.0)*contrast*(1.0-field.b)*(1.0-toward.b*toward.a)*field.a*Daylight*phase;
+        }
+        // Thin subterranean dust/haze, dark enough not to make unlit caves glow.
+        float dust=0.0;
+        if(Dungeon>.01)dust=Dungeon*.0037*(.62+.54*eventDensity(CameraOrigin+pos));
+        float w=lamp*.032*(1.0-.54*Daylight),b=beam*.049;
+        float optical=(w+b+dust)*stride*smoothstep(.5,2.0,length(pos));
+        float a=1.0-exp(-optical);
+        vec3 torch=vec3(.83,.51,.22)*(.66+.24*Dungeon);
+        vec3 daylight=mix(vec3(.81,.85,.85),vec3(.93,.68,.39),Twilight*.75);
+        vec3 dustColor=MistColor*vec3(.88,.96,1.04);
+        vec3 scatter=(torch*w+daylight*b+dustColor*dust)/max(.00001,w+b+dust);
+        sum+=trans*a*scatter;trans*=1.0-a;
+    }
+    float alpha=1.0-trans;
+    return vec4(alpha>.0001?sum/alpha:vec3(0),min(alpha,.19));
+}
+vec4 overLayer(vec4 a,vec4 b){
+    float alpha=a.a+(1.0-a.a)*b.a;
+    vec3 premult=a.rgb*a.a+(1.0-a.a)*b.rgb*b.a;
+    return vec4(alpha>.0001?premult/alpha:vec3(0),alpha);
+}
 void main() {
     float depth=texture(Sampler0,uv).r;
     if(depth>=.999999){fragColor=vec4(0);return;}
@@ -124,6 +178,7 @@ void main() {
     float alpha=min(1.0-exp(-optical),mix(.20,.44,SnowStorm))*smoothstep(.35,2.0,dist);
     vec3 col=MistColor*(.91+.13*n)+vec3(.14,.20,.30)*Flash*Exposure;
     vec4 weather=vec4(clamp(col,0.0,1.0),alpha);
+    if(Scattering>.01||Dungeon>.01)weather=overLayer(lightVolume(ray,dist),weather);
     if(Eternal<.001){fragColor=weather;return;}
     vec4 eventFog=eternalVolume(ray,dist);
     // Mix premultiplied contributions during the event fade, then return straight alpha.

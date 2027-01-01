@@ -1,5 +1,10 @@
 #version 150
 uniform sampler2D Sampler0;
+uniform sampler2D Sampler1;
+uniform vec2 CloudOffset;
+uniform float CloudRain;
+uniform float ShadowStrength;
+uniform float ShadowDetail;
 uniform vec4 ColorModulator;
 uniform vec4 FogColor;
 uniform float FogStart;
@@ -18,6 +23,8 @@ in vec2 atlas;
 in vec3 worldNormal;
 in vec3 relativePos;
 in vec3 localWorld;
+in vec3 cloudWorld;
+in float blockLight;
 in float fogDistance;
 in float sky;
 in float waterTint;
@@ -39,6 +46,24 @@ vec3 canopyReflection(vec3 ray) {
     col=mix(col,col*vec3(.68,.73,.83),storm*.56);
     col=mix(col,col*vec3(1.08,.87,1.18),StormViolet*.48);
     return col+WeatherFlash*vec3(.24,.37,.58);
+}
+vec3 shadowSlice(vec2 xy,float z){
+    vec2 tile=vec2(mod(z,8.0),floor(z/8.0));
+    return texture(Sampler1,(tile*50.0+vec2(1.5)+xy*48.0)/vec2(400.0,300.0)).rgb;
+}
+vec3 shadowVolume(vec3 p){
+    vec3 f=fract(p);float z=f.z*48.0;
+    return mix(shadowSlice(f.xy,floor(z)),shadowSlice(f.xy,mod(floor(z)+1.0,48.0)),fract(z));
+}
+float projectedCloud(vec3 p,float h,float overcast){
+    // Identical coarse bank and 3D shape to the sky clouds, softened across the ground.
+    float t=(h-p.y)/max(.10,SunDir.y);
+    if(t<0.0||t>1550.0)return 0.0;
+    vec3 q=p+SunDir*t+vec3(CloudOffset.x,0,CloudOffset.y);
+    vec3 bank=shadowVolume(vec3(q.x/1024.0,.37,q.z/1024.0));
+    vec3 shape=shadowVolume(q/vec3(384.0,244.0,384.0)+vec3(.17,.12,.41));
+    float field=.32*mix(bank.r,bank.g,.24)+.50*shape.g+.18*shape.r;
+    return smoothstep(mix(.49,.38,overcast),mix(.61,.53,overcast),field)*(1.0-smoothstep(1050.0,1550.0,t));
 }
 void main() {
     vec4 raw=texture(Sampler0,atlas);
@@ -81,6 +106,15 @@ void main() {
             tex.rgb=mix(tex.rgb,reflection,water*strength*(.045+.23*f+.019*waves+.06*ring));
             tex.rgb+=reflection*gleam*water*.11*(1.0-.90*WeatherRain);
         }
+    }
+    if(ShadowStrength>.002&&sky>.44&&cloudWorld.y<268.0){
+        float overcast=smoothstep(.025,.91,CloudRain);
+        float storm=smoothstep(.58,1.0,CloudRain);
+        float base=mix(145.0,116.0,storm),ceiling=mix(268.0,302.0,storm);
+        float a=projectedCloud(cloudWorld,mix(base,ceiling,.36),overcast);
+        if(ShadowDetail>1.5)a=.64*a+.36*projectedCloud(cloudWorld,mix(base,ceiling,.62),overcast);
+        float skyInfluence=smoothstep(.44,.94,sky)*(1.0-blockLight*.72);
+        tex.rgb*=1.0-ShadowStrength*a*skyInfluence;
     }
     float fade=smoothstep(FogStart,max(FogEnd,FogStart+.01),fogDistance)*FogColor.a;
     fragColor=vec4(mix(tex.rgb,FogColor.rgb,fade),tex.a);

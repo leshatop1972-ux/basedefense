@@ -1,3 +1,4 @@
+import com.lesha_top1972.basedefense.client.atmosphere.AmbientProfile;
 import com.lesha_top1972.basedefense.weather.WeatherModel;
 import com.lesha_top1972.basedefense.weather.WeatherModel.Mode;
 import com.lesha_top1972.basedefense.weather.PuddleField;
@@ -32,6 +33,22 @@ public class WeatherCheck {
         }
         check(FogProfile.end(-1)==9&&FogProfile.end(2)==33,"clamp light");
         for(int i=0;i<=15;i+=3)System.out.printf("Fog block light %d: start %.2f, end %.2f%n",i,FogProfile.start(i/15f),FogProfile.end(i/15f));
+        int auroras=0,quiet=0,shimmer=0;
+        for(int d=0;d<10000;d++){
+            long time=24000L*d+16500;
+            float a=AmbientProfile.aurora(time,1,0,0),n=AmbientProfile.anomaly(time,0,0);
+            if(a>0)auroras++;
+            if(AmbientProfile.anomalyType(d)==1)quiet++;
+            if(AmbientProfile.anomalyType(d)==2)shimmer++;
+            check((n>0)==AmbientProfile.anomalyNight(d),"anomaly calendar");
+            check(AmbientProfile.aurora(time,0,0,0)==0&&AmbientProfile.aurora(time,1,1,0)==0&&AmbientProfile.aurora(time,1,0,1)==0,"aurora climate exclusions");
+            check(AmbientProfile.anomaly(time,1,0)==0&&AmbientProfile.anomaly(time,0,1)==0,"anomaly weather exclusions");
+            check(AmbientProfile.aurora(24000L*d+6000,1,0,0)==0&&AmbientProfile.anomaly(24000L*d+6000,0,0)==0,"daytime exclusions");
+        }
+        check(auroras>1800&&auroras<2200&&quiet>650&&quiet<900&&shimmer>380&&shimmer<610,"rare deterministic phenomena");
+        check(AmbientProfile.room(1,1,0,1)==1&&AmbientProfile.room(1,1,1,1)==0&&AmbientProfile.room(1,0,0,1)==0,"cave enclosure");
+        check(AmbientProfile.occlusion(12,1)>=.65f&&AmbientProfile.occlusion(12,0)==1&&AmbientProfile.occlusion(1,1)==1,"occlusion limits");
+        System.out.printf("Ambient schedule: %d aurora, %d quiet, %d shimmer nights / 10000%n",auroras,quiet,shimmer);
         var noon=SkyPalette.sample(0,0,0);
         var dusk=SkyPalette.sample(.25,0,0);
         var night=SkyPalette.sample(.5,0,0);

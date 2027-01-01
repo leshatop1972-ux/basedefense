@@ -108,7 +108,7 @@ for z in range(13):
         for x in range(13):
             pos=np.array([2*x-12,2*y-8,2*z-12],float)
             val=int(255*max(0,1-np.linalg.norm(pos-[-4,0,-4])/8))
-            field[z*9+y,x]=[val,val,val,255]
+            field[z*9+y,x]=[val,0,0,255]
 gl('glActiveTexture',None,U)(0x84c1)
 lamp=texture(13,117,0x8058,0x1908,0x1401,field.ctypes.data)
 linear(lamp);bind_sampler(1,lamp)
@@ -153,6 +153,32 @@ assert np.max(np.abs(diff[:,:,3]))<=1,"light must not thin fog"
 assert diff[12:28,55:100,0].mean()>1.0, "local torch scattering"
 assert abs(diff[12:28,160:210,0].mean())<1.0, "not a screen-wide glow"
 print('Local light changes volume color without changing density.')
+# Clear-air scattering: real block light should produce localized glow, not a full-screen haze.
+u('Scattering',1.);u('Daylight',0.);u('Dungeon',0.);run(0.,0.,0.,33.)
+clear_lamp=np.empty_like(base)
+gl('glReadPixels',None,I,I,I,I,U,U,P)(0,0,w,h,0x1908,0x1401,clear_lamp.ctypes.data)
+assert clear_lamp[:,:,3].max()>7 and clear_lamp[:,:,3].max()<=49
+assert clear_lamp[12:28,55:100,3].mean()>clear_lamp[12:28,160:210,3].mean()+3
+# A column of direct skylight surrounded by darkness; no block light.
+shaft=np.zeros_like(field);shaft[:,:,3]=255
+for zz in range(13):
+    for yy in range(9):
+        for xx in range(13):
+            shaft[zz*9+yy,xx,1]=255 if 4<=zz<=5 and yy>=3 and 3<=xx<=5 else 0
+gl('glActiveTexture',None,U)(0x84c1);gl('glBindTexture',None,U,U)(0x0de1,lamp)
+gl('glTexSubImage2D',None,U,I,I,I,I,I,U,U,P)(0x0de1,0,0,0,13,117,0x1908,0x1401,shaft.ctypes.data)
+gl('glActiveTexture',None,U)(0x84c0)
+u('Daylight',1.);u('SunDir',(.5,.866,0.));run(0.,0.,0.,33.)
+sunshaft=np.empty_like(base)
+gl('glReadPixels',None,I,I,I,I,U,U,P)(0,0,w,h,0x1908,0x1401,sunshaft.ctypes.data)
+print('Sunshaft alpha min/max:',sunshaft[:,:,3].min(),sunshaft[:,:,3].max())
+assert sunshaft[:,:,3].max()>3 and sunshaft[:,:,3].min()==0,'localized skylight shaft'
+u('Scattering',0.);u('Dungeon',.85);run(0.,0.,0.,33.)
+dungeon=np.empty_like(base)
+gl('glReadPixels',None,I,I,I,I,U,U,P)(0,0,w,h,0x1908,0x1401,dungeon.ctypes.data)
+assert 0<dungeon[:,:,3].mean()<12,'subtle dust'
+u('Dungeon',0.);u('Scattering',0.)
+print('Clear-air local lighting, skylight shafts and dungeon dust verified.')
 # Restore original depth for the composition check.
 gl('glBindTexture',None,U,U)(0x0de1,source)
 gl('glTexSubImage2D',None,U,I,I,I,I,I,U,U,P)(0x0de1,0,0,0,w,h,0x1902,0x1406,depth.ctypes.data)

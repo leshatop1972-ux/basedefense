@@ -18,6 +18,9 @@
       "name": "Sampler0"
     },
     {
+      "name": "Sampler1"
+    },
+    {
       "name": "Sampler2"
     }
   ],
@@ -206,6 +209,49 @@
       "count": 1,
       "values": [
         0
+      ]
+    },
+    {
+      "name": "CloudOrigin",
+      "type": "float",
+      "count": 3,
+      "values": [
+        0,
+        64,
+        0
+      ]
+    },
+    {
+      "name": "CloudOffset",
+      "type": "float",
+      "count": 2,
+      "values": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "CloudRain",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0
+      ]
+    },
+    {
+      "name": "ShadowStrength",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0
+      ]
+    },
+    {
+      "name": "ShadowDetail",
+      "type": "float",
+      "count": 1,
+      "values": [
+        1
       ]
     }
   ]

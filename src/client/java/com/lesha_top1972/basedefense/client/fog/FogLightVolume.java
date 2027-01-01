@@ -1,6 +1,7 @@
 package com.lesha_top1972.basedefense.client.fog;
 
 import com.lesha_top1972.basedefense.client.weather.WeatherClient;
+import com.lesha_top1972.basedefense.client.atmosphere.AmbientScene;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.client.world.ClientWorld;
@@ -9,25 +10,26 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.LightType;
 
 /**
- * Low-resolution world-aligned field of real block light (not skylight).
+ * Low-resolution world-aligned field of real block light, skylight and solid occupancy.
  * Sample only loaded columns. Three depth slices/tick, completed fields are uploaded atomically.
  * The shader interpolates the atlas in three dimensions; the values cannot clear the fog.
  */
 final class FogLightVolume {
     static final int X=13,Y=9,Z=13,STEP=2;
-    private static final byte[] pending=new byte[X*Y*Z],complete=new byte[X*Y*Z];
+    private static final int[] pending=new int[X*Y*Z],complete=new int[X*Y*Z];
     private static final BlockPos.Mutable probe=new BlockPos.Mutable();
     private static ClientWorld world;
     private static NativeImageBackedTexture texture;
     private static int slice=Z,wait,px,py,pz,ox,oy,oz;
     private static boolean ready,dirty;
+    private static int maxLamp,minSky,maxSky,scanLamp,scanMinSky,scanMaxSky;
     private FogLightVolume(){}
     static void reset(){
         if(texture!=null){texture.close();texture=null;}
-        world=null;slice=Z;wait=0;ready=dirty=false;
+        world=null;slice=Z;wait=0;ready=dirty=false;maxLamp=0;minSky=15;maxSky=0;
     }
     static void tick(MinecraftClient client,float event){
-        if(event<.012f||WeatherClient.quality()==0||FogPass.program==null||client.world==null){
+        if(!AmbientScene.lightFieldNeeded(event)||WeatherClient.quality()==0||FogPass.program==null||client.world==null){
             if(world!=null)reset();
             return;
         }
@@ -40,7 +42,7 @@ final class FogLightVolume {
         if(ready&&(Math.abs(cx-ox)>8||Math.abs(cy-oy)>6||Math.abs(cz-oz)>8)){ready=false;dirty=false;slice=Z;wait=0;}
         if(slice==Z){
             if(wait>0&&cx==ox&&cy==oy&&cz==oz){wait--;return;}
-            px=cx;py=cy;pz=cz;slice=0;
+            px=cx;py=cy;pz=cz;slice=0;scanLamp=0;scanMinSky=15;scanMaxSky=0;
         }
         int end=Math.min(Z,slice+3);
         for(;slice<end;slice++) for(int x=0;x<X;x++){
@@ -48,14 +50,21 @@ final class FogLightVolume {
             boolean loaded=world.isChunkLoaded(wx>>4,wz>>4);
             for(int y=0;y<Y;y++){
                 int wy=py+y*STEP;
-                int level=loaded&&wy>=world.getBottomY()&&wy<world.getTopY()
-                        ?world.getLightLevel(LightType.BLOCK,probe.set(wx,wy,wz)):0;
-                pending[index(x,y,slice)]=(byte)(level*17);
+                int block=0,sky=0,opaque=255;
+                if(loaded&&wy>=world.getBottomY()&&wy<world.getTopY()){
+                    probe.set(wx,wy,wz);
+                    block=world.getLightLevel(LightType.BLOCK,probe);
+                    sky=world.getLightLevel(LightType.SKY,probe);
+                    opaque=world.getBlockState(probe).isOpaqueFullCube(world,probe)?255:0;
+                    scanLamp=Math.max(scanLamp,block);
+                    if(opaque==0){scanMinSky=Math.min(scanMinSky,sky);scanMaxSky=Math.max(scanMaxSky,sky);}
+                }
+                pending[index(x,y,slice)]=0xff000000|(opaque<<16)|(sky*17<<8)|block*17;
             }
         }
         if(slice==Z){
             System.arraycopy(pending,0,complete,0,complete.length);
-            ox=px;oy=py;oz=pz;ready=dirty=true;wait=3;
+            ox=px;oy=py;oz=pz;maxLamp=scanLamp;minSky=scanMinSky;maxSky=scanMaxSky;ready=dirty=true;wait=3;
         }
     }
     private static int index(int x,int y,int z){return (z*Y+y)*X+x;}
@@ -67,8 +76,7 @@ final class FogLightVolume {
             var image=texture.getImage();
             if(image==null)return 0;
             for(int z=0;z<Z;z++)for(int y=0;y<Y;y++)for(int x=0;x<X;x++){
-                int v=Byte.toUnsignedInt(complete[index(x,y,z)]);
-                image.setColor(x,z*Y+y,0xff000000|v|(v<<8)|(v<<16));
+                image.setColor(x,z*Y+y,complete[index(x,y,z)]);
             }
             texture.upload();
             texture.setFilter(true,false);
@@ -76,6 +84,7 @@ final class FogLightVolume {
         }
         return texture.getGlId();
     }
+    static boolean hasScattering(float day){return ready&&(maxLamp>=4||day>.10f&&minSky<13&&maxSky>8);}
     // Camera-relative subtraction in double precision also works at the world border.
     static float relativeX(double cameraX){return (float)(ox+.5-cameraX);}
     static float relativeY(double cameraY){return (float)(oy+.5-cameraY);}

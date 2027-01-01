@@ -2,6 +2,7 @@ package com.lesha_top1972.basedefense.client.weather;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.lesha_top1972.basedefense.client.fog.FogVisuals;
+import com.lesha_top1972.basedefense.client.atmosphere.AmbientScene;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.CloudRenderMode;
 import com.lesha_top1972.basedefense.weather.SkyPalette;
@@ -23,7 +24,7 @@ public final class WeatherSky {
     static ShaderProgram program, cloudProgram;
     private static Framebuffer cloudLayer;
     private static boolean cloudFailed, cloudDrawn;
-    private static final Identifier CLOUD_NOISE=new Identifier("basedefense","textures/environment/cloud_volume.png");
+    static final Identifier CLOUD_NOISE=new Identifier("basedefense","textures/environment/cloud_volume.png");
     private static float driftX,driftZ;
     private static ClientWorld paletteWorld;
     private static long paletteTime,paletteCelestial;
@@ -47,6 +48,9 @@ public final class WeatherSky {
                   (!entity.hasStatusEffect(StatusEffects.BLINDNESS)&&!entity.hasStatusEffect(StatusEffects.DARKNESS)));
     }
     public static void startFrame(){cloudDrawn=false;}
+    static boolean hasCloudLayer(){return cloudDrawn;}
+    static float cloudOffsetX(float d){var w=MinecraftClient.getInstance().world;return (w.getTime()%307200L+d)*.02f+(driftX*450f)%3072f;}
+    static float cloudOffsetZ(float d){var w=MinecraftClient.getInstance().world;return (w.getTime()%307200L+d)*.01f+(driftZ*450f)%3072f;}
     public static boolean replaceClouds(float d) {
         return enabled() && cameraAllows(MinecraftClient.getInstance().gameRenderer.getCamera()) &&
                 (cloudDrawn || FogVisuals.fog(d)>.95f || MinecraftClient.getInstance().options.getCloudRenderModeValue()==CloudRenderMode.OFF);
@@ -103,6 +107,9 @@ public final class WeatherSky {
                 RenderSystem.setShaderTexture(1,CLOUD_NOISE);
                 program.getUniform("Horizon").set((float)fog.x,(float)fog.y,(float)fog.z);
                 program.getUniform("Eternal").set(FogVisuals.fog(d));
+                program.getUniform("Aurora").set(AmbientScene.aurora(d)*(1-palette.day()));
+                program.getUniform("Anomaly").set(AmbientScene.anomaly(d));
+                program.getUniform("AnomalyKind").set(AmbientScene.anomalyKind());
                 cube(mat);
             } else releaseClouds();
             RenderSystem.setShaderTexture(0,oldTexture);
@@ -140,8 +147,7 @@ public final class WeatherSky {
             RenderSystem.setShaderTexture(0,CLOUD_NOISE);
             cloudProgram.getUniform("CameraOrigin").set((float)(cam.x%196608),(float)cam.y,(float)(cam.z%196608));
             // All noise scales divide 3072 blocks; wrapping time here is spatially seamless.
-            float ticks=(mc.world.getTime()%307200L)+d;
-            cloudProgram.getUniform("CloudOffset").set(ticks*.02f+(driftX*450f)%3072f,ticks*.01f+(driftZ*450f)%3072f);
+            cloudProgram.getUniform("CloudOffset").set(cloudOffsetX(d),cloudOffsetZ(d));
             cloudProgram.getUniform("SunDir").set(palette.sunX(),palette.sunY(),0f);
             cloudProgram.getUniform("Rain").set(WeatherClient.rain(d));
             cloudProgram.getUniform("Snow").set(WeatherClient.localSnow(d));

@@ -66,14 +66,14 @@ def read(width,height):
     gl('glReadPixels',None,I,I,I,I,U,U,P)(0,0,width,height,0x1908,0x1401,out.ctypes.data)
     return out[::-1].copy()
 
-def run(name,origin=(760.,77.,940.),forward=(0,.25,-1),sun=(.5,.866,0),rain=0.,day=1.,twilight=0.,violet=0.,flash=0.,eternal=0.,detail=2.,snow=0.,horizon=(.56,.70,.85),save=False):
+def run(name,origin=(760.,77.,940.),forward=(0,.25,-1),sun=(.5,.866,0),rain=0.,day=1.,twilight=0.,violet=0.,flash=0.,eternal=0.,detail=2.,snow=0.,horizon=(.56,.70,.85),aurora=0.,anomaly=0.,kind=0.,clouds=True,save=False):
     common=dict(Rain=rain,Snow=snow,Day=day,Twilight=twilight,StormViolet=violet,StormFlash=flash,Eternal=eternal,Horizon=horizon,SunDir=sun)
     surface,sw,sh=(normal_layer,w*3//4,h*3//4) if detail<1.5 else (layer,cw,ch)
     attach(surface,sw,sh)
     program(cloud,forward,noise,dict(common,CameraOrigin=origin,CloudOffset=(92.,48.),Detail=detail))
     alpha=read(sw,sh)
     attach(target,w,h)
-    program(sky,forward,surface,dict(common,Clock=100.,CameraXZ=(origin[0]/450.,origin[2]/450.),CameraHeight=origin[1],MoonPhase=1.,CloudLayer=1.,TargetSize=(w,h)))
+    program(sky,forward,surface,dict(common,Clock=100.,CameraXZ=(origin[0]/450.,origin[2]/450.),CameraHeight=origin[1],MoonPhase=1.,CloudLayer=float(clouds),Aurora=aurora,Anomaly=anomaly,AnomalyKind=kind,TargetSize=(w,h)))
     img=read(w,h)
     if save:Image.fromarray(img[:,:,:3]).save('/tmp/bd-volume-'+name+'.png')
     print(name,'nonzero',round(float((alpha[:,:,3]>12).mean()),3),'opaque',round(float((alpha[:,:,3]>220).mean()),3),'max',alpha[:,:,3].max())
@@ -92,7 +92,17 @@ if __name__=='__main__':
     storm,_=run('storm',rain=1.,violet=.8,horizon=(.31,.29,.42),save=save)
     run('sunset',forward=(-1,.15,0),sun=(-.985,.173,0),day=.5,twilight=1.,horizon=(.65,.35,.29),save=save)
     run('dawn',forward=(1,.15,0),sun=(.985,.173,0),day=.5,twilight=1.,horizon=(.64,.43,.42),save=save)
-    run('night',sun=(.2,-.98,0),day=0.,horizon=(.03,.04,.08),save=save)
+    _,night=run('night',sun=(.2,-.98,0),day=0.,horizon=(.03,.04,.08),save=save)
+    _,aurora=run('aurora',sun=(.2,-.98,0),day=0.,aurora=1.,horizon=(.03,.04,.08),save=save)
+    _,open_aurora=run('aurora_open',sun=(.2,-.98,0),day=0.,aurora=1.,clouds=False,horizon=(.03,.04,.08),save=save)
+    _,quiet=run('anomaly',sun=(.2,-.98,0),day=0.,anomaly=1.,horizon=(.03,.04,.08),save=save)
+    _,shimmer=run('shimmer',sun=(.2,-.98,0),day=0.,anomaly=1.,kind=1.,horizon=(.03,.04,.08),save=save)
+    assert (aurora[:,:,1].astype(float)-night[:,:,1]).max()>15,'visible aurora'
+    # The camera is tilted upward by atan(.25); actual horizon is not the image center.
+    horizon_row=int(h*(.5+.25*focal*.5))+1
+    assert np.abs(aurora[horizon_row:].astype(float)-night[horizon_row:]).max()<=2,'no aurora below horizon'
+    assert np.abs(quiet.astype(float)-night).max()>5 and np.abs(shimmer.astype(float)-quiet).max()>5,'distinct anomalies'
+    print('Aurora and two anomaly palettes verified.')
     snowfall,_=run('snow',rain=.58,snow=.58,horizon=(.50,.56,.64),save=save)
     blizzard,_=run('blizzard',rain=1.,snow=1.,horizon=(.54,.60,.68),save=save)
     assert blizzard[:,:,3].mean()>snowfall[:,:,3].mean()

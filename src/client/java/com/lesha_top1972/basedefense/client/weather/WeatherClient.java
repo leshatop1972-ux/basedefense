@@ -1,6 +1,7 @@
 package com.lesha_top1972.basedefense.client.weather;
 
 import com.lesha_top1972.basedefense.weather.Atmosphere;
+import com.lesha_top1972.basedefense.client.atmosphere.AmbientScene;
 import com.lesha_top1972.basedefense.client.fog.FogPass;
 import com.lesha_top1972.basedefense.weather.WeatherModel;
 import com.lesha_top1972.basedefense.weather.SkyPalette;
@@ -29,6 +30,7 @@ public final class WeatherClient {
     public static void init() {
         WeatherOptions.init();
         WetShader.init();
+        AmbientScene.init();
         ClientPlayNetworking.registerGlobalReceiver(Atmosphere.SYNC, (client, handler, buf, sender) -> {
             float a = buf.readFloat(), b = buf.readFloat(), x = buf.readFloat(), z = buf.readFloat();
             boolean snow=buf.isReadable()&&buf.readBoolean();
@@ -63,7 +65,7 @@ public final class WeatherClient {
         });
     }
     private static void reset() {
-        visualsRunning=false; WeatherAudio.reset(); WeatherGeometry.reset(); WeatherSky.reset(); flash = prevFlash = 0;
+        visualsRunning=false; AmbientScene.reset(); WeatherAudio.reset(); WeatherGeometry.reset(); WeatherSky.reset(); flash = prevFlash = 0;
         exposure = biomeRain = 1; biomeSnow=prevBiomeSnow=0;
     }
     private static void tick(MinecraftClient c) {
@@ -92,7 +94,7 @@ public final class WeatherClient {
             }
             if(total>0){exposure+=(e/total-exposure)*.40f;biomeRain+=(nr/total-biomeRain)*.35f;biomeSnow+=(ns/total-biomeSnow)*.35f;}
         }
-        WeatherSky.tick(); WeatherGeometry.tick(c); WeatherAudio.tick(c);
+        AmbientScene.tick(c); WeatherSky.tick(); WeatherGeometry.tick(c); WeatherAudio.tick(c);
     }
     public static void realThunder(double x,double y,double z) { WeatherAudio.thunder(new Vec3d(x,y,z),false); }
     public static boolean active() {

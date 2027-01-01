@@ -10,6 +10,9 @@ uniform vec2 CameraXZ;
 uniform sampler2D Sampler0;
 uniform sampler2D Sampler1;
 uniform float CameraHeight;
+uniform float Aurora;
+uniform float Anomaly;
+uniform float AnomalyKind;
 uniform vec2 TargetSize;
 uniform float CloudLayer;
 uniform vec3 Horizon;
@@ -126,6 +129,45 @@ vec3 hauntedCanopy(vec3 d,float h) {
     vec3 veil=accumulated+trans*Horizon;
     return mix(Horizon,veil,smoothstep(.02,.35,h))+vec3(.025,.035,.055)*StormFlash;
 }
+// A set of softly folded, tall curtains on the northern horizon. Layers have
+// individual depths, changing folds and height-dependent atmospheric emission.
+vec3 polarLights(vec3 d) {
+    if(d.z>=-.08||d.y<.015||Aurora<.001)return vec3(0);
+    vec3 sum=vec3(0);
+    float time=Clock*.0125663706;
+    for(int i=0;i<3;i++){
+        float k=float(i);
+        float distance=580.0+k*270.0;
+        vec3 p=d*(-distance/d.z);
+        float x=p.x;
+        float offset=sin(x*.0045+k*1.7+time)*48.0+sin(x*.012-time+k)*18.0;
+        float bottom=104.0+k*29.0+offset+35.0*sin(x*.002+1.6*k);
+        float height=250.0+70.0*sin(x*.005+time*.5+k);
+        float h=(p.y-bottom)/height;
+        float vertical=exp(-max(0.0,h)*2.65)*smoothstep(-.075,.055,h)*(1.0-smoothstep(.70,1.08,h));
+        float folds=.24+.76*noise2(vec2(x*.016+k*42.0+sin(time*.5)*1.1,2.4+k*.7));
+        float fine=.58+.42*noise2(vec2(x*.084-sin(time*.5)*.8,k*31.0));
+        float arch=1.0-smoothstep(distance*.85,distance*1.95,abs(x));
+        float ripple=.70+.30*sin(x*.009+k+time+sin(x*.021)*.6);
+        vec3 lower=mix(vec3(.13,.74,.36),vec3(.11,.62,.65),.5+.5*sin(x*.006+k+time*.5));
+        vec3 color=mix(lower,vec3(.49,.29,.68),smoothstep(.26,.86,h)*.70);
+        sum+=color*vertical*folds*fine*arch*ripple*(i==0?.84:.43);
+    }
+    return sum*Aurora*smoothstep(.015,.13,d.y);
+}
+vec3 strangeAir(vec3 d) {
+    if(Anomaly<.001)return vec3(0);
+    // Faint, localized atmospheric airglow, rather than a full-screen purple filter.
+    vec3 p=d*vec3(2.6,1.7,2.6)+vec3(sin(Clock*.000523599)*.85,0,cos(Clock*.000523599)*.85);
+    float n=fogNoise(p*.57+vec3(.6,.11,.73)).g;
+    float n2=fogNoise(p*1.28+vec3(.39,.17,.4)).r;
+    float band=smoothstep(.28,.76,n*.72+n2*.28)*smoothstep(.02,.31,d.y)*(1.0-smoothstep(.72,1.0,d.y));
+    vec3 quiet=mix(vec3(.036,.090,.105),vec3(.12,.066,.15),n)*band;
+    // The second anomaly is a slow pearlescent, irregular sky glow (no flash).
+    float swirls=smoothstep(.35,.76,n2*.62+n*.38);
+    vec3 shimmer=mix(vec3(.075,.052,.13),vec3(.12,.17,.19),swirls)*band*1.35;
+    return mix(quiet,shimmer,AnomalyKind)*Anomaly;
+}
 void main() {
     vec3 d=normalize(ray);
     float h=max(0.0,d.y);
@@ -134,6 +176,8 @@ void main() {
     float dawn=smoothstep(-.4,.4,SunDir.x);
     float storm=smoothstep(.62,1.0,Rain);
     vec3 col=celestial(d,h,atmosphere(d,h,dawn,storm));
+    col+=polarLights(d)*(1.0-Rain)*(1.0-Eternal);
+    col+=strangeAir(d)*(1.0-Eternal);
     col=mix(col,vec3(.74,.80,1.0),StormFlash*.48);
     if(e>.001)col=mix(col,hauntedCanopy(d,h),e);
     col=mix(Horizon,col,horizon);
