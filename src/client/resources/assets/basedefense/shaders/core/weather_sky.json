@@ -1,7 +1,7 @@
 {
   "blend": {
     "func": "add",
-    "srcrgb": "srcalpha",
+    "srcrgb": "one",
     "dstrgb": "1-srcalpha"
   },
   "vertex": "basedefense:weather_sky",
@@ -148,7 +148,7 @@
       ]
     },
     {
-      "name": "MoonPhase",
+      "name": "WeatherSkyStrength",
       "type": "float",
       "count": 1,
       "values": [

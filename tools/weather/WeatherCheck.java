@@ -16,6 +16,16 @@ public class WeatherCheck {
             check(shadow<=prev&&prev-shadow<.001f,"continuous shadow onset");
             prev=shadow;
         }
+        for(float rain:new float[]{0,.035f,.13f,.58f,.66f})
+            check(WeatherModel.skyWeather(rain)==0 && WeatherModel.skyPaletteStrength(rain,0)==0,"ordinary weather no sky palette");
+        check(WeatherModel.skyWeather(.87f)>.99999f&&WeatherModel.skyWeather(1)==1,"severe sky palette");
+        check(WeatherModel.skyFog(0)==0&&WeatherModel.skyFog(1)==1&&WeatherModel.skyPaletteStrength(0,1)==1,"eternal canopy");
+        float skyPrevious=0;
+        for(int i=0;i<=1000;i++){
+            float current=WeatherModel.skyWeather(i/1000f);
+            check(current>=skyPrevious&&current-skyPrevious<.008,"smooth severe event transition");
+            skyPrevious=current;
+        }
         check(WeatherModel.haze(.10f)==0&&Math.abs(WeatherModel.haze(.16f)-.16f)<.00001f,"haze fade");
         check(WeatherModel.rainTarget(Mode.AUTO,false,false,true,1000)==0,"clear");
         check(WeatherModel.rainTarget(Mode.AUTO,true,true,true,30)<.12,"overcast");

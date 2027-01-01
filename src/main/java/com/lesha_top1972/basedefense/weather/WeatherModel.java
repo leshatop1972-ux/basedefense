@@ -60,6 +60,18 @@ public final class WeatherModel {
         float t=clamp((mist-.10f)/.06f);
         return mist*t*t*(3-2*t);
     }
+    /** The ordinary rain/snow front is .58; only severe events replace the vanilla sky's color. */
+    public static float skyWeather(float rain) {
+        float t=clamp((rain-.66f)/.21f);
+        return t*t*(3-2*t);
+    }
+    public static float skyFog(float eternal) {
+        float t=clamp((eternal-.015f)/.945f);
+        return t*t*(3-2*t);
+    }
+    public static float skyPaletteStrength(float rain,float eternal) {
+        return 1-(1-skyWeather(rain))*(1-skyFog(eternal));
+    }
     public static float cloudShadow(float sunY,float rain,float eternal,int quality) {
         float t=clamp((eternal-.08f)/.40f);
         return clamp((sunY-.10f)/.37f)*(1-rain*.80f)*(quality==2?.24f:.17f)*(1-t*t*(3-2*t));

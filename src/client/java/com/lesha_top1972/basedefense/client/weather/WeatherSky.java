@@ -5,6 +5,7 @@ import com.lesha_top1972.basedefense.client.fog.FogVisuals;
 import com.lesha_top1972.basedefense.client.atmosphere.AmbientScene;
 import net.minecraft.client.MinecraftClient;
 import com.lesha_top1972.basedefense.weather.SkyPalette;
+import com.lesha_top1972.basedefense.weather.WeatherModel;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.client.gl.ShaderProgram;
 import net.minecraft.util.Identifier;
@@ -30,9 +31,14 @@ public final class WeatherSky {
     public static float fogDriftX(){return driftX*12f;}
     public static float fogDriftZ(){return driftZ*12f;}
     private static final int[][] FACES={{0,1,3,2},{5,4,6,7},{4,0,2,6},{1,5,7,3},{2,3,7,6},{4,5,1,0}};
+    /** Capability check; does not imply that the ordinary sky is being replaced. */
     public static boolean enabled() {
         return program!=null && WeatherClient.quality()>0 &&
                 (WeatherClient.active()||FogVisuals.fog(1)>.001f);
+    }
+    /** Only the event palette can change the ordinary horizon/lightmap, not the clear sunrise or sunset. */
+    static float paletteStrength(float d) {
+        return enabled()?WeatherModel.skyPaletteStrength(WeatherClient.rain(d),FogVisuals.fog(d)):0;
     }
     private static boolean cameraAllows(Camera camera) {
         return camera.getSubmersionType()==CameraSubmersionType.NONE &&
@@ -63,16 +69,24 @@ public final class WeatherSky {
         return w==null?0:((w.getTime()%240000L)+d)/20f;
     }
     public static void render(MatrixStack matrices,Camera camera,float d) {
-        if(!cameraAllows(camera) || (!enabled()&&(!WeatherClient.active()||WeatherClient.rain(d)<.055f))) {return;}
+        if(!cameraAllows(camera))return;
+        boolean supported=enabled();
+        float r=WeatherClient.rain(d),eternal=FogVisuals.fog(d),flash=WeatherClient.flash(d);
+        float severe=supported?WeatherModel.skyWeather(r):0;
+        float fogMask=supported?WeatherModel.skyFog(eternal):0;
+        float aurora=supported?AmbientScene.aurora(d):0,anomaly=supported?AmbientScene.anomaly(d):0;
+        boolean overlay=supported&&(severe>.0001f||fogMask>.0001f||flash>.0001f||aurora>.001f||anomaly>.001f);
+        boolean lightning=WeatherClient.active()&&eternal<.62f&&WeatherGeometry.skyLightningVisible();
+        // No shader draw, state change, geometry or texture binding on an ordinary day/night.
+        if(!overlay&&!lightning)return;
         Matrix4f mat=matrices.peek().getPositionMatrix();
         RenderSystem.depthMask(false); RenderSystem.disableDepthTest(); RenderSystem.disableCull();
         RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.setShaderColor(1,1,1,1);
-        int oldTexture=RenderSystem.getShaderTexture(0),oldFogNoise=RenderSystem.getShaderTexture(1);
+        int oldTexture=RenderSystem.getShaderTexture(0);
         try {
-            if(enabled()) {
+            if(overlay) {
                 Vec3d cam=camera.getPos();
                 Vec3d fog=FogVisuals.sceneColor();
-                float r=WeatherClient.rain(d);
                 var palette=palette(d);
                 RenderSystem.setShader(()->program);
                 RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();
@@ -82,23 +96,23 @@ public final class WeatherSky {
                 program.getUniform("Twilight").set(palette.twilight());
                 program.getUniform("StormViolet").set(palette.violet());
                 program.getUniform("SunDir").set(palette.sunX(),palette.sunY(),0f);
-                program.getUniform("MoonPhase").set((float)MinecraftClient.getInstance().world.getMoonPhase());
-                program.getUniform("StormFlash").set(WeatherClient.flash(d));
+                program.getUniform("StormFlash").set(flash);
+                program.getUniform("WeatherSkyStrength").set(severe);
                 program.getUniform("Clock").set(time(d));
                 program.getUniform("CameraXZ").set((float)(cam.x%12288)/450f,(float)(cam.z%12288)/450f);
                 program.getUniform("CameraHeight").set((float)cam.y);
                 RenderSystem.setShaderTexture(0,CLOUD_NOISE);
                 program.getUniform("Horizon").set((float)fog.x,(float)fog.y,(float)fog.z);
-                program.getUniform("Eternal").set(FogVisuals.fog(d));
-                program.getUniform("Aurora").set(AmbientScene.aurora(d)*(1-palette.day()));
-                program.getUniform("Anomaly").set(AmbientScene.anomaly(d));
+                program.getUniform("Eternal").set(eternal);
+                program.getUniform("Aurora").set(aurora*(1-palette.day()));
+                program.getUniform("Anomaly").set(anomaly);
                 program.getUniform("AnomalyKind").set(AmbientScene.anomalyKind());
                 cube(mat);
             }
             RenderSystem.setShaderTexture(0,oldTexture);
-            if(FogVisuals.fog(d)<.62f) WeatherGeometry.renderSkyLightning(mat,camera.getPos(),d);
+            if(lightning) WeatherGeometry.renderSkyLightning(mat,camera.getPos(),d);
         } finally {
-            RenderSystem.setShaderTexture(0,oldTexture);RenderSystem.setShaderTexture(1,oldFogNoise);
+            RenderSystem.setShaderTexture(0,oldTexture);
             RenderSystem.defaultBlendFunc();RenderSystem.disableBlend();RenderSystem.enableCull();RenderSystem.depthMask(true);RenderSystem.enableDepthTest();
             RenderSystem.setShaderColor(1,1,1,1);
         }

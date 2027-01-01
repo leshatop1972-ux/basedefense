@@ -17,7 +17,7 @@ uniform float Eternal;
 uniform vec3 SunDir;
 uniform float Twilight;
 uniform float StormViolet;
-uniform float MoonPhase;
+uniform float WeatherSkyStrength;
 
 
 float hash(vec2 p) {
@@ -29,53 +29,6 @@ float noise2(vec2 p) {
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.0),f.x),f.y);
 }
 
-float nightStars(vec3 d) {
-    // The star grid rotates with the celestial sky, rather than sticking to screen coordinates.
-    vec3 q=vec3(d.x*SunDir.y+d.y*SunDir.x,d.y*SunDir.y-d.x*SunDir.x,d.z);
-    vec2 sphere=vec2(atan(q.z,q.x)*.15915494+.5,asin(clamp(q.y,-1.0,1.0))*.31830989+.5);
-    vec2 p=sphere*vec2(208.0,104.0),i=floor(p),f=fract(p);
-    float aa=clamp(fwidth(p.x)+fwidth(p.y),.018,.24)*.28;
-    float s=hash(i);
-    if(s<.935)return 0.0;
-    vec2 offset=.22+.56*vec2(hash(i+18.1),hash(i+61.9));
-    float r=length(f-offset);
-    float radius=mix(.035,.105,hash(i+37.4));
-    float core=1.0-smoothstep(radius*.25,radius+aa,r);
-    return core*mix(.38,1.0,hash(i+2.8));
-}
-vec3 celestial(vec3 d,float h,vec3 sky) {
-    vec3 sun=normalize(SunDir);
-    float solar=max(0.0,dot(d,sun));
-    float height=clamp(sun.y,0.0,1.0);
-    float trans=(1.0-Rain*.90)*(1.0-Eternal);
-    vec3 gold=mix(vec3(1.0,.61,.34),vec3(1.0,.85,.62),height);
-    float halo=pow(solar,22.0)*.18+pow(solar,112.0)*.24;
-    float disk=smoothstep(.99948,.99978,solar);
-    float sunVisible=smoothstep(-.046,.02,sun.y);
-    sky+=gold*halo*trans*sunVisible;
-    sky=mix(sky,vec3(1.0,.96,.82),disk*trans*sunVisible);
-    float night=(1.0-smoothstep(-.38,-.08,sun.y))*smoothstep(.015,.25,h);
-    if(night>.001) {
-        float star=nightStars(d)*night*(1.0-Rain*.91);
-        sky+=vec3(.68,.79,1.0)*star*.77;
-        vec3 moon=-sun;
-        float m=max(0.0,dot(d,moon));
-        if(m>.970) {
-            vec3 across=vec3(moon.y,-moon.x,0);
-            vec2 lunar=vec2(dot(d,across),d.z)/.036;
-            float r2=dot(lunar,lunar);
-            float mask=(1.0-smoothstep(.94,1.035,r2))*step(0.0,m);
-            float z=sqrt(max(0.0,1.0-r2));
-            float phase=MoonPhase*.78539816;
-            float lit=smoothstep(-.09,.09,lunar.x*sin(phase)+z*cos(phase));
-            float craters=.86+.14*noise2(lunar*5.8+vec2(9.2,1.3));
-            float moonVis=night*(1.0-Rain*.93);
-            sky+=vec3(.13,.19,.30)*pow(m,260.0)*moonVis*(.25+.75*(.5+.5*cos(phase)));
-            sky=mix(sky,vec3(.16,.20,.28)*.23+vec3(.70,.79,.90)*lit*craters,mask*moonVis);
-        }
-    }
-    return sky;
-}
 vec3 atmosphere(vec3 d,float h,float dawn,float storm) {
     float light=Day;
     float facing=max(0.0,dot(d,normalize(SunDir)));
@@ -174,13 +127,24 @@ void main() {
         fragColor=vec4(clamp(mix(Horizon,hauntedCanopy(d,h),horizon),0.0,1.0),1.0);
         return; // Ordinary sky is hidden by the eternal fog.
     }
-    float dawn=smoothstep(-.4,.4,SunDir.x);
-    float storm=smoothstep(.62,1.0,Rain);
-    vec3 col=celestial(d,h,atmosphere(d,h,dawn,storm));
-    col+=polarLights(d)*(1.0-Rain)*(1.0-Eternal);
-    col+=strangeAir(d)*(1.0-Eternal);
-    col=mix(col,vec3(.74,.80,1.0),StormFlash*.48);
-    if(e>.001)col=mix(col,hauntedCanopy(d,h),e);
-    col=mix(Horizon,col,horizon);
-    fragColor=vec4(clamp(col,0.0,1.0),1.0);
+    // Premultiplied event layers over the actual vanilla sky. No competing discs,
+    // procedural stars, or fixed color grading during ordinary day/night.
+    float a=WeatherSkyStrength;
+    vec3 col=vec3(0);
+    if(a>0.0){
+        float dawn=smoothstep(-.4,.4,SunDir.x);
+        float storm=smoothstep(.62,1.0,Rain);
+        col=mix(Horizon,atmosphere(d,h,dawn,storm),horizon)*a;
+    }
+    // Aurora and anomalies are localized emission; with alpha zero they add light
+    // without painting over the vanilla moon, stars or background.
+    col+=(polarLights(d)*(1.0-Rain)+strangeAir(d))*(1.0-Eternal)*horizon;
+    float flash=StormFlash*.48;
+    col=col*(1.0-flash)+mix(Horizon,vec3(.74,.80,1.0),horizon)*flash;
+    a=a*(1.0-flash)+flash;
+    if(e>0.0){
+        col=mix(col,mix(Horizon,hauntedCanopy(d,h),horizon),e);
+        a=mix(a,1.0,e);
+    }
+    fragColor=vec4(clamp(col,0.0,1.0),a);
 }

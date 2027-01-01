@@ -306,8 +306,11 @@ public final class WeatherGeometry {
                 +Math.exp(-Math.pow((age-12)/2.4,2))*.66+Math.exp(-Math.pow((age-20)/3.4,2))*.37);
         return MathHelper.clamp(a,0,1);
     }
+    static boolean skyLightningVisible(){
+        return !bolts.isEmpty()&&!MinecraftClient.getInstance().options.getHideLightningFlashes().getValue();
+    }
     public static void renderSkyLightning(Matrix4f m,Vec3d cam,float d) {
-        if(bolts.isEmpty()||MinecraftClient.getInstance().options.getHideLightningFlashes().getValue()) return;
+        if(!skyLightningVisible()) return;
         BufferBuilder b=Tessellator.getInstance().getBuffer();
         RenderSystem.setShader(GameRenderer::getPositionColorProgram);
         RenderSystem.enableBlend(); RenderSystem.blendFunc(com.mojang.blaze3d.platform.GlStateManager.SrcFactor.SRC_ALPHA,com.mojang.blaze3d.platform.GlStateManager.DstFactor.ONE);

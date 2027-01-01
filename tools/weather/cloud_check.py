@@ -20,7 +20,7 @@ def attach(t,width,height):
     gl('glFramebufferTexture2D',None,U,U,U,U,I)(0x8d40,0x8ce0,0x0de1,t,0)
     assert gl('glCheckFramebufferStatus',U,U)(0x8d40)==0x8cd5
     gl('glViewport',None,I,I,I,I)(0,0,width,height)
-    gl('glDisable',None,U)(0x0be2)  # cloud output is already premultiplied
+    gl('glDisable',None,U)(0x0be2)
     gl('glClearColor',None,F,F,F,F)(0,0,0,0);gl('glClear',None,U)(0x4000)
 vao=U();buf=U();gl('glGenVertexArrays',None,I,c.POINTER(U))(1,c.byref(vao));gl('glBindVertexArray',None,U)(vao)
 gl('glGenBuffers',None,I,c.POINTER(U))(1,c.byref(buf));gl('glBindBuffer',None,U,U)(0x8892,buf)
@@ -59,12 +59,30 @@ def read(width,height):
     gl('glReadPixels',None,I,I,I,I,U,U,P)(0,0,width,height,0x1908,0x1401,out.ctypes.data)
     return out[::-1].copy()
 
-def run(name,origin=(760.,77.,940.),forward=(0,.25,-1),sun=(.5,.866,0),rain=0.,day=1.,twilight=0.,violet=0.,flash=0.,eternal=0.,snow=0.,horizon=(.56,.70,.85),aurora=0.,anomaly=0.,kind=0.,save=False):
-    common=dict(Rain=rain,Snow=snow,Day=day,Twilight=twilight,StormViolet=violet,StormFlash=flash,Eternal=eternal,Horizon=horizon,SunDir=sun)
+# Synthetic ordinary sky, with square celestial markers and a nonuniform horizon.
+# This is not game artwork: it detects any unexpected alteration of the destination.
+yy,xx=np.indices((h,w))
+vanilla=np.empty((h,w,4),np.uint8)
+vanilla[:,:,0]=35+yy*68//h;vanilla[:,:,1]=65+yy*85//h;vanilla[:,:,2]=102+yy*95//h
+vanilla[:,:,3]=255
+vanilla[40:62,105:127,:3]=[240,230,180]
+vanilla[82:90,280:288,:3]=[230,230,245]
+vanilla[100:103,350:353,:3]=[200,215,240]
+vanilla=np.ascontiguousarray(vanilla)
+def smooth(lo,hi,x):
+    t=max(0.,min(1.,(x-lo)/(hi-lo)))
+    return t*t*(3-2*t)
+def run(name,origin=(760.,77.,940.),forward=(0,.25,-1),sun=(.5,.866,0),rain=0.,day=1.,twilight=0.,violet=0.,flash=0.,eternal=0.,snow=0.,horizon=(.56,.70,.85),aurora=0.,anomaly=0.,kind=0.,save=False,composite=True):
+    common=dict(Rain=rain,Snow=snow,Day=day,Twilight=twilight,StormViolet=violet,StormFlash=flash,Eternal=eternal,Horizon=horizon,SunDir=sun,WeatherSkyStrength=smooth(.66,.87,rain))
     attach(target,w,h)
-    program(sky,forward,noise,dict(common,Clock=100.,CameraXZ=(origin[0]/450.,origin[2]/450.),CameraHeight=origin[1],MoonPhase=1.,Aurora=aurora,Anomaly=anomaly,AnomalyKind=kind))
+    if composite:
+        gl('glBindTexture',None,U,U)(0x0de1,target)
+        gl('glTexSubImage2D',None,U,I,I,I,I,I,U,U,P)(0x0de1,0,0,0,w,h,0x1908,0x1401,vanilla.ctypes.data)
+        gl('glEnable',None,U)(0x0be2)
+        gl('glBlendFunc',None,U,U)(1,0x0303) # GL_ONE, GL_ONE_MINUS_SRC_ALPHA
+    program(sky,forward,noise,dict(common,Clock=100.,CameraXZ=(origin[0]/450.,origin[2]/450.),CameraHeight=origin[1],Aurora=aurora,Anomaly=anomaly,AnomalyKind=kind))
     img=read(w,h)
-    assert np.all(img[:,:,3]==255),name
+    if composite:assert np.all(img[:,:,3]==255),name
     if save:Image.fromarray(img[:,:,:3]).save('/tmp/bd-sky-'+name+'.png')
     return img
 
@@ -72,25 +90,39 @@ if __name__=='__main__':
     import sys
     save='--images' in sys.argv
     base=run('day',save=save)
+    assert np.array_equal(base,vanilla[::-1]),'ordinary sky must remain byte-identical'
+    for name,settings in [
+        ('sunset',dict(forward=(-1,.15,0),sun=(-.985,.173,0),day=.5,twilight=1.)),
+        ('dawn',dict(forward=(1,.15,0),sun=(.985,.173,0),day=.5,twilight=1.)),
+        ('night',dict(sun=(.2,-.98,0),day=0.)),
+        ('drizzle',dict(rain=.13)),('rain',dict(rain=.58)),('snow',dict(rain=.58,snow=.58))]:
+        assert np.array_equal(run(name,save=save,**settings),base),name
     storm=run('storm',rain=1.,violet=.8,horizon=(.31,.29,.42),save=save)
-    assert (base[:,:,:3].astype(float)-storm[:,:,:3]).mean()>15,'storm sky darkens'
-    run('sunset',forward=(-1,.15,0),sun=(-.985,.173,0),day=.5,twilight=1.,horizon=(.65,.35,.29),save=save)
-    run('dawn',forward=(1,.15,0),sun=(.985,.173,0),day=.5,twilight=1.,horizon=(.64,.43,.42),save=save)
+    assert np.abs(base[:,:,:3].astype(float)-storm[:,:,:3]).mean()>15,'storm sky changes'
+    # Regional emission layers must not replace the vanilla background or darken markers.
     night=run('night',sun=(.2,-.98,0),day=0.,horizon=(.03,.04,.08),save=save)
     aurora=run('aurora',sun=(.2,-.98,0),day=0.,aurora=1.,horizon=(.03,.04,.08),save=save)
     quiet=run('anomaly',sun=(.2,-.98,0),day=0.,anomaly=1.,horizon=(.03,.04,.08),save=save)
     shimmer=run('shimmer',sun=(.2,-.98,0),day=0.,anomaly=1.,kind=1.,horizon=(.03,.04,.08),save=save)
     assert (aurora[:,:,1].astype(float)-night[:,:,1]).max()>15,'visible aurora'
-    # The camera is tilted upward by atan(.25); actual horizon is not the image center.
+    assert np.min(aurora.astype(float)-night)>=0,'aurora must only add light'
     horizon_row=int(h*(.5+.25*focal*.5))+1
     assert np.abs(aurora[horizon_row:].astype(float)-night[horizon_row:]).max()<=2,'no aurora below horizon'
     assert np.abs(quiet.astype(float)-night).max()>5 and np.abs(shimmer.astype(float)-quiet).max()>5,'distinct anomalies'
-    print('Aurora and two anomaly palettes verified.')
-    snowfall=run('snow',rain=.58,snow=.58,horizon=(.50,.56,.64),save=save)
+    glow=run('glow-alpha',day=0.,aurora=1.,anomaly=1.,composite=False)
+    assert glow[:,:,3].max()==0 and glow[:,:,:3].max()>15,'emission only, no background replacement'
     blizzard=run('blizzard',rain=1.,snow=1.,horizon=(.54,.60,.68),save=save)
-    assert np.abs(snowfall.astype(float)-blizzard).mean()>2
+    assert np.abs(base.astype(float)-blizzard).mean()>2 and np.abs(storm.astype(float)-blizzard).mean()>2
     flash=run('flash',rain=1.,flash=.85,violet=.8,horizon=(.42,.37,.53),save=save)
     assert flash[:,:,:3].mean()>storm[:,:,:3].mean()
     fog=run('eternal',eternal=1.,horizon=(.33,.35,.39),save=save)
     assert np.abs(fog.astype(float)-base).mean()>10
-    print('Day, twilight, storm, snow, lightning, eternal fog and rare sky phenomena verified.')
+    for sequence in ([.66,.70,.74,.78,.82,.87],[0,.15,.35,.55,.75,1.]):
+        last=-1
+        for value in sequence:
+            rgba=run('transition',composite=False,**({'rain':value} if sequence[0] else {'eternal':value}))
+            alpha=rgba[:,:,3].mean()
+            assert alpha>=last and (alpha-last<=100),value
+            last=alpha
+        assert last==255,last
+    print('Ordinary sky byte-identical at all times, smooth storm/fog opacity, aurora/anomalies emission-only.')

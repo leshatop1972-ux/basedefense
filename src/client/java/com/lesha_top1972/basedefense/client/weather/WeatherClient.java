@@ -32,6 +32,7 @@ public final class WeatherClient {
     private static float flash, prevFlash;
     private static float lightMist,lightFlash,lightSnow;
     private static SkyPalette.Sample lightPalette;
+    private static float lightPaletteStrength;
     public static void init() {
         WeatherOptions.init();
         WeatherShaders.init();
@@ -163,20 +164,22 @@ public final class WeatherClient {
         tinted=tinted.lerp(new Vec3d(grey*.99,grey*1.04,grey*1.11),snow*.55);
         // Whiteout stays cold and desaturated, but never emits light in darkness.
         tinted=tinted.lerp(new Vec3d(grey*1.05,grey*1.09,grey*1.14),storm*exposure(d)*.38);
-        if(WeatherSky.enabled()) {
+        float special=WeatherSky.paletteStrength(d);
+        if(special>0) {
             var p=WeatherSky.palette(d);
-            float warm=p.twilight()*(1-.82f*r);
+            float warm=p.twilight()*(1-.82f*r)*special;
             // The existing scene luminance is retained (caves/underwater never turn brightly colored).
             Vec3d dawn=new Vec3d(grey*1.24,grey*.99,grey*.89);
             Vec3d dusk=new Vec3d(grey*1.35,grey*.78,grey*.75);
             tinted=tinted.lerp(dusk.lerp(dawn,p.dawn()),warm*.43);
-            tinted=tinted.lerp(new Vec3d(grey*1.04,grey*.88,grey*1.31),p.violet()*.40*(1-snowBlend(d)));
+            tinted=tinted.lerp(new Vec3d(grey*1.04,grey*.88,grey*1.31),p.violet()*.40*(1-snowBlend(d))*special);
         }
         return tinted.lerp(new Vec3d(.72,.80,.92),flash(d)*.26);
     }
     public static void prepareLightmap(float d) {
         lightMist=mist(d);lightFlash=flash(d);lightSnow=localSnow(d);
-        lightPalette=WeatherSky.enabled()&&active()?WeatherSky.palette(d):null;
+        lightPaletteStrength=active()?WeatherSky.paletteStrength(d):0;
+        lightPalette=lightPaletteStrength>0?WeatherSky.palette(d):null;
         // No palette contribution or precipitation: preserve the original lightmap bytes.
         lightIdentity=lightMist==0&&lightSnow==0&&lightFlash==0&&
                 (lightPalette==null||(lightPalette.twilight()==0&&lightPalette.violet()==0));
@@ -184,14 +187,14 @@ public final class WeatherClient {
     public static int lightColor(int abgr, int block, int sky) {
         float r=lightMist;
         boolean paletteEnabled=lightPalette!=null;
-        if(lightIdentity||(r<=0&&!paletteEnabled)) return abgr;
+        if(lightIdentity||(r<=0&&!paletteEnabled&&lightFlash==0&&lightSnow==0)) return abgr;
         float skylight=sky/15f*(1-block/19f);
         float a=r*skylight*.13f, f=lightFlash*(sky/15f)*.43f;
         float rr=1-a,gg=1-a*.68f,bb=1-a*.35f;
         if(paletteEnabled) {
             var p=lightPalette;
-            float w=p.twilight()*(1-.80f*r)*skylight;
-            float purple=p.violet()*skylight*(1-lightSnow);
+            float w=p.twilight()*(1-.80f*r)*skylight*lightPaletteStrength;
+            float purple=p.violet()*skylight*(1-lightSnow)*lightPaletteStrength;
             rr+=w*(.07f+.05f*(1-p.dawn()))+.028f*purple;
             gg-=w*.028f+purple*.045f;
             bb-=w*(.065f+.055f*(1-p.dawn()));bb+=purple*.045f;
