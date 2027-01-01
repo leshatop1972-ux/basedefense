@@ -1,7 +1,6 @@
 package com.lesha_top1972.basedefense.client.item;
 
 import com.lesha_top1972.basedefense.client.skill.SkillRig;
-import com.lesha_top1972.basedefense.client.weapon.fp.ArmRig;
 import com.lesha_top1972.basedefense.item.SyringeItem;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
@@ -14,6 +13,7 @@ import net.minecraft.client.render.entity.model.BipedEntityModel;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.Arm;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
@@ -27,8 +27,7 @@ import java.util.WeakHashMap;
 /** Original two-handed injection choreography. No game-specific reference assets or camera lock. */
 public final class SyringeRender {
     private static final Identifier WHITE = new Identifier("basedefense", "textures/fx/skill_white.png");
-    private static final float FP_UNIT = .0625f, FP_LENGTH = 1.45f, FP_SCALE = .79f, TP_SCALE = .72f;
-    private static final ArmRig.Sol FP_MAIN = new ArmRig.Sol(), FP_OFF = new ArmRig.Sol();
+    private static final float TP_SCALE = .72f;
     private static final Map<AbstractClientPlayerEntity, ThirdPose> THIRD = new WeakHashMap<>();
     static final class ThirdPose {
         final SkillRig.WeaponArms arms = new SkillRig.WeaponArms();
@@ -45,49 +44,44 @@ public final class SyringeRender {
 
     private static Vector3f v(float x, float y, float z) { return new Vector3f(x,y,z); }
 
-    /** Camera-space hands have elbows and actual player skin, including sleeves / slim model. */
-    public static boolean firstPerson(AbstractClientPlayerEntity p, Hand hand, float delta,
-                                      MatrixStack matrices, VertexConsumerProvider buffers, int light) {
-        if (!SyringeItem.injecting(p)) return false;
-        if (hand != p.getActiveHand()) return true;
-        SyringeItem item = (SyringeItem)p.getActiveItem().getItem();
-        float t = age(p, delta);
+    /** Keep the same first-person grip when idle, at entry and at the end of use. */
+    public static boolean firstPerson(AbstractClientPlayerEntity p, Hand hand, ItemStack displayed, float delta,
+                                      float equipProgress, float swingProgress, MatrixStack matrices,
+                                      VertexConsumerProvider buffers, int light) {
+        boolean active = SyringeItem.injecting(p);
+        if (active && hand != p.getActiveHand()) return true;
+        if (!active && hand != Hand.MAIN_HAND) return false;
+        ItemStack stack = active ? p.getActiveItem() : displayed;
+        if (!(stack.getItem() instanceof SyringeItem item)) return false;
+        float t = active ? age(p, delta) : 0;
         boolean mainRight = p.getMainArm() == Arm.RIGHT;
-        float side = mainRight ? 1 : -1;
-        FirstPose pose = sampleFirst(t, mainRight);
-        ArmRig.draw(p,FP_OFF,v(0,1,0),v(-side,0,0),FP_UNIT,!mainRight,.9f,FP_LENGTH,
+        SyringeViewMotion.Pose pose = SyringeViewMotion.sample(t, mainRight);
+        matrices.push();
+        // Vanilla hand bob/hurt and render-pitch lag can be arbitrarily large.
+        // Retain subdued sway but constrain it only on this viewmodel, not on the game camera.
+        var camera = matrices.peek().getPositionMatrix();
+        Vector3f angles = camera.getEulerAnglesXYZ(new Vector3f());
+        Vector3f offset = camera.getTranslation(new Vector3f());
+        matrices.loadIdentity();
+        matrices.translate(limit(offset.x,.025f),Math.max(-.035f,Math.min(0,offset.y)),limit(offset.z,.012f));
+        float maxSway = (float)Math.toRadians(2.5);
+        matrices.multiply(new Quaternionf().rotationXYZ(limit(angles.x,maxSway),
+                limit(angles.y,maxSway),limit(angles.z,maxSway)));
+        if (!active) {
+            // Respect vanilla's item-switch and small swing motion without changing the grip.
+            matrices.translate(0,-.52f*equipProgress,0);
+            float swing = (float)Math.sin(Math.sqrt(swingProgress)*Math.PI);
+            matrices.translate((mainRight?1:-1)*.065f*swing,-.06f*swing,0);
+        }
+        if (active) SyringeViewArms.draw(p,pose.support(),!mainRight,matrices,buffers,light);
+        SyringeViewArms.draw(p,pose.main(),mainRight,matrices,buffers,light);
+        drawSyringe(item,pose.grip(),pose.axis(),SyringeViewMotion.SCALE,SyringeMotion.press(t),
                 matrices,buffers,light,OverlayTexture.DEFAULT_UV);
-        drawSyringe(item,pose.grip(),pose.axis(),FP_SCALE,SyringeMotion.press(t),matrices,buffers,light,OverlayTexture.DEFAULT_UV);
-        ArmRig.draw(p,FP_MAIN,v(side,.1f,.4f),v(side,0,0),FP_UNIT,mainRight,.9f,FP_LENGTH,
-                matrices,buffers,light,OverlayTexture.DEFAULT_UV);
+        matrices.pop();
         return true;
     }
 
-    record FirstPose(Vector3f grip,Vector3f axis,Vector3f contact,float mainStretch,float offStretch) {}
-    static FirstPose sampleFirst(float t, boolean mainRight) {
-        float lift = SyringeMotion.lift(t), approach = SyringeMotion.approach(t);
-        float recoil = SyringeMotion.recoil(t);
-        float side = mainRight ? 1 : -1;
-        Vector3f shoulderMain = v(.30f*side,-.42f,.11f);
-        Vector3f shoulderOff = v(-.30f*side,-.42f,.11f);
-        Vector3f offGrip = v(-.39f*side,-.67f,-.35f).lerp(v(-.14f*side,-.27f,-.66f),lift);
-        offGrip.add(.025f*side*approach,-.032f*recoil,-.015f*approach);
-        Vector3f offHand = v(.28f*side,.12f,-1).normalize();
-        ArmRig.solve(shoulderOff,offGrip,offHand,v(-.7f*side,-1,.22f),FP_UNIT,FP_LENGTH,null,FP_OFF);
-        // Keep the tip on the visible surface of the forearm while the barrel moves with the breathing hand.
-        Vector3f axisOff = new Vector3f(FP_OFF.w).sub(FP_OFF.e).normalize();
-        Vector3f top = v(0,1,0).fma(-axisOff.y,axisOff).normalize();
-        Vector3f contact = new Vector3f(FP_OFF.e).lerp(FP_OFF.w,.69f).fma(FP_UNIT*2.15f,top);
-        Vector3f up = v(.43f*side,.87f,.21f).normalize();
-        Vector3f axis = v(.14f*side,.97f,.18f).normalize().lerp(up,approach).normalize();
-        Vector3f presenting = v(.35f*side,-.59f,-.36f).lerp(v(.18f*side,-.105f,-.64f),lift);
-        Vector3f injecting = new Vector3f(contact).fma(7*FP_UNIT*FP_SCALE,up);
-        Vector3f grip = presenting.lerp(injecting,approach);
-        grip.add(0,.0025f*(float)Math.sin(t*.6)*approach,0);
-        Vector3f mainHand = v(-.8f*side,-.12f,-.50f).normalize();
-        ArmRig.solve(shoulderMain,grip,mainHand,v(.73f*side,-1,.15f),FP_UNIT,FP_LENGTH,axis,FP_MAIN);
-        return new FirstPose(grip,axis,contact,FP_MAIN.k,FP_OFF.k);
-    }
+    private static float limit(float n,float max) { return Math.max(-max,Math.min(max,n)); }
 
     /** World-space upper body pose. The same item-use tracker is visible to other players. */
     public static void pose(BipedEntityModel<?> model, LivingEntity entity) {
@@ -141,12 +135,18 @@ public final class SyringeRender {
     // Local geometry is in the same 16-pixel space as the inventory model, with the tip 7 px below the grip.
     private static void drawSyringe(SyringeItem item, Vector3f grip, Vector3f axis, float scale, float press,
                                     MatrixStack matrices, VertexConsumerProvider buffers,int light,int overlay) {
+        drawGeometry(item.formula(),grip,axis,scale,press,matrices,
+                buffers.getBuffer(RenderLayer.getEntityCutoutNoCull(WHITE)),light,overlay);
+    }
+
+    static void drawGeometry(SyringeItem.Formula formula, Vector3f grip, Vector3f axis, float scale, float press,
+                             MatrixStack matrices, VertexConsumer out, int light, int overlay) {
         matrices.push();
         matrices.translate(grip.x,grip.y,grip.z);
         matrices.multiply(new Quaternionf().rotationTo(v(0,1,0),axis));
         matrices.scale(scale/16,scale/16,scale/16);
-        Mesh m = new Mesh(matrices.peek(),buffers.getBuffer(RenderLayer.getEntityCutoutNoCull(WHITE)),light,overlay);
-        int color = switch (item.formula()) {
+        Mesh m = new Mesh(matrices.peek(),out,light,overlay);
+        int color = switch (formula) {
             case ADRENALINE -> 0xe9aa42;
             case NEUROSTIM -> 0x4ab7ce;
             case OVERDRIVE -> 0xd95368;

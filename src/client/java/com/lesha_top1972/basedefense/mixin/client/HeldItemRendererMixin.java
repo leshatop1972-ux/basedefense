@@ -28,8 +28,10 @@ public abstract class HeldItemRendererMixin {
                                                    Hand hand, float swingProgress, ItemStack item, float equipProgress,
                                                    MatrixStack matrices, VertexConsumerProvider vertexConsumers,
                                                    int light, CallbackInfo ci) {
-        if (com.lesha_top1972.basedefense.client.item.SyringeRender.firstPerson(player, hand, tickDelta, matrices, vertexConsumers, light)
+        if ((com.lesha_top1972.basedefense.item.SyringeItem.injecting(player)
+                && com.lesha_top1972.basedefense.client.item.SyringeRender.firstPerson(player, hand, item, tickDelta, equipProgress, swingProgress, matrices, vertexConsumers, light))
                 || com.lesha_top1972.basedefense.client.skill.SkillRig.renderFirstPerson(player, hand, matrices, vertexConsumers, light)
+                || com.lesha_top1972.basedefense.client.item.SyringeRender.firstPerson(player, hand, item, tickDelta, equipProgress, swingProgress, matrices, vertexConsumers, light)
                 || KatanaRender.renderFirstPerson(player, hand, item, equipProgress, matrices, vertexConsumers, light)
                 || CleaverRender.renderFirstPerson(player, hand, item, equipProgress, matrices, vertexConsumers, light)
                 || BloodSwordRender.renderFirstPerson(player, hand, item, equipProgress, matrices, vertexConsumers, light)) {
