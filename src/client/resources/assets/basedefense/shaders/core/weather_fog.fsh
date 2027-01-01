@@ -117,45 +117,65 @@ vec4 eternalVolume(vec3 ray,float dist) {
     float finish=smoothstep(.55,2.15,dist);
     return vec4(col,min(alpha,.54)*finish*boundary);
 }
-// A short, depth-clipped integral of illuminated air. The shaft signal comes
-// from real sampled skylight gradients and occupied blocks, not angular masks.
+// Local illuminated air, not a uniform daytime veil. Sample fixed distances
+// along the ray so nearby surfaces or moving the camera do not respace the entire integral.
 vec4 lightVolume(vec3 ray,float dist) {
-    if((Scattering<.01&&Dungeon<.01)||dist<.65)return vec4(0);
-    float travel=min(dist,26.0);
+    if((Scattering<.005&&Dungeon<.005)||dist<.65||HasLightVolume<.5)return vec4(0);
     int steps=Detail>1.5?14:8;
-    float stride=travel/float(steps);
+    float stride=Detail>1.5?1.0:1.5;
+    float travel=min(dist,stride*float(steps));
     float trans=1.0;vec3 sum=vec3(0);
     vec3 sun=normalize(SunDir+vec3(.00001));
-    float phase=.52+.48*pow(max(0.0,dot(ray,sun)),6.0);
+    float phase=.34+.66*pow(max(0.0,dot(ray,sun)),5.0);
+    // Even a genuine opening is a subtle highlight at noon. At twilight it can
+    // grow into a visible warm shaft without washing out distant trees.
+    float beamBudget=mix(.028,.090,Twilight);
+    float beamUsed=0.0;
     for(int i=0;i<14;i++){
         if(i>=steps)break;
-        vec3 pos=ray*(float(i)+.5)*stride;
+        float segment=min(stride,travel-float(i)*stride);
+        if(segment<=0.0)break;
+        float t=float(i)*stride+segment*.5;
+        vec3 pos=ray*t;
         vec4 field=lightField(pos);
-        // Outside the atlas only cave dust contributes. Keep all steps for dust.
-        if(Dungeon<=.01 && field.a==0.0)continue;
-        float lamp=pow(field.r,2.2)*field.a*(1.0-field.b*.8)*Scattering;
+        if(field.a<=.001)continue;
+        float air=1.0-field.b;
+        float lamp=pow(field.r,2.2)*field.a*air*Scattering;
         float beam=0.0;
-        if(Daylight>.06&&field.g>.45&&field.a>.01&&Scattering>.01&&sun.y>.04){
-            vec4 side=lightField(pos+vec3(0,-1.7,2.3));
-            vec4 other=lightField(pos+vec3(0,-.8,-2.3));
-            float shade=min(mix(field.g,side.g,side.a),mix(field.g,other.g,other.a));
-            float contrast=smoothstep(.06,.43,field.g-shade);
-            if(contrast>0.0 && field.b<1.0){
-                vec4 toward=lightField(pos+sun*4.0);
-                beam=pow(field.g,4.0)*contrast*(1.0-field.b)*(1.0-toward.b*toward.a)*field.a*Daylight*phase;
+        if(Daylight>.06&&field.g>.88&&Scattering>.005&&sun.y>.04&&air>.45&&beamUsed<beamBudget){
+            // Look ACROSS the light path, at equal height. The old downward
+            // probes confused every tree canopy (and the ground) with a shaft.
+            vec4 l=lightField(pos+vec3(0,0,2.4));
+            vec4 r=lightField(pos-vec3(0,0,2.4));
+            float paired=smoothstep(.27,.47,field.g-max(l.g,r.g))*min(l.a,r.a);
+            if(paired<.8){
+                vec3 across=vec3(sun.y, -sun.x, 0)*2.4;
+                vec4 a=lightField(pos+across),b=lightField(pos-across);
+                paired=max(paired,smoothstep(.27,.47,field.g-max(a.g,b.g))*min(a.a,b.a));
+            }
+            if(paired>.001){
+                vec4 toward=lightField(pos+sun*2.2);
+                float direct=smoothstep(.78,.98,toward.g)*toward.a*(1.0-toward.b);
+                beam=smoothstep(.88,.98,field.g)*paired*direct*air*field.a*Daylight*phase*Scattering;
+                beam*=1.0-smoothstep(6.0,10.5,t);
             }
         }
-        // Thin subterranean dust/haze, dark enough not to make unlit caves glow.
+        // Dust exists in actual shaded air within the cache, never on an open beach
+        // or far beyond a cave entrance because a single room probe said "indoors".
         float dust=0.0;
-        if(Dungeon>.01)dust=Dungeon*.0037*(.62+.54*eventDensity(CameraOrigin+pos));
-        float w=lamp*.032*(1.0-.54*Daylight),b=beam*.049;
-        if(w+b+dust==0.0)continue;
-        float optical=(w+b+dust)*stride*smoothstep(.5,2.0,length(pos));
+        if(Dungeon>.005&&field.g<.70&&air>.1)
+            dust=Dungeon*.0037*(.62+.54*eventDensity(CameraOrigin+pos))*field.a*air*(1.0-smoothstep(.18,.68,field.g));
+        float w=lamp*.032*(1.0-.54*Daylight),b=beam*mix(.021,.055,Twilight);
+        float span=segment*smoothstep(.5,2.0,t);
+        b=min(b,max(0.0,beamBudget-beamUsed)/max(span,.00001));
+        beamUsed+=b*span;
+        if(w+b+dust<=.00001)continue;
+        float optical=(w+b+dust)*span;
         float a=1.0-exp(-optical);
         vec3 torch=vec3(.83,.51,.22)*(.66+.24*Dungeon);
         vec3 daylight=mix(vec3(.81,.85,.85),vec3(.93,.68,.39),Twilight*.75);
         vec3 dustColor=MistColor*vec3(.88,.96,1.04);
-        vec3 scatter=(torch*w+daylight*b+dustColor*dust)/max(.00001,w+b+dust);
+        vec3 scatter=(torch*w+daylight*b+dustColor*dust)/(w+b+dust);
         sum+=trans*a*scatter;trans*=1.0-a;
     }
     float alpha=1.0-trans;
@@ -177,7 +197,7 @@ void main() {
     if(Eternal>.999){fragColor=eternalVolume(ray,dist);return;}
     // During clear weather overLayer discards the zero-alpha weather color.
     vec4 weather=vec4(0);
-    bool lighting=Scattering>.01||Dungeon>.01;
+    bool lighting=Scattering>.005||Dungeon>.005;
     if(!lighting || Weather!=0.0 || SnowStorm!=0.0){
         float travel=min(dist,160.0);
         float n=weatherDensity(CameraOrigin+ray*travel*.27);

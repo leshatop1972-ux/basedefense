@@ -47,6 +47,10 @@ public class WeatherCheck {
         }
         check(auroras>1800&&auroras<2200&&quiet>650&&quiet<900&&shimmer>380&&shimmer<610,"rare deterministic phenomena");
         check(AmbientProfile.room(1,1,0,1)==1&&AmbientProfile.room(1,1,1,1)==0&&AmbientProfile.room(1,0,0,1)==0,"cave enclosure");
+        check(AmbientProfile.dungeon(1,0,0,1,false)==0,"leaf roof is not dungeon");
+        check(AmbientProfile.dungeon(1,1,0,1,true)>.99f,"real underground room");
+        check(AmbientProfile.dungeon(0,0,0,1,true)>.20f,"large underground cave");
+        check(AmbientProfile.dungeon(1,1,1,1,true)==0,"bright outside air no dust");
         check(AmbientProfile.occlusion(12,1)>=.65f&&AmbientProfile.occlusion(12,0)==1&&AmbientProfile.occlusion(1,1)==1,"occlusion limits");
         System.out.printf("Ambient schedule: %d aurora, %d quiet, %d shimmer nights / 10000%n",auroras,quiet,shimmer);
         var noon=SkyPalette.sample(0,0,0);

@@ -12,6 +12,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.LightType;
+import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.sound.BlockSoundGroup;
 import net.minecraft.world.RaycastContext;
 import net.minecraft.world.biome.Biome;
@@ -85,25 +86,37 @@ public final class AmbientScene {
         lightEdge=low<12&&high>7;
         lamp=c.world.getLightLevel(LightType.BLOCK,at)/15f;
         cold=c.world.getBiome(at).value().getPrecipitation(at)==Biome.Precipitation.SNOW?1:0;
-        float walls=0,ceil=0,total=0,hardness=0;Vec3d best=cam;double bestDist=0;
+        float walls=0,ceil=0,solidWalls=0,solidCeil=0,total=0,hardness=0;Vec3d best=cam;double bestDist=0;
         for(int i=0;i<DIRECTIONS.length;i++){
             Vec3d end=cam.add(DIRECTIONS[i].multiply(14));
             var hit=cast(c,cam,end);
             if(hit==null||hit.getType()==HitResult.Type.MISS)continue;
             double distance=cam.distanceTo(hit.getPos());
-            if(i<8){walls++;total+=(float)distance;
-                var group=c.world.getBlockState(hit.getBlockPos()).getSoundGroup();
+            var state=c.world.getBlockState(hit.getBlockPos());
+            boolean foliage=state.isIn(BlockTags.LEAVES);
+            if(i<8){walls++;if(!foliage)solidWalls++;total+=(float)distance;
+                var group=state.getSoundGroup();
                 hardness+=group==BlockSoundGroup.WOOL||group==BlockSoundGroup.GRASS||group==BlockSoundGroup.AZALEA_LEAVES||group==BlockSoundGroup.CHERRY_LEAVES?.26f:
                         group==BlockSoundGroup.WOOD?.54f:group==BlockSoundGroup.METAL||group==BlockSoundGroup.GLASS?.98f:.84f;
                 if(distance>bestDist){bestDist=distance;best=hit.getPos().lerp(cam,.12);}}
-            else ceil++;
+            else {ceil++;if(!foliage)solidCeil++;}
         }
         roof=ceil/3f;
         reflectDist=walls>0?total/walls:7;
         echoPoint=best;
         float depth=AmbientProfile.clamp((64-at.getY())/48f);
-        float shelter=Math.max(roof,c.world.isSkyVisible(at)?0:.72f);
-        roomTarget=Math.max(AmbientProfile.room(walls/8f,roof,sky,depth),.38f*depth*shelter*(1-AmbientProfile.smooth(.10f,.60f,sky)));
+        boolean belowSolidRoof=solidCeil>0;
+        // Tall caverns may have no ceiling inside the 14-block probe. Only in
+        // dark, low terrain check farther up the already loaded vertical column;
+        // do not rebuild a client heightmap or treat a canopy as rock.
+        if(!belowSolidRoof&&depth>.01f&&sky<.60f){
+            double reach=Math.min(128,c.world.getTopY()-cam.y);
+            if(reach>14){
+                var upper=c.world.raycast(new RaycastContext(cam,cam.add(0,reach,0),RaycastContext.ShapeType.COLLIDER,RaycastContext.FluidHandling.NONE,c.player));
+                belowSolidRoof=upper.getType()==HitResult.Type.BLOCK&&!c.world.getBlockState(upper.getBlockPos()).isIn(BlockTags.LEAVES);
+            }
+        }
+        roomTarget=AmbientProfile.dungeon(solidWalls/8f,solidCeil/3f,sky,depth,belowSolidRoof);
         // Lit or large man-made rooms retain quieter reflection without pretending to be deep caves.
         SpatialAcoustics.room(walls/8f,roof,reflectDist,echoPoint,walls>0?hardness/walls:0);
     }

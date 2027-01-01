@@ -21,6 +21,12 @@ public final class AmbientProfile {
     public static float room(float enclosure,float roof,float sky,float depth){
         return clamp(enclosure*roof*(1-smooth(.12f,.62f,sky))*(.60f+.40f*depth));
     }
+    /** Leaves alone never turn a forest into a dusty underground room. */
+    public static float dungeon(float solidWalls,float solidRoof,float sky,float depth,boolean belowSolidRoof){
+        float shelter=Math.max(solidRoof,belowSolidRoof?.72f:0f);
+        return Math.max(room(solidWalls,solidRoof,sky,depth),
+                .38f*depth*shelter*(1-smooth(.10f,.60f,sky)));
+    }
     public static float occlusion(float distance,float obstruction){
         return 1-.34f*smooth(2,9,distance)*clamp(obstruction);
     }

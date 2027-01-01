@@ -173,6 +173,68 @@ sunshaft=np.empty_like(base)
 gl('glReadPixels',None,I,I,I,I,U,U,P)(0,0,w,h,0x1908,0x1401,sunshaft.ctypes.data)
 print('Sunshaft alpha min/max:',sunshaft[:,:,3].min(),sunshaft[:,:,3].max())
 assert sunshaft[:,:,3].max()>3 and sunshaft[:,:,3].min()==0,'localized skylight shaft'
+# A real narrow opening remains visible, with a stronger warm low-sun shaft.
+u('Twilight',1.);run(0.,0.,0.,33.)
+twilight_shaft=np.empty_like(base)
+gl('glReadPixels',None,I,I,I,I,U,U,P)(0,0,w,h,0x1908,0x1401,twilight_shaft.ctypes.data)
+assert twilight_shaft[:,:,3].max()>sunshaft[:,:,3].max(),'twilight shaft not washed out'
+u('Twilight',0.)
+# The light-field transition itself is continuous, rather than toggling a fog plate.
+previous=-1
+for strength in (0.,.25,.5,.75,1.):
+    u('Scattering',strength);run(0.,0.,0.,33.)
+    frame=np.empty_like(base)
+    gl('glReadPixels',None,I,I,I,I,U,U,P)(0,0,w,h,0x1908,0x1401,frame.ctypes.data)
+    total=frame[:,:,3].sum()
+    assert total>=previous and (strength!=0. or total==0)
+    previous=total
+print('Localized shaft and continuous intensity verified.')
+# Regression for the forest/coast daytime video. Diffuse leaf shade and a
+# one-sided woodland boundary are not shafts, including the longer rays.
+flat_far=depth_at_distance(14.)
+gl('glBindTexture',None,U,U)(0x0de1,source)
+gl('glTexSubImage2D',None,U,I,I,I,I,I,U,U,P)(0x0de1,0,0,0,w,h,0x1902,0x1406,flat_far.ctypes.data)
+def set_field(new):
+    gl('glActiveTexture',None,U)(0x84c1);gl('glBindTexture',None,U,U)(0x0de1,lamp)
+    gl('glTexSubImage2D',None,U,I,I,I,I,I,U,U,P)(0x0de1,0,0,0,13,117,0x1908,0x1401,new.ctypes.data)
+    gl('glActiveTexture',None,U)(0x84c0)
+def read_alpha():
+    run(0.,0.,0.,33.)
+    frame=np.empty_like(base)
+    gl('glReadPixels',None,I,I,I,I,U,U,P)(0,0,w,h,0x1908,0x1401,frame.ctypes.data)
+    return frame[:,:,3]
+forest=np.zeros_like(field);forest[:,:,3]=255
+shore=np.zeros_like(field);shore[:,:,3]=255
+shore_z=np.zeros_like(field);shore_z[:,:,3]=255
+open_air=np.zeros_like(field);open_air[:,:,3]=255;open_air[:,:,1]=255
+for zz in range(13):
+    for yy in range(9):
+        for xx in range(13):
+            # Even the bright canopy layer over shaded leaf columns must not
+            # turn a broad horizontal light gradient into a white fog bank.
+            forest[zz*9+yy,xx,1]=17*([9,9,9,10,12,14,15,15,15][yy])
+            shore[zz*9+yy,xx,1]=17*min(15,9+max(0,xx-4)*3)
+            shore_z[zz*9+yy,xx,1]=17*min(15,9+max(0,8-zz)*3)
+for name,cached in [('forest',forest),('shore X',shore),('shore Z',shore_z),('open',open_air)]:
+    set_field(cached)
+    peak=0
+    for detail in (1.,2.):
+        u('Detail',detail)
+        for origin in ((-12.,-8.,-12.),(-10.,-8.,-12.)):
+            u('LightOrigin',origin);u('Daylight',1.);u('Dungeon',0.);u('Scattering',1.)
+            alpha=read_alpha()
+            peak=max(peak,int(alpha.max()))
+            assert alpha.max()<=1,(name,detail,origin,'unwanted clear-weather veil',alpha.max())
+    print(name,'clear-weather haze alpha, both modes:',peak)
+u('Detail',2.)
+u('LightOrigin',(-12.,-8.,-12.))
+# Even if a recently exited cave still has its eased room signal, sunlit air
+# must not inherit dust from the room. Real dark cave remains nonzero below.
+u('Dungeon',.85);u('Scattering',0.);set_field(open_air)
+assert read_alpha().max()==0,'dungeon dust leaking outside'
+set_field(shaft)
+gl('glBindTexture',None,U,U)(0x0de1,source)
+gl('glTexSubImage2D',None,U,I,I,I,I,I,U,U,P)(0x0de1,0,0,0,w,h,0x1902,0x1406,flat.ctypes.data)
 u('Scattering',0.);u('Dungeon',.85);run(0.,0.,0.,33.)
 dungeon=np.empty_like(base)
 gl('glReadPixels',None,I,I,I,I,U,U,P)(0,0,w,h,0x1908,0x1401,dungeon.ctypes.data)

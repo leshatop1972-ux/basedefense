@@ -41,13 +41,13 @@ public final class FogPass {
         int q=WeatherClient.quality();
         float dungeon=AmbientScene.dungeon(d);
         var palette=WeatherSky.palette(d);
-        boolean scattering=WeatherClient.active()&&FogLightVolume.hasScattering(palette.day());
+        float scattering=WeatherClient.active()?FogLightVolume.scattering(d,palette.day()):0f;
         // Respect fog/blindness of fluids, effects and third-party/Fabulous render pipelines.
         boolean effect=ctx.camera().getFocusedEntity() instanceof LivingEntity living &&
                 (living.hasStatusEffect(StatusEffects.BLINDNESS)||living.hasStatusEffect(StatusEffects.DARKNESS));
         if(failed||program==null||composite==null||q==0||ctx.advancedTranslucency()||ctx.matrixStack()==null||
                 ctx.camera().getSubmersionType()!=CameraSubmersionType.NONE||effect||
-                (eternal<.012f&&mist<.16f&&dungeon<.055f&&!scattering)) {
+                (eternal<.012f&&mist<.16f&&dungeon<.015f&&scattering<.005f)) {
             if(layer!=null&&++idle>=240) release();
             return;
         }
@@ -70,7 +70,7 @@ public final class FogPass {
             inverseView.set(ctx.matrixStack().peek().getPositionMatrix()).invert();
             var cam=ctx.camera().getPos();
             Vec3d col=FogVisuals.sceneColor();
-            int lightTexture=eternal>.012f||scattering?FogLightVolume.upload():0;
+            int lightTexture=eternal>.012f||scattering>.005f||dungeon>.015f?FogLightVolume.upload():0;
             layer.beginWrite(true);
             RenderSystem.disableDepthTest(); RenderSystem.depthMask(false); RenderSystem.disableCull();
             RenderSystem.disableBlend();
@@ -94,7 +94,7 @@ public final class FogPass {
             program.getUniform("Flash").set(WeatherClient.flash(d));
             program.getUniform("Exposure").set(WeatherClient.exposure());
             program.getUniform("Dungeon").set(dungeon);
-            program.getUniform("Scattering").set(scattering?1f:0f);
+            program.getUniform("Scattering").set(scattering);
             program.getUniform("SunDir").set(palette.sunX(),palette.sunY(),0f);
             program.getUniform("Daylight").set(palette.day()*(1-.82f*WeatherClient.rain(d)));
             program.getUniform("Twilight").set(palette.twilight());
