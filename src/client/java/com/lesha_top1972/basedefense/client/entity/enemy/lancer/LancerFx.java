@@ -1,5 +1,6 @@
 package com.lesha_top1972.basedefense.client.entity.enemy.lancer;
 
+import com.lesha_top1972.basedefense.client.CombatEntities;
 import com.lesha_top1972.basedefense.Basedefense;
 import com.lesha_top1972.basedefense.entity.enemy.lancer.FallingLanceEntity;
 import com.lesha_top1972.basedefense.entity.enemy.lancer.TatteredLancerEntity;
@@ -64,11 +65,16 @@ public final class LancerFx {
     private static final List<Ring> RINGS = new ArrayList<>();
     private static final float RING_LIFE = 8f;
     private static int ticks;
+    private static ClientWorld ringWorld;
 
     private LancerFx() {
     }
 
     public static void init() {
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            RINGS.clear();
+            ringWorld = null;
+        });
         ClientTickEvents.END_WORLD_TICK.register(LancerFx::tick);
         WorldRenderEvents.AFTER_ENTITIES.register(LancerFx::render);
     }
@@ -76,9 +82,13 @@ public final class LancerFx {
     // ---------------- тик ----------------
 
     private static void tick(ClientWorld world) {
+        if (ringWorld != world) {
+            RINGS.clear();
+            ringWorld = world;
+        }
         ticks++;
         RINGS.removeIf(r -> ticks - r.start() > RING_LIFE);
-        for (Entity e : world.getEntities()) {
+        for (Entity e : CombatEntities.lances(world)) {
             if (e instanceof TatteredLancerEntity l && l.clientAction == RAIN && l.deathTime == 0) {
                 int t = l.age - l.clientActionAge;
                 if (t > RAIN_RISE && t % 2 == 0) {
@@ -109,14 +119,16 @@ public final class LancerFx {
         if (client.world == null || context.consumers() == null) {
             return;
         }
+        var lances = CombatEntities.lances(client.world);
+        if (lances.isEmpty() && RINGS.isEmpty()) return;
         float tickDelta = context.tickDelta();
         float now = ticks + tickDelta;
         Draw d = new Draw(context.matrixStack(), context.consumers(), context.camera().getPos());
-        for (Ring r : RINGS) {
+        if (ringWorld == client.world) for (Ring r : RINGS) {
             float p = MathHelper.clamp((now - r.start()) / RING_LIFE, 0f, 1f);
             d.flat(RING, r.pos(), 1.7f * (0.3f + 0.7f * p), 0f, TEAL, (1f - p) * (1f - p));
         }
-        for (Entity e : client.world.getEntities()) {
+        for (Entity e : lances) {
             if (e instanceof TatteredLancerEntity l && l.deathTime == 0) {
                 drawLancer(d, l, tickDelta, now);
             } else if (e instanceof FallingLanceEntity f && !f.isStuck()) {
@@ -126,12 +138,12 @@ public final class LancerFx {
     }
 
     private static void drawLancer(Draw d, TatteredLancerEntity l, float tickDelta, float now) {
-        Vec3d pos = l.getLerpedPos(tickDelta);
         int a = l.clientAction;
         // --- ливень копий: печать в небе, луч, стена‑купол ---
         if (l.clientRainAge < 0) {
             return;
         }
+        Vec3d pos = l.getLerpedPos(tickDelta);
         float rt = l.age + tickDelta - l.clientRainAge;
         Vec3d zone = l.clientZone;
         if (rt >= 30 && rt <= RAIN_STOP + 15) {

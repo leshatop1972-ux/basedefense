@@ -63,8 +63,12 @@ final class FogLightVolume {
             }
         }
         if(slice==Z){
-            System.arraycopy(pending,0,complete,0,complete.length);
-            ox=px;oy=py;oz=pz;maxLamp=scanLamp;minSky=scanMinSky;maxSky=scanMaxSky;ready=dirty=true;wait=3;
+            // The camera-relative origin is a uniform; only changed texels require a GL upload.
+            if(!ready || !java.util.Arrays.equals(pending,complete)){
+                System.arraycopy(pending,0,complete,0,complete.length);
+                dirty=true;
+            }
+            ox=px;oy=py;oz=pz;maxLamp=scanLamp;minSky=scanMinSky;maxSky=scanMaxSky;ready=true;wait=3;
         }
     }
     private static int index(int x,int y,int z){return (z*Y+y)*X+x;}

@@ -137,11 +137,13 @@ public final class HammerCombat {
         for(int i=0;i<=2*beat.halfArc/3 && contacts.size()<targets.size();i++){
             int a=((i+1)/2)*3*(i%2==0?1:-1);
             var end=eye.add(Vec3d.fromPolar(p.getPitch(),p.getYaw()+a).normalize().multiply(REACH));
-            var stop=world.raycast(new RaycastContext(eye,end,RaycastContext.ShapeType.COLLIDER,
-                    RaycastContext.FluidHandling.NONE,p)).getPos();
+            Vec3d stop=null;
             for(var enemy:targets){
                 if(contacts.containsKey(enemy))continue;
                 var box=enemy.getBoundingBox();
+                if(!MeleeRay.mayHit(eye,end,box))continue;
+                if(stop==null)stop=world.raycast(new RaycastContext(eye,end,RaycastContext.ShapeType.COLLIDER,
+                        RaycastContext.FluidHandling.NONE,p)).getPos();
                 var at=box.contains(eye)?eye:box.raycast(eye,stop).orElse(null);
                 if(at!=null)contacts.put(enemy,at);
             }

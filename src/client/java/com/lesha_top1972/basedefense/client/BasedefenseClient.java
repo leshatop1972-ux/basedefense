@@ -54,6 +54,7 @@ public class BasedefenseClient implements ClientModInitializer {
         EntityRendererRegistry.register(ModEntities.TATTERED_LANCER, TatteredLancerRenderer::new);
         EntityRendererRegistry.register(ModEntities.FALLING_LANCE, FallingLanceRenderer::new);
         LancerZoneRenderer.init();
+        CombatEntities.init();
         LancerFx.init();               // эффекты «ливня копий» улана
         // Босс «Кровожад», мелкие кровожады и яйца
         EntityModelLayerRegistry.registerModelLayer(BloodthirsterRenderer.LAYER, () -> BedrockModelLoader.load("bloodthirster"));

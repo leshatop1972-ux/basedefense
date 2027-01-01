@@ -95,6 +95,7 @@ vec4 eternalVolume(vec3 ray,float dist) {
         if(i>=steps||trans<.025)break;
         float t=(float(i)+phase)*stride;
         vec3 local=ray*t;
+        if(t<=.40)continue;
         float den=eventDensity(CameraOrigin+local);
         float nearFade=smoothstep(.40,2.40,t);
         float optical=den*stride*.77/max(Visibility,2.0)*nearFade;
@@ -130,20 +131,25 @@ vec4 lightVolume(vec3 ray,float dist) {
         if(i>=steps)break;
         vec3 pos=ray*(float(i)+.5)*stride;
         vec4 field=lightField(pos);
+        // Outside the atlas only cave dust contributes. Keep all steps for dust.
+        if(Dungeon<=.01 && field.a==0.0)continue;
         float lamp=pow(field.r,2.2)*field.a*(1.0-field.b*.8)*Scattering;
         float beam=0.0;
         if(Daylight>.06&&field.g>.45&&field.a>.01&&Scattering>.01&&sun.y>.04){
             vec4 side=lightField(pos+vec3(0,-1.7,2.3));
             vec4 other=lightField(pos+vec3(0,-.8,-2.3));
-            vec4 toward=lightField(pos+sun*4.0);
             float shade=min(mix(field.g,side.g,side.a),mix(field.g,other.g,other.a));
             float contrast=smoothstep(.06,.43,field.g-shade);
-            beam=pow(field.g,4.0)*contrast*(1.0-field.b)*(1.0-toward.b*toward.a)*field.a*Daylight*phase;
+            if(contrast>0.0 && field.b<1.0){
+                vec4 toward=lightField(pos+sun*4.0);
+                beam=pow(field.g,4.0)*contrast*(1.0-field.b)*(1.0-toward.b*toward.a)*field.a*Daylight*phase;
+            }
         }
         // Thin subterranean dust/haze, dark enough not to make unlit caves glow.
         float dust=0.0;
         if(Dungeon>.01)dust=Dungeon*.0037*(.62+.54*eventDensity(CameraOrigin+pos));
         float w=lamp*.032*(1.0-.54*Daylight),b=beam*.049;
+        if(w+b+dust==0.0)continue;
         float optical=(w+b+dust)*stride*smoothstep(.5,2.0,length(pos));
         float a=1.0-exp(-optical);
         vec3 torch=vec3(.83,.51,.22)*(.66+.24*Dungeon);
@@ -169,16 +175,21 @@ void main() {
     if(dist<.35){fragColor=vec4(0);return;}
     vec3 ray=normalize((InverseView*vec4(view,0)).xyz);
     if(Eternal>.999){fragColor=eternalVolume(ray,dist);return;}
-    float travel=min(dist,160.0);
-    float n=weatherDensity(CameraOrigin+ray*travel*.27);
-    if(Detail>1.5)n=.56*n+.44*weatherDensity(CameraOrigin+ray*travel*.72);
-    float height=clamp(.82-ray.y*.45,.42,1.18);
-    float optical=travel*.00155*Weather*Weather*height*n*(.30+.70*Exposure);
-    optical+=travel*.0095*SnowStorm*n*height*Exposure;
-    float alpha=min(1.0-exp(-optical),mix(.20,.44,SnowStorm))*smoothstep(.35,2.0,dist);
-    vec3 col=MistColor*(.91+.13*n)+vec3(.14,.20,.30)*Flash*Exposure;
-    vec4 weather=vec4(clamp(col,0.0,1.0),alpha);
-    if(Scattering>.01||Dungeon>.01)weather=overLayer(lightVolume(ray,dist),weather);
+    // During clear weather overLayer discards the zero-alpha weather color.
+    vec4 weather=vec4(0);
+    bool lighting=Scattering>.01||Dungeon>.01;
+    if(!lighting || Weather!=0.0 || SnowStorm!=0.0){
+        float travel=min(dist,160.0);
+        float n=weatherDensity(CameraOrigin+ray*travel*.27);
+        if(Detail>1.5)n=.56*n+.44*weatherDensity(CameraOrigin+ray*travel*.72);
+        float height=clamp(.82-ray.y*.45,.42,1.18);
+        float optical=travel*.00155*Weather*Weather*height*n*(.30+.70*Exposure);
+        optical+=travel*.0095*SnowStorm*n*height*Exposure;
+        float alpha=min(1.0-exp(-optical),mix(.20,.44,SnowStorm))*smoothstep(.35,2.0,dist);
+        vec3 col=MistColor*(.91+.13*n)+vec3(.14,.20,.30)*Flash*Exposure;
+        weather=vec4(clamp(col,0.0,1.0),alpha);
+    }
+    if(lighting)weather=overLayer(lightVolume(ray,dist),weather);
     if(Eternal<.001){fragColor=weather;return;}
     vec4 eventFog=eternalVolume(ray,dist);
     // Mix premultiplied contributions during the event fade, then return straight alpha.

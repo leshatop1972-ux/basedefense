@@ -162,25 +162,41 @@ public final class Chemistry {
             }
         });
         // All players, including late joiners, use one overworld PersistentState.
+        var sampleBits = new java.util.IdentityHashMap<Item, Integer>();
+        for (int i = 0; i < MINERALS.size(); i++) {
+            Mineral mineral = MINERALS.get(i);
+            sampleBits.put(mineral.raw(), 1 << i);
+            sampleBits.put(mineral.ore().asItem(), 1 << i);
+            if (mineral.deepOre() != null) sampleBits.put(mineral.deepOre().asItem(), 1 << i);
+        }
         ServerTickEvents.END_SERVER_TICK.register(server -> {
-            if (server.getTicks() % 20 != 0) return;
+            if (server.getTicks() % 20 != 0 || server.getCurrentPlayerCount() == 0) return;
+            ChemistryJournalState state = ChemistryJournalState.get(server);
+            int missing = 0;
+            for (int i = 0; i < MINERALS.size(); i++) {
+                if (!state.isSampled(MINERALS.get(i).id())) missing |= 1 << i;
+            }
+            if (missing == 0) return;
+            boolean changed = false;
             for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
                 if (player.isSpectator() || player.isCreative()) continue;
-                ChemistryJournalState state = ChemistryJournalState.get(server);
-                boolean changed = false;
-                for (Mineral mineral : MINERALS) {
-                    if (state.isSampled(mineral.id())) continue;
-                    for (int slot = 0; slot < player.getInventory().size(); slot++) {
-                        ItemStack stack = player.getInventory().getStack(slot);
-                        if (stack.isOf(mineral.raw()) || stack.isOf(mineral.ore().asItem())
-                                || (mineral.deepOre() != null && stack.isOf(mineral.deepOre().asItem()))) {
-                            changed |= state.acquire(mineral.id(), player);
-                            break;
-                        }
-                    }
+                var inventory = player.getInventory();
+                int found = 0;
+                for (int slot = 0; slot < inventory.size() && found != missing; slot++) {
+                    found |= sampleBits.getOrDefault(inventory.getStack(slot).getItem(), 0) & missing;
                 }
-                if (changed) ChemistryJournalState.broadcast(server, state);
+                // Preserve both player priority and the journal's mineral order.
+                while (found != 0) {
+                    int i = Integer.numberOfTrailingZeros(found);
+                    if (state.acquire(MINERALS.get(i).id(), player)) {
+                        changed = true;
+                        missing &= ~(1 << i);
+                    }
+                    found &= found - 1;
+                }
+                if (missing == 0) break;
             }
+            if (changed) ChemistryJournalState.broadcast(server, state);
         });
     }
 

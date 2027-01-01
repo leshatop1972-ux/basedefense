@@ -1,5 +1,6 @@
 package com.lesha_top1972.basedefense.client.entity.enemy.thunder_tiger;
 
+import com.lesha_top1972.basedefense.client.CombatEntities;
 import com.lesha_top1972.basedefense.entity.enemy.thunder_tiger.ThunderTigerEntity;
 import com.lesha_top1972.basedefense.sound.ModSounds;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -7,8 +8,6 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.sound.MovingSoundInstance;
 import net.minecraft.client.sound.SoundInstance;
 import net.minecraft.sound.SoundCategory;
-
-import java.util.List;
 
 /**
  * Музыка боя с «Громовым тигром» (sounds/music/thunder_tiger_battle.ogg, событие music.thunder_tiger).
@@ -39,11 +38,10 @@ public final class TigerMusic {
     }
 
     private static ThunderTigerEntity nearest(MinecraftClient mc, double range) {
-        List<ThunderTigerEntity> list = mc.world.getEntitiesByClass(ThunderTigerEntity.class,
-                mc.player.getBoundingBox().expand(range), e -> e.isAlive());
         ThunderTigerEntity best = null;
         double bd = range * range;
-        for (ThunderTigerEntity e : list) {
+        for (ThunderTigerEntity e : CombatEntities.tigers(mc.world)) {
+            if (!e.isAlive()) continue;
             double d = e.squaredDistanceTo(mc.player);
             if (d < bd) {
                 bd = d;
@@ -55,6 +53,7 @@ public final class TigerMusic {
 
     private static void tick(MinecraftClient mc) {
         if (mc.world == null || mc.player == null) {
+            lastWorld = null;
             if (current != null) {
                 mc.getSoundManager().stop(current);
                 current = null;

@@ -157,10 +157,12 @@ public final class SpearCombat {
         // Trace the blade fan against real block shapes. Both openers stop at the nearest body, the final cut pierces in a line.
         for(int angle=-arc;angle<=arc;angle+=3){
             Vec3d end=eye.add(Vec3d.fromPolar(p.getPitch(),p.getYaw()+angle).normalize().multiply(REACH+1e-6));
-            Vec3d stop=world.raycast(new RaycastContext(eye,end,RaycastContext.ShapeType.COLLIDER,
-                    RaycastContext.FluidHandling.NONE,p)).getPos();
+            Vec3d stop=null;
             for(var e:candidates){
                 var box=e.getBoundingBox();
+                if(!MeleeRay.mayHit(eye,end,box))continue;
+                if(stop==null)stop=world.raycast(new RaycastContext(eye,end,RaycastContext.ShapeType.COLLIDER,
+                        RaycastContext.FluidHandling.NONE,p)).getPos();
                 var contact=box.contains(eye)?eye:box.raycast(eye,stop).orElse(null);
                 if(contact!=null){
                     hits.merge(e,contact,(a,b)->eye.squaredDistanceTo(a)<=eye.squaredDistanceTo(b)?a:b);

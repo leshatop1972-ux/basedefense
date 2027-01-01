@@ -42,19 +42,32 @@ public final class MobCounters {
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> WATCHED.clear());
         ServerTickEvents.END_SERVER_TICK.register(server -> {
-            WATCHED.entrySet().removeIf(entry -> {
-                LivingEntity mob = entry.getKey();
+            WATCHED.keySet().removeIf(mob -> {
                 if (mob.isRemoved()) return true;
                 if ((server.getTicks() + mob.getId()) % 3 != 0) return false;
-                Watch watch = entry.getValue();
-                Map<Identifier, Integer> next = snapshot(mob);
-                if (!next.equals(watch.last)) {
+                Watch watch = WATCHED.get(mob);
+                if (!matches(mob, watch.last)) {
+                    Map<Identifier, Integer> next = snapshot(mob);
                     watch.last = next;
                     for (ServerPlayerEntity player : watch.players) send(player, mob, next);
                 }
                 return false;
             });
         });
+    }
+
+    // Durations tick down continuously. Only a changed ID or stack count needs a new map.
+    private static boolean matches(LivingEntity mob, Map<Identifier, Integer> previous) {
+        if (mob.getActiveStatusEffects().isEmpty()) return previous.isEmpty();
+        int seen = 0;
+        for (var effect : mob.getStatusEffects()) {
+            Identifier id = Registries.STATUS_EFFECT.getId(effect.getEffectType());
+            if (id == null || !Basedefense.MOD_ID.equals(id.getNamespace())) continue;
+            Integer count = previous.get(id);
+            if (count == null || count != effect.getAmplifier() + 1) return false;
+            seen++;
+        }
+        return seen == previous.size();
     }
 
     private static Map<Identifier, Integer> snapshot(LivingEntity mob) {

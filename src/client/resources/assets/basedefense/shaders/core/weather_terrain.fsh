@@ -69,6 +69,8 @@ void main() {
     vec4 raw=texture(Sampler0,atlas);
     vec4 tex=raw*shaded*ColorModulator;
     if((Cutout>0.0 && tex.a<Cutout)||(Cutout<0.0&&tex.a<.1)) discard;
+    float fade=smoothstep(FogStart,max(FogEnd,FogStart+.01),fogDistance)*FogColor.a;
+    if(fade==1.0){fragColor=vec4(FogColor.rgb,tex.a);return;}
     float top=max(0.0,worldNormal.y);
     float outer=smoothstep(.79,1.0,sky);
     float wet=WeatherWet*outer*(.035+.965*top);
@@ -116,6 +118,5 @@ void main() {
         float skyInfluence=smoothstep(.44,.94,sky)*(1.0-blockLight*.72);
         tex.rgb*=1.0-ShadowStrength*a*skyInfluence;
     }
-    float fade=smoothstep(FogStart,max(FogEnd,FogStart+.01),fogDistance)*FogColor.a;
     fragColor=vec4(mix(tex.rgb,FogColor.rgb,fade),tex.a);
 }

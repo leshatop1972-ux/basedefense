@@ -1,5 +1,6 @@
 package com.lesha_top1972.basedefense.client.entity.enemy.lancer;
 
+import com.lesha_top1972.basedefense.client.CombatEntities;
 import com.lesha_top1972.basedefense.Basedefense;
 import com.lesha_top1972.basedefense.entity.enemy.lancer.TatteredLancerEntity;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
@@ -40,7 +41,7 @@ public final class LancerZoneRenderer {
         Vec3d cam = context.camera().getPos();
         MatrixStack matrices = context.matrixStack();
         VertexConsumerProvider consumers = context.consumers();
-        for (Entity e : client.world.getEntities()) {
+        for (Entity e : CombatEntities.lances(client.world)) {
             if (!(e instanceof TatteredLancerEntity lancer)) {
                 continue;
             }

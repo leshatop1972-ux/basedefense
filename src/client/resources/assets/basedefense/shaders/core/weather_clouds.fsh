@@ -33,7 +33,7 @@ float cloudTop(float storm) {return mix(268.0,302.0,storm);}
 
 float density(vec3 p,float base,float top,float storm,float overcast,bool fine) {
     float h=(p.y-base)/(top-base);
-    if(h<=0.0||h>=1.0)return 0.0;
+    if(h<=.015||h>=1.0)return 0.0;
     vec3 q=p+vec3(CloudOffset.x,0.0,CloudOffset.y);
     // The weather field lays out large, separated banks. Three-dimensional cellular noise
     // defines the towers, changing cross-section with height instead of extruding a 2D mask.
@@ -77,7 +77,7 @@ void main() {
         float a=(base-CameraOrigin.y)/d.y,b=(top-CameraOrigin.y)/d.y;
         nearT=max(0.0,min(a,b));farT=min(farT,max(a,b));
     }
-    if(farT<=nearT){fragColor=vec4(0);return;}
+    if(farT<=nearT||Eternal>=.96){fragColor=vec4(0);return;}
     float span=farT-nearT;
     // Constant sample count avoids discontinuous rings when ceil(span/step) changes
     // between neighbouring rays. A bounded interleaved subpixel phase breaks coherent bands.
@@ -110,10 +110,13 @@ void main() {
         a=mix(a,a*a,bias);b=mix(b,b*b,bias);
         float stride=(b-a)*span;
         float t=nearT+mix(a,b,phase)*span;
+        // density <= 1, so all following samples would fail the same .003 cutoff.
+        float distanceFade=1.0-smoothstep(930.0,1550.0,t);
+        if(distanceFade<.003)break;
         vec3 p=CameraOrigin+d*t;
         float den=density(p,base,top,storm,overcast,true);
         // Smooth extinction when the finite volume ends, including grazing rays.
-        den*=1.0-smoothstep(930.0,1550.0,t);
+        den*=distanceFade;
         if(den<.003)continue;
         float s1=density(p+lamp*5.0,base,top,storm,overcast,Detail>1.5);
         float s2=density(p+lamp*19.0,base,top,storm,overcast,false);
