@@ -60,7 +60,7 @@ final class SyringeViewArms {
         Matrix3f basis = new Matrix3f().setColumn(0,arm.across())
                 .setColumn(1,arm.direction()).setColumn(2,arm.normal());
         matrices.multiply(new Quaternionf().setFromNormalized(basis));
-        matrices.scale(16*SyringeViewMotion.PIXEL,16*SyringeViewMotion.LENGTH_PIXEL,16*SyringeViewMotion.PIXEL);
+        // All axes are 1:1 vanilla units. No stretching or narrowing of the arm.
         part.render(matrices,out,light,OverlayTexture.DEFAULT_UV);
         matrices.pop();
     }

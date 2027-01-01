@@ -66,24 +66,59 @@ public final class SyringeMotionCheck {
         }
         require(new Vector3f(frame.across()).cross(frame.direction()).dot(frame.normal())>.999f,"reflected/ twisted axis");
     }
-    private static float minDepth=10, highest=0, minY=10, minYTime=0, maxArea=0;
+    private static float minDepth=10, highest=0, minY=10, minYTime=0, maxArea=0, minMain=1, minSupport=1, maxOverlap=0, overlapTime=0, maxCentre=0;
     private static void verifyProjection(Geometry g,float time,boolean right) {
-        // 70° is vanilla's independent hand FOV; add pitch/yaw/roll beyond the actual ±2.5° sway limit, and both
-        // narrower/wider projection angles to cover immersion, water and camera modifications.
+        // The hand camera in vanilla uses 70°, independent of world FOV. Use 90° as a
+        // conservative stress projection, including widescreen and sway beyond the live clamp.
         for(float pitch:new float[]{-3,3}) for(float roll:new float[]{-3,3}) for(float yaw:new float[]{-3,3}){
             Quaternionf swing=new Quaternionf().rotationXYZ((float)Math.toRadians(pitch),(float)Math.toRadians(yaw),(float)Math.toRadians(roll));
             Vector3f v=new Vector3f();
+            float minX=1,maxX=0,minScreenY=1,maxScreenY=0;
+            List<Point> projected=null;
             for(Vector3f vertex:g.vertices){
                 swing.transform(vertex,v).add(0,0,.012f);
                 require(v.isFinite() && v.z<-.40f,"near plane at "+time+" right="+right+" "+v);
                 minDepth=Math.min(minDepth,-v.z);
-                // For any FOV from 55..90°, 90° gives the highest projection of a below-horizon vertex.
-                // Testing that extreme bounds every smaller FOV as well.
                 float y=.5f+.5f*v.y/v.z;
                 if(y<minY){minY=y;minYTime=time;}
                 highest=Math.max(highest, .5f-.5f*v.y/(v.z*(float)Math.tan(Math.toRadians(35))));
+                float x=.5f-.5f*v.x/(v.z*(21/9f));
+                minX=Math.min(minX,x);maxX=Math.max(maxX,x);minScreenY=Math.min(minScreenY,y);maxScreenY=Math.max(maxScreenY,y);
+            }
+            // Protect the actual aiming region, not the entire lower half of the screen:
+            // a normal-sized syringe may briefly rise at the outer edge without hiding a target.
+            if(minX<.59f&&maxX>.41f&&minScreenY<.57f&&maxScreenY>.43f){
+                projected=new ArrayList<>();
+                for(Vector3f vertex:g.vertices){
+                    swing.transform(vertex,v).add(0,0,.012f);
+                    projected.add(new Point(.5f-.5f*v.x/(v.z*(21/9f)),.5f+.5f*v.y/v.z));
+                }
+                maxCentre=Math.max(maxCentre,clipArea(projected,.41f,.59f,.43f,.57f));
             }
         }
+    }
+    /** Separating-axis test for two actual vanilla arm boxes, including their sleeves.
+     *  The smallest overlap on 15 axes is zero whenever the boxes are separate. */
+    private static float armOverlap(SyringeViewMotion.ArmFrame a,SyringeViewMotion.ArmFrame b){
+        Vector3f[] aa={a.across(),a.direction(),a.normal()}, bb={b.across(),b.direction(),b.normal()};
+        float[] half={2.25f*SyringeViewMotion.PIXEL,6.25f*SyringeViewMotion.PIXEL,2.25f*SyringeViewMotion.PIXEL};
+        Vector3f delta=b.point(0,6,0).sub(a.point(0,6,0));
+        List<Vector3f> axes=new ArrayList<>();
+        for(Vector3f n:aa)axes.add(n);
+        for(Vector3f n:bb)axes.add(n);
+        for(Vector3f n:aa)for(Vector3f m:bb){
+            Vector3f axis=new Vector3f(n).cross(m);
+            if(axis.lengthSquared()>1e-7f)axes.add(axis.normalize());
+        }
+        float min=Float.POSITIVE_INFINITY;
+        for(Vector3f n:axes){
+            float r=0;
+            for(int k=0;k<3;k++)r+=half[k]*(Math.abs(n.dot(aa[k]))+Math.abs(n.dot(bb[k])));
+            float overlap=r-Math.abs(delta.dot(n));
+            if(overlap<=0)return 0;
+            min=Math.min(min,overlap);
+        }
+        return min;
     }
     private record Point(float x,float y) {}
     private static float cross(Point a,Point b,Point c){
@@ -95,6 +130,9 @@ public final class SyringeMotionCheck {
         float tangent=(float)Math.tan(Math.toRadians(35));
         List<Point> points=new ArrayList<>();
         for(Vector3f v:g.vertices)points.add(new Point(.5f-.5f*v.x/(v.z*tangent*aspect),.5f+.5f*v.y/(v.z*tangent)));
+        return clipArea(points,0,1,0,1);
+    }
+    private static float clipArea(List<Point> points,float left,float right,float top,float bottom) {
         points.sort(Comparator.comparingDouble(Point::x).thenComparingDouble(Point::y));
         List<Point> hull=new ArrayList<>();
         for(Point p:points){
@@ -111,9 +149,9 @@ public final class SyringeMotionCheck {
         for(int edge=0;edge<4&&!hull.isEmpty();edge++){
             List<Point> clipped=new ArrayList<>();
             Point prev=hull.get(hull.size()-1);
-            float distance=edgeDistance(prev,edge);
+            float distance=edgeDistance(prev,edge,left,right,top,bottom);
             for(Point next:hull){
-                float d=edgeDistance(next,edge);
+                float d=edgeDistance(next,edge,left,right,top,bottom);
                 if((d>=0)!=(distance>=0)){
                     float k=distance/(distance-d);
                     clipped.add(new Point(prev.x+k*(next.x-prev.x),prev.y+k*(next.y-prev.y)));
@@ -130,8 +168,8 @@ public final class SyringeMotionCheck {
         }
         return Math.abs(area)*.5f;
     }
-    private static float edgeDistance(Point p,int edge){
-        return switch(edge){case 0->p.x;case 1->1-p.x;case 2->p.y;default->1-p.y;};
+    private static float edgeDistance(Point p,int edge,float left,float right,float top,float bottom){
+        return switch(edge){case 0->p.x-left;case 1->right-p.x;case 2->p.y-top;default->bottom-p.y;};
     }
     private static void dump(PrintWriter out,Geometry g,int part,float time) {
         if(out==null)return;
@@ -146,6 +184,8 @@ public final class SyringeMotionCheck {
         require(SyringeItem.SPEED_TICKS==1800 && SyringeItem.REGEN_TICKS==400 && SyringeItem.HUNGER_TICKS==600,"status lengths");
         require(SyringeItem.Formula.ADRENALINE.spirit==5 && SyringeItem.Formula.NEUROSTIM.spirit==20
                 && SyringeItem.Formula.OVERDRIVE.spirit==50 && SyringeItem.OVERDRIVE_COST==10,"formula");
+        require(SyringeViewMotion.PIXEL==1f/16 && SyringeViewMotion.LENGTH_PIXEL==SyringeViewMotion.PIXEL
+                && SyringeViewMotion.LENGTH==12*SyringeViewMotion.PIXEL,"vanilla arm proportions");
         float maxFirst=0,maxThird=0,maxStep=0;
         PrintWriter out=args.length==0?null:new PrintWriter(args[0]);
         for(boolean right:new boolean[]{false,true}){
@@ -161,6 +201,8 @@ public final class SyringeMotionCheck {
                 require(Math.abs(pose.axis().length()-1)<.001f,"FP axis");
                 if(last!=null)maxStep=Math.max(maxStep,last.grip().distance(pose.grip()));
                 last=pose;
+                float overlap=armOverlap(pose.main(),pose.support());
+                if(overlap>maxOverlap){maxOverlap=overlap;overlapTime=t;}
                 if(t>=32 && t<=62){
                     float error=new Vector3f(pose.grip()).fma(-SyringeViewMotion.NEEDLE,pose.axis()).distance(pose.contact());
                     maxFirst=Math.max(maxFirst,error);
@@ -177,7 +219,11 @@ public final class SyringeMotionCheck {
                     verifyArm(pose.support(),off,slim,sleeve);
                     verifyProjection(main,t,right);
                     verifyProjection(off,t,right);
-                    if(!slim&&sleeve)for(float aspect:new float[]{4/3f,16/9f})maxArea=Math.max(maxArea,silhouette(main,aspect)+silhouette(off,aspect)+silhouette(item,aspect));
+                    if(!slim&&sleeve)for(float aspect:new float[]{4/3f,16/9f,21/9f}){
+                        float mainArea=silhouette(main,aspect),offArea=silhouette(off,aspect);
+                        maxArea=Math.max(maxArea,mainArea+offArea+silhouette(item,aspect));
+                        if(t>=32&&t<=62&&aspect==16/9f){minMain=Math.min(minMain,mainArea);minSupport=Math.min(minSupport,offArea);}
+                    }
                     if(capture&&!slim&&!sleeve){dump(out,off,0,t);dump(out,main,1,t);}
                 }
                 if(capture)dump(out,item,2,t);
@@ -196,7 +242,11 @@ public final class SyringeMotionCheck {
         System.out.printf("1282 FP poses x four skins, 642 TP poses, both hands, actual mesh vertices. FP contact %.6f blocks, TP %.3f px, min camera depth %.3f blocks, highest at 70° with sway %.1f%% screen height, max grip step %.4f blocks/0.125t%n",
                 maxFirst,maxThird,minDepth,100*highest,maxStep);
         System.out.printf("Highest at any tested FOV: y=%.4f at tick %.3f; nominal coverage upper bound %.1f%% of screen%n",minY,minYTime,100*maxArea);
-        require(minY>=.565f,"viewmodel intrudes into aiming area at "+minYTime+" y="+minY);
+        System.out.printf("Minimum hand areas during contact %.2f%% / %.2f%%, aiming zone overlap %.6f%%, arm penetration %.4f blocks at %.3f%n",
+                minMain*100,minSupport*100,maxCentre*100,maxOverlap,overlapTime);
+        require(minMain>.025f&&minSupport>.025f,"a hand is too thin or hidden during contact");
+        require(maxCentre<.000001f,"viewmodel intersects central aiming zone");
+        require(maxOverlap<.012f,"arm cuboids intersect at "+overlapTime+" depth="+maxOverlap);
         require(maxArea<.23f,"viewmodel occupies too much of the screen");
         require(maxFirst<.001f,"FP tip drifts off contact");
         require(maxThird<1.6f,"TP tip drifts off contact");
