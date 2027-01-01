@@ -109,12 +109,12 @@ public final class Skills {
         });
         // в стойке и под оглушением нельзя бить, ломать, ставить блоки и пользоваться предметами
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) ->
-                busy(player) ? ActionResult.FAIL : ActionResult.PASS);
+                busy(player) || com.lesha_top1972.basedefense.item.SyringeItem.injecting(player) ? ActionResult.FAIL : ActionResult.PASS);
         AttackBlockCallback.EVENT.register((player, world, hand, pos, direction) ->
-                busy(player) ? ActionResult.FAIL : ActionResult.PASS);
-        UseBlockCallback.EVENT.register((player, world, hand, hit) -> busy(player) ? ActionResult.FAIL : ActionResult.PASS);
+                busy(player) || com.lesha_top1972.basedefense.item.SyringeItem.injecting(player) ? ActionResult.FAIL : ActionResult.PASS);
+        UseBlockCallback.EVENT.register((player, world, hand, hit) -> busy(player) || com.lesha_top1972.basedefense.item.SyringeItem.injecting(player) ? ActionResult.FAIL : ActionResult.PASS);
         UseItemCallback.EVENT.register((player, world, hand) ->
-                busy(player) ? TypedActionResult.fail(player.getStackInHand(hand)) : TypedActionResult.pass(player.getStackInHand(hand)));
+                busy(player) || com.lesha_top1972.basedefense.item.SyringeItem.injecting(player) ? TypedActionResult.fail(player.getStackInHand(hand)) : TypedActionResult.pass(player.getStackInHand(hand)));
         net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents.START_TRACKING.register((entity,viewer)->{
             if (!(entity instanceof ServerPlayerEntity actor)) return;
             Active cast=active(actor);
@@ -147,7 +147,7 @@ public final class Skills {
     // ------------------------------------------------------------------ запуск
 
     static void use(MinecraftServer server, ServerPlayerEntity p, int slot) {
-        if (slot < 0 || slot >= SpiritState.ACTIVE || !p.isAlive() || p.isSpectator() || ACTIVE.containsKey(p.getUuid())
+        if (com.lesha_top1972.basedefense.item.SyringeItem.injecting(p) || slot < 0 || slot >= SpiritState.ACTIVE || !p.isAlive() || p.isSpectator() || ACTIVE.containsKey(p.getUuid())
                 || SkillEffects.isDazed(p) || ModEffects.isFrozen(p) || ModEffects.isStunned(p)) {
             return;
         }

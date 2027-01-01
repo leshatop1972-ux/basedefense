@@ -76,6 +76,20 @@ public final class SkillRig {
             part.visible=false;
         }
 
+        /** The rendered hand and a point on the upper surface of the opposite forearm, in model pixels. */
+        public Vector3f handCenter(boolean rightHand) {
+            BlockyArm.Sol arm=rightHand?right:left;
+            return new Vector3f(arm.t).fma(-1.45f,new Vector3f(arm.t).sub(arm.e).normalize());
+        }
+
+        public Vector3f forearmSurface(boolean rightHand) {
+            BlockyArm.Sol arm=rightHand?right:left;
+            Vector3f axis=new Vector3f(arm.t).sub(arm.e).normalize();
+            Vector3f top=new Vector3f(0,-1,0).fma(axis.y,axis);
+            if(top.lengthSquared()<.0001f)top.set(0,0,-1).fma(axis.z,axis);
+            return new Vector3f(arm.e).lerp(arm.t,.56f).fma(2.15f,top.normalize());
+        }
+
         private LegPose frontLeg,backLeg;
         public void articulated(PlayerEntityModel<?> model,LegPose front,LegPose back){
             DIRTY.add(model);

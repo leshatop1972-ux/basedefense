@@ -2198,5 +2198,9 @@
     ]
   },
   "ambient.cave_air": {"sounds": [{"name": "basedefense:ambient/cave_air", "stream": true}]},
-  "ambient.anomaly": {"sounds": [{"name": "basedefense:ambient/anomaly", "stream": true}]}
+  "ambient.anomaly": {"sounds": [{"name": "basedefense:ambient/anomaly", "stream": true}]},
+  "item.syringe.ready": {"subtitle": "subtitles.basedefense.syringe.ready", "sounds": ["basedefense:item/syringe/ready"]},
+  "item.syringe.contact": {"subtitle": "subtitles.basedefense.syringe.contact", "sounds": ["basedefense:item/syringe/contact"]},
+  "item.syringe.press": {"subtitle": "subtitles.basedefense.syringe.press", "sounds": ["basedefense:item/syringe/press"]},
+  "item.syringe.release": {"subtitle": "subtitles.basedefense.syringe.release", "sounds": ["basedefense:item/syringe/release"]}
 }

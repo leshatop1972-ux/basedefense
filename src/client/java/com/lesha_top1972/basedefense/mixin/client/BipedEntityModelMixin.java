@@ -25,5 +25,6 @@ public abstract class BipedEntityModelMixin {
         SpearClient.pose((BipedEntityModel<?>) (Object) this, entity);
         com.lesha_top1972.basedefense.client.weapon.HammerClient.pose((BipedEntityModel<?>) (Object) this, entity);
         com.lesha_top1972.basedefense.client.weapon.BloodBladesClient.pose((BipedEntityModel<?>) (Object) this, entity);
+        com.lesha_top1972.basedefense.client.item.SyringeRender.pose((BipedEntityModel<?>) (Object) this, entity);
     }
 }

@@ -9,6 +9,11 @@ import net.minecraft.util.Identifier;
 /** Свои звуки мода (файлы — assets/basedefense/sounds, список — sounds.json; создаёт tools/curb_sounds.py). */
 public final class ModSounds {
 
+    public static final SoundEvent SYRINGE_READY = register("item.syringe.ready");
+    public static final SoundEvent SYRINGE_CONTACT = register("item.syringe.contact");
+    public static final SoundEvent SYRINGE_PRESS = register("item.syringe.press");
+    public static final SoundEvent SYRINGE_RELEASE = register("item.syringe.release");
+
     /** Реактивная струя из локтя Бордюра разгоняется (≈1.6 с). */
     public static final SoundEvent CURB_JET_CHARGE = register("entity.curb.jet_charge");
     /** Рывок на реактивной тяге: хлопок и свист. */

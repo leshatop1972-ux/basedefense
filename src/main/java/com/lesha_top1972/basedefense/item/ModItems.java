@@ -36,6 +36,10 @@ public final class ModItems {
     public static final Item HAMMER = register("hammer", new com.lesha_top1972.basedefense.weapon.HammerItem());
     public static final Item TIGER_CARTRIDGE = register("tiger_cartridge", new Item(new Item.Settings()));
 
+    public static final Item ADRENALINE_SYRINGE = register("adrenaline_syringe", new SyringeItem(SyringeItem.Formula.ADRENALINE));
+    public static final Item NEUROSTIM_SYRINGE = register("neurostim_syringe", new SyringeItem(SyringeItem.Formula.NEUROSTIM));
+    public static final Item OVERDRIVE_SYRINGE = register("overdrive_syringe", new SyringeItem(SyringeItem.Formula.OVERDRIVE));
+
     /** Яйца призыва врагов. */
     public static final Item IRON_ZOMBIE_SPAWN_EGG = register("iron_zombie_spawn_egg",
             new SpawnEggItem(ModEntities.IRON_ZOMBIE, 0x6B6F78, 0x8A1E1E, new Item.Settings()));
@@ -97,6 +101,7 @@ public final class ModItems {
     public static final Item RUBY_BOOK = register("ruby_skill_book", new com.lesha_top1972.basedefense.skill.SkillBook(15, 25, 60));
 
     public static void init() {
+        SyringeCooldowns.init();
         ItemGroupEvents.modifyEntriesEvent(ItemGroups.COMBAT).register(entries -> {
             entries.add(BRONZE_BOOK);
             entries.add(GOLD_BOOK);
@@ -110,6 +115,9 @@ public final class ModItems {
             entries.add(BLOOD_BLADES);
             entries.add(HAMMER);
             entries.add(TIGER_CARTRIDGE);
+            entries.add(ADRENALINE_SYRINGE);
+            entries.add(NEUROSTIM_SYRINGE);
+            entries.add(OVERDRIVE_SYRINGE);
         });
         ItemGroupEvents.modifyEntriesEvent(ItemGroups.SPAWN_EGGS).register(entries -> {
             entries.add(IRON_ZOMBIE_SPAWN_EGG);
