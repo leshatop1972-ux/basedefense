@@ -1,6 +1,7 @@
 package com.lesha_top1972.basedefense.client.weather;
 
 import net.minecraft.client.MinecraftClient;
+import com.lesha_top1972.basedefense.weather.WeatherModel;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.lesha_top1972.basedefense.client.fog.FogVisuals;
 import net.minecraft.client.gl.ShaderProgram;
@@ -24,16 +25,23 @@ public final class TerrainWeatherShader {
         var c=MinecraftClient.getInstance();
         var camera=c.gameRenderer.getCamera();
         if(camera.getSubmersionType()!=CameraSubmersionType.NONE) return fallback;
-        float wet=WeatherClient.wetLocal(1),r=WeatherClient.localRain();
         float d=c.getTickDelta();
+        float wet=WeatherClient.wetLocal(d),r=WeatherClient.localRain(d);
         var palette=WeatherSky.palette(d);
         float globalRain=WeatherClient.rain(d);
-        float shadows=WeatherSky.hasCloudLayer()&&FogVisuals.fog(d)<.15f
-                ?Math.max(0,Math.min(1,(palette.sunY()-.10f)/.37f))*(1-globalRain*.80f)*(WeatherClient.quality()==2?.24f:.17f):0;
+        float shadows=WeatherSky.hasCloudLayer()?WeatherModel.cloudShadow(palette.sunY(),globalRain,FogVisuals.fog(d),WeatherClient.quality()):0;
         if(wet<.035f&&r<.045f&&cutout>=0&&shadows<.005f)return fallback;
         var pos=camera.getPos();
-        program.getUniform("WeatherOrigin").set((float)(pos.x%4096),(float)(pos.y%4096),(float)(pos.z%4096));
-        program.getUniform("WeatherClock").set(WeatherSky.time(d));
+        // Use precise CPU phases instead of moving a wrapped 4096-block coordinate
+        // through a nonperiodic shader. Water and surface grain stay world-locked.
+        double time=(c.world.getTime()+(double)d)/20.0, tau=2*Math.PI;
+        program.getUniform("SurfaceOrigin").set(
+                (float)WeatherModel.wrap(pos.x*1.7,4096),(float)WeatherModel.wrap(pos.z*1.7,4096),
+                (float)WeatherModel.wrap(pos.x*.79,1),(float)WeatherModel.wrap(pos.z*.79,1));
+        program.getUniform("WaterPhase").set(
+                (float)WeatherModel.wrap(pos.x*8.7+pos.z*4.6+time*3.3,tau),
+                (float)WeatherModel.wrap(pos.z*7.2-pos.x*3.1-time*2.7,tau),
+                (float)WeatherModel.wrap(time*5.1,tau));
         program.getUniform("WeatherWet").set(wet);
         program.getUniform("WeatherRain").set(r);
         RenderSystem.setShaderTexture(1,WeatherSky.CLOUD_NOISE);

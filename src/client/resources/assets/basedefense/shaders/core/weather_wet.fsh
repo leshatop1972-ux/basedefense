@@ -1,6 +1,7 @@
 #version 150
 uniform vec4 ColorModulator;
-uniform float Clock;
+uniform vec2 RipplePhase;
+uniform vec3 ReflectionPhase;
 uniform float SkyDay;
 uniform float StormFlash;
 uniform float FogStart;
@@ -24,12 +25,11 @@ void main() {
     float boundary=extent-length(uv);
     float edge=smoothstep(0.0,.10,boundary);
     if(edge<.001) discard;
-    float t=Clock;
     // Ring waves and coherent wind normal disturbances in the continuous basin coordinates.
-    float p1=fract(t*1.14+.24),p2=fract(t*.93+.64);
+    float p1=RipplePhase.x,p2=RipplePhase.y;
     float ripple=(ring(uv,vec2(.35,-.28),p1,.047)+ring(uv,vec2(-.32,.37),p2,.042))*data.b;
-    float gust=sin(dot(uv,vec2(11.0,7.4))+t*2.7)*length(Wind);
-    float cloud=.50+.23*sin(uv.x*4.0+uv.y*2.7+t*.28+gust*.12)+.14*sin(uv.y*6.0-uv.x*3.5+t*.17);
+    float gust=sin(dot(uv,vec2(11.0,7.4))+ReflectionPhase.x)*length(Wind);
+    float cloud=.50+.23*sin(uv.x*4.0+uv.y*2.7+ReflectionPhase.y+gust*.12)+.14*sin(uv.y*6.0-uv.x*3.5+ReflectionPhase.z);
     float reflected=clamp(data.g,0.0,1.0);reflected*=reflected;
     float storm=smoothstep(.55,.95,SkyCover);
     vec3 deep=mix(vec3(.045,.075,.12),vec3(.13,.20,.25),SkyDay);

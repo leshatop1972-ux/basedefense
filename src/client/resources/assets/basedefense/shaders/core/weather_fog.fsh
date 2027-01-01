@@ -19,29 +19,29 @@ uniform float Eternal;
 uniform float LocalLight;
 uniform float Visibility;
 uniform float Clock;
-uniform vec2 FogDrift;
+uniform vec2 WeatherNoiseOrigin;
 uniform float Flash;
 uniform float Exposure;
 uniform float Detail;
 in vec2 uv;
 out vec4 fragColor;
 
-float hash(vec2 p) {
-    p=fract(p*vec2(.1031,.11369));p+=dot(p,p.yx+33.33);
+float hash(vec2 p,float period) {
+    p=fract(mod(p,period)*vec2(.1031,.11369));p+=dot(p,p.yx+33.33);
     return fract((p.x+p.y)*p.x);
 }
-float noise2(vec2 p) {
+float noise2(vec2 p,float period) {
     vec2 i=floor(p), f=fract(p);f=f*f*(3.0-2.0*f);
-    return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.0),f.x),f.y);
+    return mix(mix(hash(i,period),hash(i+vec2(1,0),period),f.x),mix(hash(i+vec2(0,1),period),hash(i+1.0,period),f.x),f.y);
 }
 float weatherDensity(vec3 p) {
-    vec2 drift=FogDrift+vec2(Clock*.014,-Clock*.009);
-    vec2 horizontal=p.xz*.083+drift;
+    vec2 horizontal=p.xz*.083+WeatherNoiseOrigin;
+    p.y+=CameraOrigin.y;
     // Smooth broad pockets, with low curling ribbons instead of screen-locked noise.
-    float broad=noise2(horizontal+vec2(p.y*.047,-p.y*.031));
-    float ribbon=noise2(horizontal*.51+vec2(p.y*.086,-p.y*.074)+vec2(24.1,6.7));
+    float broad=noise2(horizontal+vec2(p.y*.047,-p.y*.031),3200.0);
+    float ribbon=noise2(horizontal*.51+vec2(p.y*.086,-p.y*.074)+vec2(24.1,6.7),1632.0);
     float n=.60+.57*broad+.18*ribbon;
-    if(Detail>1.5)n+=.18*noise2(horizontal*2.13+vec2(p.y*.1,9.2))-.09;
+    if(Detail>1.5)n+=.18*noise2(horizontal*2.13+vec2(p.y*.1,9.2),6816.0)-.09;
     return n;
 }
 // The same padded volume atlas used by the clouds, sampled in world-space.
@@ -198,10 +198,10 @@ void main() {
     // During clear weather overLayer discards the zero-alpha weather color.
     vec4 weather=vec4(0);
     bool lighting=Scattering>.005||Dungeon>.005;
-    if(!lighting || Weather!=0.0 || SnowStorm!=0.0){
+    if(Weather!=0.0 || SnowStorm!=0.0){
         float travel=min(dist,160.0);
-        float n=weatherDensity(CameraOrigin+ray*travel*.27);
-        if(Detail>1.5)n=.56*n+.44*weatherDensity(CameraOrigin+ray*travel*.72);
+        float n=weatherDensity(ray*travel*.27);
+        if(Detail>1.5)n=.56*n+.44*weatherDensity(ray*travel*.72);
         float height=clamp(.82-ray.y*.45,.42,1.18);
         float optical=travel*.00155*Weather*Weather*height*n*(.30+.70*Exposure);
         optical+=travel*.0095*SnowStorm*n*height*Exposure;

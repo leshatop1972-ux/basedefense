@@ -11,6 +11,17 @@ public class WeatherCheck {
         return p!=null && wet>p.threshold() && PuddleField.Patch.edge(p.u(x+.5,z+.5),p.v(x+.5,z+.5),p.fill(wet))>0;
     }
     public static void main(String[] args) {
+        check(WeatherModel.wrap(-4096.25,4096)==4095.75,"negative world coordinates");
+        check(WeatherModel.wrap(8192.25,4096)==.25,"positive world coordinates");
+        check(WeatherModel.cloudShadow(.9f,0,0,2)==.24f,"unchanged cinematic shadow");
+        check(WeatherModel.cloudShadow(.9f,0,.48f,2)==0,"no cloud shadow in dense event");
+        float prev=WeatherModel.cloudShadow(.9f,0,0,2);
+        for(int i=1;i<=1000;i++){
+            float shadow=WeatherModel.cloudShadow(.9f,0,i/1000f,2);
+            check(shadow<=prev&&prev-shadow<.001f,"continuous shadow onset");
+            prev=shadow;
+        }
+        check(WeatherModel.haze(.10f)==0&&Math.abs(WeatherModel.haze(.16f)-.16f)<.00001f,"haze fade");
         check(WeatherModel.rainTarget(Mode.AUTO,false,false,true,1000)==0,"clear");
         check(WeatherModel.rainTarget(Mode.AUTO,true,true,true,30)<.12,"overcast");
         check(WeatherModel.rainTarget(Mode.AUTO,true,false,true,120)==.13f,"drizzle");

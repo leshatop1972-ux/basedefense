@@ -32,7 +32,7 @@ matrix('ModelViewMat',np.eye(4,dtype=np.float32));matrix('ProjMat',proj)
 def u(k,v):
     a=v if isinstance(v,tuple) else (v,)
     gl('glUniform%df'%len(a),None,I,*([F]*len(a)))(loc(p,k.encode()),*a)
-for k,v in dict(ChunkOffset=(0.,0.,0.),ColorModulator=(1.,1.,1.,1.),FogColor=(0.,0.,0.,0.),FogStart=0.,FogEnd=10000.,WeatherOrigin=(760.,64.,940.),WeatherClock=100.,WeatherWet=0.,WeatherDay=1.,WeatherFlash=0.,Cutout=0.,WeatherRain=0.,SunDir=(.5,.866,0.),Twilight=0.,StormViolet=0.,CloudOrigin=(760.,64.,940.),CloudRain=0.,ShadowDetail=2.).items():u(k,v)
+for k,v in dict(ChunkOffset=(0.,0.,0.),ColorModulator=(1.,1.,1.,1.),FogColor=(0.,0.,0.,0.),FogStart=0.,FogEnd=10000.,SurfaceOrigin=(1292.,1598.,.4,.6),WaterPhase=(0.,0.,0.),WeatherWet=0.,WeatherDay=1.,WeatherFlash=0.,Cutout=0.,WeatherRain=0.,SunDir=(.5,.866,0.),Twilight=0.,StormViolet=0.,CloudOrigin=(760.,64.,940.),CloudRain=0.,ShadowDetail=2.).items():u(k,v)
 gl('glUniform1i',None,I,I)(loc(p,b'FogShape'),0)
 def run(strength,offset,sky=240,block=0):
     vertices['light']=[block,sky]
@@ -51,3 +51,22 @@ assert np.array_equal(cave,cave_base)
 assert (clear[:,:,1].astype(float)-lamp[:,:,1]).mean()<delta[:,:,1].mean()*.4
 assert gl('glGetError',U)()==0
 print('Moving cloud shadows, protected underground and block lights verified.')
+
+# Sub-pixel camera motion over the old 4096-block seams, the new periodic grain
+# boundary and the old 12000-second clock wrap must not change surface patterns.
+import math
+def surface(x,z,t):
+    u('SurfaceOrigin',(x*1.7%4096,z*1.7%4096,x*.79%1,z*.79%1))
+    u('WaterPhase',((x*8.7+z*4.6+t*3.3)%(2*math.pi),
+                   (z*7.2-x*3.1-t*2.7)%(2*math.pi),(t*5.1)%(2*math.pi)))
+    return run(0.,(0.,0.))
+for cutout in (0.,-1.):
+    u('Cutout',cutout);u('WeatherWet',.98);u('WeatherRain',.9)
+    vertices['color']=[.28,.85,.92,1.]
+    for x,z,t,dx,dz,dt in [(4096.,-940.,700.,1e-4,0,0),(-4096.,940.,700.,1e-4,0,0),
+                            (4096/1.7,940.,700.,1e-4,0,0),(760.,1/.79,700.,0,1e-4,0),
+                            (760.,940.,12000.,0,0,1e-4)]:
+        a=surface(x-dx,z-dz,t-dt);b=surface(x+dx,z+dz,t+dt)
+        delta=np.abs(a.astype(float)-b)
+        assert delta.mean()<.12 and np.percentile(delta,99)<2,(cutout,x,z,t,delta.mean())
+print('Wet terrain and water stable across spatial and time phase boundaries.')

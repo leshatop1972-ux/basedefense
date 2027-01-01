@@ -1,5 +1,7 @@
 package com.lesha_top1972.basedefense.client.weather;
 import net.fabricmc.fabric.api.client.rendering.v1.CoreShaderRegistrationCallback;
+import net.minecraft.client.MinecraftClient;
+import com.lesha_top1972.basedefense.weather.WeatherModel;
 import com.lesha_top1972.basedefense.client.fog.FogPass;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gl.ShaderProgram;
@@ -22,7 +24,10 @@ final class WetShader {
     static void update(float d,float rain) {
         program.getUniform("SkyDay").set(WeatherSky.day(d));
         program.getUniform("StormFlash").set(WeatherClient.flash(d));
-        program.getUniform("Clock").set(WeatherSky.time(d));
+        double time=(MinecraftClient.getInstance().world.getTime()+(double)d)/20.0,tau=2*Math.PI;
+        program.getUniform("RipplePhase").set((float)WeatherModel.wrap(time*1.14+.24,1),(float)WeatherModel.wrap(time*.93+.64,1));
+        program.getUniform("ReflectionPhase").set((float)WeatherModel.wrap(time*2.7,tau),
+                (float)WeatherModel.wrap(time*.28,tau),(float)WeatherModel.wrap(time*.17,tau));
         program.getUniform("SkyCover").set(rain);
         var palette=WeatherSky.palette(d);
         program.getUniform("Twilight").set(palette.twilight());

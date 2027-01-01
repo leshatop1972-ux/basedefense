@@ -51,5 +51,18 @@ public final class WeatherModel {
     }
     public static float storm(float rain) { return clamp((rain - .85f) / .15f); }
     public static float clamp(float v) { return Math.max(0, Math.min(1, v)); }
+    /** Small world-relative GPU coordinates. Keep spatial and temporal phases continuous at wrap boundaries. */
+    public static double wrap(double value,double period) {
+        double x=value%period;
+        return x<0?x+period:x;
+    }
+    public static float haze(float mist) {
+        float t=clamp((mist-.10f)/.06f);
+        return mist*t*t*(3-2*t);
+    }
+    public static float cloudShadow(float sunY,float rain,float eternal,int quality) {
+        float t=clamp((eternal-.08f)/.40f);
+        return clamp((sunY-.10f)/.37f)*(1-rain*.80f)*(quality==2?.24f:.17f)*(1-t*t*(3-2*t));
+    }
     private WeatherModel() {}
 }

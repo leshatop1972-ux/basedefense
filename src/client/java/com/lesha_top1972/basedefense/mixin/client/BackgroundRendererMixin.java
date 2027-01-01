@@ -53,7 +53,7 @@ public abstract class BackgroundRendererMixin {
             // Preserve the player's render-distance. Weather only nudges the far haze.
             float strength=mist*mist;
             float limit=end*(1f-.16f*strength);
-            float whiteout=WeatherClient.blizzard(tickDelta)*WeatherClient.exposure();
+            float whiteout=WeatherClient.blizzard(tickDelta)*WeatherClient.exposure(tickDelta);
             // Snow storms are the exception: a genuine moving whiteout, not the rain haze.
             limit=net.minecraft.util.math.MathHelper.lerp(whiteout,limit,Math.min(limit,64f));
             RenderSystem.setShaderFogEnd(limit);

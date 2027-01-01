@@ -4,6 +4,7 @@ import com.lesha_top1972.basedefense.client.weather.WeatherClient;
 import com.lesha_top1972.basedefense.client.atmosphere.AmbientScene;
 import com.lesha_top1972.basedefense.client.weather.WeatherSky;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.lesha_top1972.basedefense.weather.WeatherModel;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.Framebuffer;
@@ -37,7 +38,8 @@ public final class FogPass {
     }
     public static void render(WorldRenderContext ctx) {
         var mc=MinecraftClient.getInstance();
-        float d=ctx.tickDelta(), eternal=FogVisuals.fog(d), mist=WeatherClient.mist(d);
+        float d=ctx.tickDelta(), eternal=FogVisuals.fog(d), mist=WeatherModel.haze(WeatherClient.mist(d));
+        float snowStorm=WeatherClient.blizzard(d);
         int q=WeatherClient.quality();
         float dungeon=AmbientScene.dungeon(d);
         var palette=WeatherSky.palette(d);
@@ -47,7 +49,7 @@ public final class FogPass {
                 (living.hasStatusEffect(StatusEffects.BLINDNESS)||living.hasStatusEffect(StatusEffects.DARKNESS));
         if(failed||program==null||composite==null||q==0||ctx.advancedTranslucency()||ctx.matrixStack()==null||
                 ctx.camera().getSubmersionType()!=CameraSubmersionType.NONE||effect||
-                (eternal<.012f&&mist<.16f&&dungeon<.015f&&scattering<.005f)) {
+                (eternal<.012f&&mist<=0&&snowStorm<.001f&&dungeon<.015f&&scattering<.005f)) {
             if(layer!=null&&++idle>=240) release();
             return;
         }
@@ -85,14 +87,17 @@ public final class FogPass {
             program.getUniform("CameraOrigin").set((float)(cam.x%8192),(float)cam.y,(float)(cam.z%8192));
             program.getUniform("MistColor").set((float)col.x,(float)col.y,(float)col.z);
             program.getUniform("Weather").set(mist);
-            program.getUniform("SnowStorm").set(WeatherClient.blizzard(d));
+            program.getUniform("SnowStorm").set(snowStorm);
             program.getUniform("Eternal").set(eternal);
             program.getUniform("LocalLight").set(FogVisuals.light(d));
             program.getUniform("Visibility").set(FogVisuals.eventRange(d));
             program.getUniform("Clock").set(WeatherSky.time(d));
-            program.getUniform("FogDrift").set(WeatherSky.fogDriftX(),WeatherSky.fogDriftZ());
+            double time=(mc.world.getTime()+(double)d)/20.0;
+            program.getUniform("WeatherNoiseOrigin").set(
+                    (float)WeatherModel.wrap(cam.x*.083+WeatherSky.fogDriftX()+time*.014,3200),
+                    (float)WeatherModel.wrap(cam.z*.083+WeatherSky.fogDriftZ()-time*.009,3200));
             program.getUniform("Flash").set(WeatherClient.flash(d));
-            program.getUniform("Exposure").set(WeatherClient.exposure());
+            program.getUniform("Exposure").set(WeatherClient.exposure(d));
             program.getUniform("Dungeon").set(dungeon);
             program.getUniform("Scattering").set(scattering);
             program.getUniform("SunDir").set(palette.sunX(),palette.sunY(),0f);

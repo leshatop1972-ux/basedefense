@@ -119,7 +119,7 @@ for name,m in [(b'InverseProjection',np.linalg.inv(proj)),(b'InverseView',np.eye
 def u(k,v):
     values=v if isinstance(v,tuple) else (v,)
     gl('glUniform%df'%len(values),None,I,*([F]*len(values)))(loc(p,k.encode()),*values)
-for k,v in dict(CameraOrigin=(20.,65.,-4.),MistColor=(.38,.43,.50),Clock=100.,FogDrift=(.6,.4),Flash=0.,Exposure=1.,Detail=2.,LightOrigin=(-12.,-8.,-12.),HasLightVolume=0.).items():u(k,v)
+for k,v in dict(CameraOrigin=(20.,65.,-4.),MistColor=(.38,.43,.50),Clock=100.,WeatherNoiseOrigin=(3.66,-.832),Flash=0.,Exposure=1.,Detail=2.,LightOrigin=(-12.,-8.,-12.),HasLightVolume=0.).items():u(k,v)
 gl('glViewport',None,I,I,I,I)(0,0,w,h)
 def run(weather,eternal,light,visibility,snow=0.):
     for k,v in dict(Weather=weather,SnowStorm=snow,Eternal=eternal,LocalLight=light,Visibility=visibility).items():u(k,v)
@@ -137,6 +137,17 @@ print('Weather alpha:',rain,'event/dark:',dark,'event/lit:',lit)
 assert rain[0]<rain[4]<=.21 and rain[-1]==0.
 assert dark[1]>dark[0] and dark[2]>dark[1] and dark[3]==0 and dark[-1]==0.
 assert lit[1]<dark[1] and lit[2]<dark[2] and lit[4]==0.
+# Periodic world-space weather noise: compare both sides of its base grid wrap.
+def haze_frame(x):
+    u('WeatherNoiseOrigin',(x,.4))
+    run(1.,0.,0.,33.,1.)
+    out=np.empty((h,w,4),np.uint8)
+    gl('glReadPixels',None,I,I,I,I,U,U,P)(0,0,w,h,0x1908,0x1401,out.ctypes.data)
+    return out
+a=haze_frame(3199.9999);b=haze_frame(.0001)
+assert np.abs(a.astype(float)-b).mean()<.12, "weather haze seam"
+u('WeatherNoiseOrigin',(3.66,-.832))
+print('Weather haze grid wrap verified.')
 # Use a constant 6-block surface across the frame to isolate the lighting field.
 z=6.
 flat=depth_at_distance(z)

@@ -24,6 +24,7 @@ public final class WeatherSky {
     static ShaderProgram program, cloudProgram;
     private static Framebuffer cloudLayer;
     private static boolean cloudFailed, cloudDrawn;
+    private static int cloudIdleFrames;
     static final Identifier CLOUD_NOISE=new Identifier("basedefense","textures/environment/cloud_volume.png");
     private static float driftX,driftZ;
     private static ClientWorld paletteWorld;
@@ -33,7 +34,7 @@ public final class WeatherSky {
     static void tick() { driftX+=WeatherClient.windX(1)*.00048f; driftZ+=WeatherClient.windZ(1)*.00048f; }
     static void reset(){driftX=driftZ=0;paletteWorld=null;cached=null;cloudDrawn=false;releaseClouds();}
     static void registerCloud(ShaderProgram p){cloudProgram=p;cloudFailed=false;}
-    private static void releaseClouds(){if(cloudLayer!=null){cloudLayer.delete();cloudLayer=null;}}
+    private static void releaseClouds(){if(cloudLayer!=null){cloudLayer.delete();cloudLayer=null;}cloudIdleFrames=0;}
     // Integrated movement prevents noise jumping when gust strength changes.
     public static float fogDriftX(){return driftX*12f;}
     public static float fogDriftZ(){return driftZ*12f;}
@@ -47,7 +48,11 @@ public final class WeatherSky {
                 (!(camera.getFocusedEntity() instanceof LivingEntity entity) ||
                   (!entity.hasStatusEffect(StatusEffects.BLINDNESS)&&!entity.hasStatusEffect(StatusEffects.DARKNESS)));
     }
-    public static void startFrame(){cloudDrawn=false;}
+    public static void startFrame(){
+        cloudDrawn=false;
+        // Brief occlusion, fog or crossing the waterline must not churn GPU allocations.
+        if(cloudLayer!=null&&++cloudIdleFrames>=180)releaseClouds();
+    }
     static boolean hasCloudLayer(){return cloudDrawn;}
     static float cloudOffsetX(float d){var w=MinecraftClient.getInstance().world;return (w.getTime()%307200L+d)*.02f+(driftX*450f)%3072f;}
     static float cloudOffsetZ(float d){var w=MinecraftClient.getInstance().world;return (w.getTime()%307200L+d)*.01f+(driftZ*450f)%3072f;}
@@ -74,7 +79,7 @@ public final class WeatherSky {
     }
     public static void render(MatrixStack matrices,Camera camera,float d) {
         cloudDrawn=false;
-        if(!cameraAllows(camera) || (!enabled()&&(!WeatherClient.active()||WeatherClient.rain(d)<.055f))) {releaseClouds();return;}
+        if(!cameraAllows(camera) || (!enabled()&&(!WeatherClient.active()||WeatherClient.rain(d)<.055f))) {return;}
         Matrix4f mat=matrices.peek().getPositionMatrix();
         RenderSystem.depthMask(false); RenderSystem.disableDepthTest(); RenderSystem.disableCull();
         RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.setShaderColor(1,1,1,1);
@@ -111,7 +116,7 @@ public final class WeatherSky {
                 program.getUniform("Anomaly").set(AmbientScene.anomaly(d));
                 program.getUniform("AnomalyKind").set(AmbientScene.anomalyKind());
                 cube(mat);
-            } else releaseClouds();
+            }
             RenderSystem.setShaderTexture(0,oldTexture);
             if(FogVisuals.fog(d)<.62f) WeatherGeometry.renderSkyLightning(mat,camera.getPos(),d);
         } finally {
@@ -125,7 +130,7 @@ public final class WeatherSky {
         var mc=MinecraftClient.getInstance();
         if(cloudFailed||cloudProgram==null||FogVisuals.fog(d)>.96f||
                 mc.options.getCloudRenderModeValue()==CloudRenderMode.OFF||main.viewportWidth<1||main.viewportHeight<1) {
-            releaseClouds();return false;
+            return false;
         }
         int q=WeatherClient.quality();
         // Higher cloud detail: 3/4 native resolution normally, full native resolution in cinema.
@@ -159,6 +164,7 @@ public final class WeatherSky {
             cloudProgram.getUniform("Eternal").set(FogVisuals.fog(d));
             cloudProgram.getUniform("Horizon").set((float)horizon.x,(float)horizon.y,(float)horizon.z);
             cube(mat);
+            cloudIdleFrames=0;
             return true;
         } catch(RuntimeException ex) {
             cloudFailed=true;

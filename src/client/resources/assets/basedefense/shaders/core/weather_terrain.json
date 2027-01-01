@@ -128,20 +128,23 @@
       ]
     },
     {
-      "name": "WeatherOrigin",
+      "name": "SurfaceOrigin",
       "type": "float",
-      "count": 3,
+      "count": 4,
       "values": [
+        0,
         0,
         0,
         0
       ]
     },
     {
-      "name": "WeatherClock",
+      "name": "WaterPhase",
       "type": "float",
-      "count": 1,
+      "count": 3,
       "values": [
+        0,
+        0,
         0
       ]
     },

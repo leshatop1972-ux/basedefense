@@ -173,6 +173,10 @@ void main() {
     float h=max(0.0,d.y);
     float horizon=smoothstep(-.06,.15,d.y);
     float e=smoothstep(.015,.96,Eternal);
+    if(e>=1.0){
+        fragColor=vec4(clamp(mix(Horizon,hauntedCanopy(d,h),horizon),0.0,1.0),1.0);
+        return; // Cloud layer is already suppressed at this density.
+    }
     float dawn=smoothstep(-.4,.4,SunDir.x);
     float storm=smoothstep(.62,1.0,Rain);
     vec3 col=celestial(d,h,atmosphere(d,h,dawn,storm));

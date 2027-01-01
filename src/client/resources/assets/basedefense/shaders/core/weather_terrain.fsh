@@ -14,7 +14,8 @@ uniform float WeatherRain;
 uniform float WeatherDay;
 uniform float WeatherFlash;
 uniform float Cutout;
-uniform float WeatherClock;
+uniform vec4 SurfaceOrigin; // Grain XY, ring-grid ZW
+uniform vec3 WaterPhase;
 uniform vec3 SunDir;
 uniform float Twilight;
 uniform float StormViolet;
@@ -22,14 +23,13 @@ in vec4 shaded;
 in vec2 atlas;
 in vec3 worldNormal;
 in vec3 relativePos;
-in vec3 localWorld;
 in vec3 cloudWorld;
 in float blockLight;
 in float fogDistance;
 in float sky;
 in float waterTint;
 out vec4 fragColor;
-float hash2(vec2 p){p=fract(p*vec2(.1031,.11369));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+float hash2(vec2 p){p=fract(mod(p,4096.0)*vec2(.1031,.11369));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float roughness(vec2 p){
     vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
     return mix(mix(hash2(i),hash2(i+vec2(1,0)),f.x),mix(hash2(i+vec2(0,1)),hash2(i+1.0),f.x),f.y);
@@ -63,7 +63,7 @@ float projectedCloud(vec3 p,float h,float overcast){
     vec3 bank=shadowVolume(vec3(q.x/1024.0,.37,q.z/1024.0));
     vec3 shape=shadowVolume(q/vec3(384.0,244.0,384.0)+vec3(.17,.12,.41));
     float field=.32*mix(bank.r,bank.g,.24)+.50*shape.g+.18*shape.r;
-    return smoothstep(mix(.49,.38,overcast),mix(.61,.53,overcast),field)*(1.0-smoothstep(1050.0,1550.0,t));
+    return smoothstep(mix(.49,.38,overcast),mix(.61,.53,overcast),field)*smoothstep(0.0,12.0,t)*(1.0-smoothstep(1050.0,1550.0,t));
 }
 void main() {
     vec4 raw=texture(Sampler0,atlas);
@@ -81,7 +81,7 @@ void main() {
         if(Cutout>=0.0) {
             // Texture luminance retains material detail; weather does not paint a flat blue layer.
             float lum=dot(raw.rgb,vec3(.299,.587,.114));
-            float pores=.83+.17*roughness(localWorld.xz*1.7);
+            float pores=.83+.17*roughness(relativePos.xz*1.7+SurfaceOrigin.xy);
             float gloss=wet*(.40+.60*top)*mix(.66,1.0,lum)*pores;
             vec3 reflected=reflect(-v,n);
             float f=fresnel3(dot(n,v));
@@ -93,14 +93,14 @@ void main() {
         } else {
             float water=top*outer*waterTint;
             float strength=mix(.58,1.0,WeatherWet);
-            float a=localWorld.x*8.7+localWorld.z*4.6+WeatherClock*3.3;
-            float b=localWorld.z*7.2-localWorld.x*3.1-WeatherClock*2.7;
+            float a=relativePos.x*8.7+relativePos.z*4.6+WaterPhase.x;
+            float b=relativePos.z*7.2-relativePos.x*3.1+WaterPhase.y;
             float rip=WeatherRain*.028;
             n=normalize(n+vec3(cos(a)*(.022+rip),0.0,cos(b)*(.018+rip)));
             vec3 reflection=canopyReflection(reflect(-v,n));
             float f=fresnel3(dot(n,v));
             float waves=sin(a)*sin(b);
-            float ring=abs(sin(length(fract(localWorld.xz*.79)*2.0-1.0)*21.0-WeatherClock*5.1));
+            float ring=abs(sin(length(fract(relativePos.xz*.79+SurfaceOrigin.zw)*2.0-1.0)*21.0-WaterPhase.z));
             ring=smoothstep(.91,1.0,ring)*WeatherRain;
             vec3 reflected=reflect(-v,n);
             float sun=max(0.0,dot(reflected,SunDir));sun*=sun;sun*=sun;sun*=sun;sun*=sun;sun*=sun;
@@ -109,7 +109,7 @@ void main() {
             tex.rgb+=reflection*gleam*water*.11*(1.0-.90*WeatherRain);
         }
     }
-    if(ShadowStrength>.002&&sky>.44&&cloudWorld.y<268.0){
+    if(ShadowStrength>.002&&sky>.44&&cloudWorld.y<302.0){
         float overcast=smoothstep(.025,.91,CloudRain);
         float storm=smoothstep(.58,1.0,CloudRain);
         float base=mix(145.0,116.0,storm),ceiling=mix(268.0,302.0,storm);

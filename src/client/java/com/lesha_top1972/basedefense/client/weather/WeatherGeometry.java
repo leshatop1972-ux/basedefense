@@ -115,7 +115,8 @@ public final class WeatherGeometry {
         for(int i=0;i<trials;i++) {
             Column col=columns.get(rng.nextInt(columns.size()));
             if(col.snow) continue;
-            if(Math.abs(col.y-camera.y)>14 || Math.hypot(col.x-camera.x,col.z-camera.z)>14) continue;
+            double dx=col.x-camera.x,dz=col.z-camera.z;
+            if(Math.abs(col.y-camera.y)>14 || dx*dx+dz*dz>14*14) continue;
             double x=col.x+.12+rng.nextDouble()*.76,z=col.z+.12+rng.nextDouble()*.76;
             if (rain>.07 && rng.nextFloat()<rain*rain*.92 && (col.flat || col.water)) {
                 // Neutral translucent airborne droplets replace saturated vanilla blue squares.
@@ -212,12 +213,16 @@ public final class WeatherGeometry {
             RenderSystem.setShader(GameRenderer::getPositionColorProgram);
             b.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
             float time=(ticks+d);
-            if(wet>.486f) for(Column col:columns) {
+            if(wet>.486f&&(quality==0||WetShader.program==null)) for(Column col:columns) {
                 double dx=col.x+.5-cam.x,dz=col.z+.5-cam.z;
                 float dist=(float)Math.sqrt(dx*dx+dz*dz);
-                if((quality==0 || WetShader.program==null) && puddleAllowed(col,wet) && dist<(quality==0?10:quality==1?14:18) && Math.abs(col.y-cam.y)<12)
+                if(puddleAllowed(col,wet) && dist<(quality==0?10:quality==1?14:18) && Math.abs(col.y-cam.y)<12)
                     puddle(b,mat,cam,col,wet,dist);
             }
+            float density=MathHelper.clamp((rain-.045f)/.955f,0,1);
+            float gateLimit=density*density*.86f+density*.07f;
+            float windX=WeatherClient.windX(d),windZ=WeatherClient.windZ(d);
+            int count=quality==0?2:quality==1?4:6;
             if(rain>.08) for(Column col:columns) {
                 if(col.snow)continue;
                 float dx=(float)(col.x+.5-cam.x),dz=(float)(col.z+.5-cam.z);
@@ -226,22 +231,20 @@ public final class WeatherGeometry {
                 // Broad backwards cone: preserve near drops and peripheral vision even with large FOV.
                 if(dist>8f && dx*fx+dz*fz < -dist*.60f) continue;
                 float fade=MathHelper.clamp(1-dist/(quality==0?11:quality==1?16:21),0,1);
-                int count=quality==0?2:quality==1?4:6;
                 for(int i=0;i<count;i++) {
                     long h=col.seed+i*0x9E3779B97F4A7C15L;
                     float gate=unit(h,9);
-                    float density=MathHelper.clamp((rain-.045f)/.955f,0,1);
-                    if(gate>density*density*.86f+density*.07f) continue;
+                    if(gate>gateLimit) continue;
                     float len=.15f+unit(h,26)*(.24f+rain*.68f)+rain*.36f;
                     float speed=.34f+unit(h,42)*.42f+rain*.38f;
                     float cycle=19+unit(h,0)*5;
                     float fall=(time*speed+unit(h,16)*cycle)%cycle;
                     float y=(float)(cam.y+11)-fall;
-                    double x=col.x+.17+unit(h,6)*.66+WeatherClient.windX(d)*(fall-cycle*.5)*.63;
-                    double z=col.z+.17+unit(h,32)*.66+WeatherClient.windZ(d)*(fall-cycle*.5)*.63;
+                    double x=col.x+.17+unit(h,6)*.66+windX*(fall-cycle*.5)*.63;
+                    double z=col.z+.17+unit(h,32)*.66+windZ*(fall-cycle*.5)*.63;
                     Column surface=surface(x,z);
                     if(surface==null || surface.snow || y<Math.max(surface.y,cam.y-9) || y>cam.y+10) continue;
-                    double tiltX=WeatherClient.windX(d)*len*.63,tiltZ=WeatherClient.windZ(d)*len*.63;
+                    double tiltX=windX*len*.63,tiltZ=windZ*len*.63;
                     double width=(.0035+unit(h,22)*.0055+rain*.0035)*(1+dist*.023);
                     float alpha=(.085f+.25f*rain)*(.39f+.61f*fade)*col.brightness;
                     streak(b,mat,cam,x,y,z,x-tiltX,y+len,z-tiltZ,width,dx,dz,.68f,.78f,.86f,alpha);
