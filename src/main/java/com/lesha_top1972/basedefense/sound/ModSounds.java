@@ -278,6 +278,13 @@ public final class ModSounds {
     public static final SoundEvent KATANA_BLOCK = register("item.katana.block");
     public static final SoundEvent KATANA_RIFT = register("item.katana.rift");
 
+    public static final SoundEvent HAND_JAB = register("skill.hands.jab");
+    public static final SoundEvent HAND_HOOK = register("skill.hands.hook");
+    public static final SoundEvent HAND_RISE = register("skill.hands.rise");
+    public static final SoundEvent HAND_ECHO = register("skill.hands.echo");
+    public static final SoundEvent HAND_DRAW = register("skill.hands.draw");
+    public static final SoundEvent HAND_SWEEP = register("skill.hands.sweep");
+
     private static SoundEvent register(String name) {
         Identifier id = new Identifier(Basedefense.MOD_ID, name);
         return Registry.register(Registries.SOUND_EVENT, id, SoundEvent.of(id));

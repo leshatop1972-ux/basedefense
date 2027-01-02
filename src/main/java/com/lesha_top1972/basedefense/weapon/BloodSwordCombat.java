@@ -97,11 +97,16 @@ public final class BloodSwordCombat {
         });
     }
 
+    public static boolean committed(PlayerEntity p) {
+        return CHARGING.containsKey(p.getUuid()) || PENDING.stream().anyMatch(x -> x.player.equals(p.getUuid()));
+    }
+
     public static boolean holding(PlayerEntity p) {
         return p.getMainHandStack().isOf(ModItems.BLOODTHIRSTER_SWORD);
     }
 
     private static void handle(MinecraftServer server, ServerPlayerEntity player, int act) {
+        if(com.lesha_top1972.basedefense.skill.Skills.punching(player))return;
         UUID id = player.getUuid();
         switch (act) {
             case ACT_CHARGE -> {

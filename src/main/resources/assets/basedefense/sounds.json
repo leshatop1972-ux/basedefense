@@ -1,4 +1,10 @@
 {
+  "skill.hands.jab": {"sounds": ["basedefense:skill/hands/jab"], "subtitle": "subtitles.basedefense.hands.jab"},
+  "skill.hands.hook": {"sounds": ["basedefense:skill/hands/hook"], "subtitle": "subtitles.basedefense.hands.hook"},
+  "skill.hands.rise": {"sounds": ["basedefense:skill/hands/rise"], "subtitle": "subtitles.basedefense.hands.rise"},
+  "skill.hands.echo": {"sounds": ["basedefense:skill/hands/echo"], "subtitle": "subtitles.basedefense.hands.echo"},
+  "skill.hands.draw": {"sounds": ["basedefense:skill/hands/draw"], "subtitle": "subtitles.basedefense.hands.draw"},
+  "skill.hands.sweep": {"sounds": ["basedefense:skill/hands/sweep"], "subtitle": "subtitles.basedefense.hands.sweep"},
   "entity.bloodthirster.slip": {"sounds": ["basedefense:entity/bloodthirster/slip"], "subtitle": "subtitles.basedefense.crimson.slip"},
   "entity.bloodthirster.press": {"sounds": ["basedefense:entity/bloodthirster/press"], "subtitle": "subtitles.basedefense.crimson.press"},
   "entity.bloodthirster.steel": {"sounds": ["basedefense:entity/bloodthirster/steel"], "subtitle": "subtitles.basedefense.crimson.steel"},

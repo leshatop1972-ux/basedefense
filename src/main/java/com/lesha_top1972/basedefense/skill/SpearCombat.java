@@ -65,6 +65,7 @@ public final class SpearCombat {
         if(wait<=BUFFER)c.skillSlot=slot;
         return true;
     }
+    static boolean swinging(ServerPlayerEntity p){return ACTIVE.containsKey(p);}
     private static boolean ready(ServerPlayerEntity p){
         return holding(p) && p.isAlive() && !p.isSpectator() && !p.isUsingItem() && !p.isSleeping()
                 && !p.isSwimming() && !p.isFallFlying() && !p.hasVehicle() && !Skills.busy(p)

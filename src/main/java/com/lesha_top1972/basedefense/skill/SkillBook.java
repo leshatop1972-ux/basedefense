@@ -22,14 +22,17 @@ public final class SkillBook extends Item {
     public static final Identifier EQUIP = new Identifier("basedefense", "skill_equip");
     public static final Identifier RESULT = new Identifier("basedefense", "book_result");
     private static final String TAG = "BaseDefenseOffer";
-    private static final Skill[] POOL = {Skill.BLOCK, Skill.BLOCK_TREMOR, Skill.STRENGTH_TEST, Skill.SEVERANCE, Skill.SPACE_RIFT, Skill.METAL_RING, Skill.STORM_WING};
+    private static final Skill[] POOL = {Skill.BLOCK, Skill.BLOCK_TREMOR, Skill.STRENGTH_TEST, Skill.SEVERANCE, Skill.SPACE_RIFT, Skill.METAL_RING, Skill.STORM_WING, Skill.FAULT_BEAT, Skill.FOURTH_ECHO, Skill.UNDERTOW};
     private final int[] weights;
     private record Offer(UUID token, Hand hand, ItemStack stack, Skill first, Skill second) {}
     private static final Map<UUID, Offer> pending = new HashMap<>();
 
     public SkillBook(int block, int counter, int test) {
         super(new Settings().maxCount(1));
-        weights = new int[]{block, counter, test, test, test, test, test};
+        weights = new int[POOL.length];
+        java.util.Arrays.fill(weights,test);
+        weights[0]=block;
+        weights[1]=counter;
     }
 
     private Skill draw(World world, Skill exclude) {

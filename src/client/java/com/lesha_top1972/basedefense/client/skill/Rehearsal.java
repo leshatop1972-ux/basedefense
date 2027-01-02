@@ -44,6 +44,18 @@ final class Rehearsal {
         return route(s,t,moving,2.3);
     }
     static Vector3f route(Score s,float t,boolean moving,double distance) {
+        if(s.skill.hands!=null){
+            var combo=s.skill.hands;
+            float gap=2.6f,side=0;
+            for(int i=0;i<combo.clock.count();i++){
+                float d=t-combo.clock.hit(i);
+                if(combo.provoke(i))gap+=.96f*smooth((d+19)/6);
+                float k=smooth((d+6)/5);
+                gap+=(combo.gap(i)+.3-gap)*k;
+                side+=(combo.right(i)?-.29f:.29f)*k;
+            }
+            return v(side,0,-gap-s.at(RUN,t));
+        }
         if(s.skill!=Skill.STRENGTH_TEST) {
             Vector3f p=v(0,0,-2.3f);
             if(s.skill==Skill.BLOCK_TREMOR) {
@@ -103,7 +115,7 @@ final class Rehearsal {
         this.width=width;this.height=height;score=s;armored=armor;
         root=route(s,t,moving);
         pivot=new Vector3f(root).mul(.72f).add(0,1.27f,0);
-        if(auto && s.skill==Skill.STRENGTH_TEST) {
+        if(auto && (s.skill==Skill.STRENGTH_TEST || s.skill.hands!=null)) {
             compression=SkillView.compression(s,t)*MotionStudio.cameraStrength();
             float prior=Math.max(0,t-2);
             var past=route(s,prior,moving).lerp(foe(prior,moving),.5f);
@@ -111,7 +123,8 @@ final class Rehearsal {
             var f=foe(t,moving);
             var b=new Vec3d(f.x,f.y,f.z);
             var lag=TigerCamera.lag(a,b,new Vec3d(past.x,past.y,past.z));
-            var shot=TigerCamera.compose(s,t,0,-1,0,a,b,lag,1.9,.6,.625,width/(double)height,MotionStudio.cameraStrength());
+            var shot=s.skill.hands!=null?TigerCamera.hands(s.skill.hands,t,0,-1,0,a,b,lag,1.9,.6,.625,width/(double)height,MotionStudio.cameraStrength())
+                    :TigerCamera.compose(s,t,0,-1,0,a,b,lag,1.9,.6,.625,width/(double)height,MotionStudio.cameraStrength());
             orbit=shot.yaw();tilt=shot.pitch();distance=shot.distance();
             pivot.set((float)shot.pivot().x,(float)shot.pivot().y,(float)shot.pivot().z);
         } else if(auto) {
@@ -205,9 +218,20 @@ final class Rehearsal {
         var st=new SkillRig.St();
         Matrix3f chest;
         Vector3f neck,hip;
-        float front,back,lift,head=score.at(HEAD,t)*RAD;
+        float front,back,lift,lead=0,head=score.at(HEAD,t)*RAD;
         int plate=armored?0xff47bfc6:0xff5875a3,skin=0xffdf986b;
-        if(score.skill==Skill.STRENGTH_TEST) {
+        if(score.skill.hands!=null){
+            float w=smooth(t/3)*smooth((score.length-t)/6);
+            float[] p=HandMotion.sample(score.skill.hands,t);
+            hip=v(0,12+w*(p[4]+4*score.at(STANCE,t))*(armored?.62f:1),p[5]*w);
+            chest=new Matrix3f().rotateZ((p[3]*w+score.at(BANK,t))*RAD)
+                    .rotateY((p[2]*w+score.at(TURN,t))*RAD).rotateX((p[1]*w+score.at(LEAN,t))*RAD);
+            neck=chest.transform(v(0,-12,0)).add(hip);
+            head+=p[1]*RAD*w*.24f;
+            HandMotion.fists(st,chest,neck,p,w,score,t);
+            front=p[6]*w;back=p[7]*w;lead=p[8]*w;lift=p[9]*w;
+            mark(X,st.r.t);mark(OFFX,st.l.t);
+        } else if(score.skill==Skill.STRENGTH_TEST) {
             var sample=CleaverMotion.sampleTest(score,t,armored);
             var rig=sample.rig();
             chest=rig.chest();neck=rig.neck();hip=v(0,12+sample.drop(),0);
@@ -249,7 +273,7 @@ final class Rehearsal {
         }
         for(int side:new int[]{-1,1}) {
             var a=new Vector3f(hip).add(side*1.9f,0,0);
-            var b=v(side*2.95f,22-(side<0?lift+score.at(HEEL,t):Motion.LEAD_UP.at(score.skill==Skill.BLOCK_TREMOR?t:-1)),
+            var b=v(side*2.95f,22-(side<0?lift+score.at(HEEL,t):score.skill.hands!=null?lead:Motion.LEAD_UP.at(score.skill==Skill.BLOCK_TREMOR?t:-1)),
                     side<0?back:front-score.at(STEP,t));
             var axis=new Vector3f(b).sub(a);
             float bend=(float)Math.sqrt(Math.max(0,25-axis.lengthSquared()*.25f));

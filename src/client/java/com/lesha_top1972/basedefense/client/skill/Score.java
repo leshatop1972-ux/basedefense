@@ -31,7 +31,8 @@ public final class Score {
     Score(Skill s) {
         skill=s;
         length=s==Skill.BLOCK_TREMOR?SkillTimeline.COUNTER.duration():s.duration;
-        hits=s==Skill.STRENGTH_TEST?java.util.stream.IntStream.range(0,TestSequence.COUNT).map(TestSequence::hit).toArray()
+        hits=s.hands!=null?java.util.stream.IntStream.range(0,s.hands.clock.count()).map(s.hands.clock::hit).toArray()
+                :s==Skill.STRENGTH_TEST?java.util.stream.IntStream.range(0,TestSequence.COUNT).map(TestSequence::hit).toArray()
                 :s==Skill.BLOCK_TREMOR?new int[]{SkillTimeline.COUNTER.hit(0)}:new int[0];
         for(Lane l:Lane.values()) keys.put(l,new TreeMap<>());
     }

@@ -25,7 +25,7 @@ public final class CombatScreen extends Screen {
     private static final int INK=0xff111419, BASE=0xff1c2026, RULE=0xff41464c,
             PAPER=0xfff1eee5, MUTED=0xffb4bbc1, GOLD=0xffffbc63, RED=0xffff806a;
     private static final String[] RANK={"—","I","II","III","IV"};
-    private static final String[] NAMES={"Блок","Блок-Тремор","Проверка на прочность","Разрезание","Разлом пространства","Металлический звон","Крыло бури"};
+    private static final String[] NAMES={"Блок","Блок-Тремор","Проверка на прочность","Разрезание","Разлом пространства","Металлический звон","Крыло бури","Сбой ритма","Четвёртый отзвук","Обратный прилив"};
     private static final Identifier MARKS = new Identifier("basedefense","textures/fx/status_marks.png");
     private static final String PROVOKE="Провокация тремора расходует 10 Тремора, оглушает на 6 с и наносит 1 урона за каждую единицу Тремора-ожога.";
     private record Book(UUID token, Hand hand, String key, Skill first, Skill second) {}
@@ -116,7 +116,7 @@ public final class CombatScreen extends Screen {
         return creativeMenu() ? Math.max(1, learned) : learned;
     }
     private static int tint(Skill skill) {
-        return switch(skill) { case BLOCK -> GOLD; case BLOCK_TREMOR -> RED; case STRENGTH_TEST -> 0xffff9448; case SEVERANCE -> 0xffe47a35; case STORM_WING, METAL_RING, SPACE_RIFT -> 0xff77caff; };
+        return switch(skill) { case BLOCK -> GOLD; case BLOCK_TREMOR, FAULT_BEAT -> RED; case UNDERTOW -> 0xffcc87ff; case STRENGTH_TEST -> 0xffff9448; case SEVERANCE -> 0xffe47a35; case FOURTH_ECHO, STORM_WING, METAL_RING, SPACE_RIFT -> 0xff77caff; };
     }
     private static void icon(DrawContext d,Skill skill,int x,int y,int size) {
         d.drawTexture(new Identifier("basedefense","textures/gui/skill/"+skill.id+".png"),
@@ -213,9 +213,10 @@ public final class CombatScreen extends Screen {
                 d.fill(22,y,234,y+pitch-2,hover?RULE:INK);
                 if (focus==skill) d.fill(22,y,24,y+pitch-2,tint(skill));
                 icon(d,skill,28,y+1,pitch-4);
-                label(d,NAMES[skill.ordinal()],71,y+3,PAPER);
+                label(d,NAMES[skill.ordinal()],pitch<24?50:71,y+3,PAPER);
                 int pos=java.util.Arrays.asList(SkillClient.SLOTS).indexOf(skill.id);
-                label(d,"Ур. "+RANK[rank(skill)]+(pos<0?"":"    В слоте "+(pos+1)),71,y+pitch-13,tint(skill));
+                if(pitch<24) label(d,RANK[rank(skill)]+(pos<0?"":" / "+(pos+1)),189,y+3,tint(skill));
+                else label(d,"Ур. "+RANK[rank(skill)]+(pos<0?"":"    В слоте "+(pos+1)),71,y+pitch-13,tint(skill));
                 y+=pitch;
             }
             if (y==65) center(d,"Нет изученных навыков",128,139,MUTED);
@@ -248,7 +249,7 @@ public final class CombatScreen extends Screen {
         d.fill(x,y,x+CARD,y+2,color);
         icon(d,skill,x+6,y+6,54);
         label(d,NAMES[skill.ordinal()],x+67,y+11,PAPER);
-        label(d,skill==Skill.SPACE_RIFT?"АТАКА":(skill==Skill.STORM_WING || skill==Skill.STRENGTH_TEST || skill==Skill.SEVERANCE || skill==Skill.METAL_RING)?"АТАКА  /  СЕРИЯ":skill==Skill.BLOCK?"ЗАЩИТА":"ЗАЩИТА  /  ОТВЕТ",x+67,y+27,color);
+        label(d,skill==Skill.SPACE_RIFT?"АТАКА":(skill.hands!=null || skill==Skill.STORM_WING || skill==Skill.STRENGTH_TEST || skill==Skill.SEVERANCE || skill==Skill.METAL_RING)?"АТАКА  /  СЕРИЯ":skill==Skill.BLOCK?"ЗАЩИТА":"ЗАЩИТА  /  ОТВЕТ",x+67,y+27,color);
         right(d,RANK[level],x+CARD-10,y+27,PAPER);
         label(d,"КД "+skill.cooldown/20+" с     СД "+skill.spiritOnUse,x+67,y+44,MUTED);
         label(d,"ОСОБЕННОСТИ",x+10,y+71,color);
@@ -262,6 +263,16 @@ public final class CombatScreen extends Screen {
             case BLOCK_TREMOR -> {
                 label(d,"АТАКИ  /  БАЗОВЫЙ УРОН",x+10,y+108,color);
                 row(d,x,y+121,1,10,PAPER,COUNTER_TREMOR,PROVOCATION);
+            }
+            case FAULT_BEAT, FOURTH_ECHO, UNDERTOW -> {
+                var combo=skill.hands;
+                for(int i=0;i<combo.clock.count();i++){
+                    int top=y+121+i*16;
+                    if(combo.provoke(i))row(d,x,top,i+1,combo.damage,color,ONE_TREMOR,PROVOCATION);
+                    else if(combo.vulnerability(i)>0)row(d,x,top,i+1,combo.damage,color,VULNERABILITY);
+                    else if(combo.tremor>0)row(d,x,top,i+1,combo.damage,PAPER,combo.tremor==1?ONE_TREMOR:TWO_TREMOR);
+                    else row(d,x,top,i+1,combo.damage,PAPER);
+                }
             }
             case STORM_WING -> {
                 label(d,"Копьё",x+10,y+83,PAPER);
@@ -331,6 +342,8 @@ public final class CombatScreen extends Screen {
     private record Effect(int mark,String label,String tip) {}
     private static final String TREMOR_TIP="Тремор накапливается на цели и расходуется при провокации.";
     private static final Effect SPIRIT_GAIN=new Effect(-1,"+5 СД",null);
+    private static final Effect ONE_TREMOR=new Effect(0,"+1 Тремор",TREMOR_TIP);
+    private static final Effect TWO_TREMOR=new Effect(0,"+2 Тремора",TREMOR_TIP);
     private static final Effect RING_TREMOR=new Effect(0,"+3 Тремора",TREMOR_TIP);
     private static final Effect RETURN_TREMOR=new Effect(0,"+3 Тремора атакующему",TREMOR_TIP);
     private static final Effect COUNTER_TREMOR=new Effect(0,"+6 Тремора",TREMOR_TIP);

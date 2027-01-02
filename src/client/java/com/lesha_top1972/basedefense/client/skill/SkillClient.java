@@ -89,6 +89,7 @@ public final class SkillClient {
         MotionStudio.init();
         ProvokeFx.init();
         CounterFx.init();
+        HandFx.init();
         StrengthFx.init();
         EffectBillboard.init();
         for (int i = 0; i < KEYS.length; i++) {
@@ -117,7 +118,7 @@ public final class SkillClient {
             int id = buf.readVarInt();
             int skill = buf.readVarInt();
             int duration = buf.readVarInt();
-            boolean aimed=skill==Skill.STORM_WING.ordinal() || skill==Skill.METAL_RING.ordinal() || skill==Skill.STRENGTH_TEST.ordinal() || skill==Skill.SEVERANCE.ordinal() || skill==Skill.SPACE_RIFT.ordinal();
+            boolean aimed=Skill.handAction(skill) || skill==Skill.STORM_WING.ordinal() || skill==Skill.METAL_RING.ordinal() || skill==Skill.STRENGTH_TEST.ordinal() || skill==Skill.SEVERANCE.ordinal() || skill==Skill.SPACE_RIFT.ordinal();
             int foe=aimed?buf.readVarInt():-1;
             var aim=foe<0?null:new net.minecraft.util.math.Vec3d(buf.readDouble(),buf.readDouble(),buf.readDouble());
             client.execute(() -> {
@@ -324,7 +325,14 @@ public final class SkillClient {
         return rift(id) || a!=null && a.skill==Skill.SEVERANCE.ordinal() && a.released<0 && now()<a.end ? age(id) : -1;
     }
 
+    public static float handAge(int id) {
+        Anim a=ANIMS.get(id);
+        return a!=null && a.type.hands!=null && a.released<0 && now()<a.end ? age(id) : -1;
+    }
+
     public static float cinematicAge(int id) {
+        float hand=handAge(id);
+        if(hand>=0)return hand;
         return Math.max(Math.max(stormAge(id),ringAge(id)),Math.max(sliceAge(id),testAge(id)));
     }
 
@@ -358,6 +366,7 @@ public final class SkillClient {
             return 0f;
         }
         float now = now();
+        if(a.type.hands!=null) return a.released>=0 ? 0 : smooth((now-a.start)/3f)*smooth((a.end-now)/6f);
         float in = smooth((now - a.start) / 10f);
         float rel = a.released >= 0f ? a.released : (now > a.end + 4f ? a.end : -1f);
         float out = rel >= 0f ? smooth((now - rel) / 6f) : 0f;

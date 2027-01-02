@@ -1,0 +1,35 @@
+package com.lesha_top1972.basedefense.skill;
+
+/** One clock for the server, IK, camera, studio markers and card. */
+public enum HandCombo {
+    BREAK(10,2,new SkillTimeline(33,9,22)),
+    ECHO(8,1,new SkillTimeline(78,8,18,31,64)),
+    TIDE(12,0,new SkillTimeline(42,11,29));
+
+    public final int damage,tremor;
+    public final SkillTimeline clock;
+    HandCombo(int damage,int tremor,SkillTimeline clock){
+        this.damage=damage;
+        this.tremor=tremor;
+        this.clock=clock;
+    }
+    public boolean provoke(int i){return this==ECHO && i==3;}
+    public int vulnerability(int i){return this==TIDE && i==1?2:0;}
+    public boolean right(int i){return (i&1)==1;}
+    // Distance from player centre to the near face. Keep a slight overlap
+    // at full reach, including the shorter hook and rising punch.
+    public double gap(int i){
+        return switch(this){
+            case BREAK -> i==0?.98:1.02;
+            case ECHO -> i==1?.89:i==3?1.08:1;
+            case TIDE -> i==0?.95:.88;
+        };
+    }
+    public double height(int i){
+        return switch(this){
+            case BREAK -> i==0?1.32:1.12;
+            case ECHO -> i==0?1:i==1?1.38:i==2?1.26:1.19;
+            case TIDE -> i==0?1.34:1.22;
+        };
+    }
+}

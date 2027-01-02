@@ -13,7 +13,20 @@ public enum Skill {
     SEVERANCE("severance", 500, SeveranceSequence.LENGTH, 0xC65A1D, 5),
     SPACE_RIFT("space_rift", 500, SeveranceSequence.RIFT_LENGTH, 0x3979ED, 15),
     METAL_RING("metal_ring", 500, SkillTimeline.RING.duration(), 0x3979ED, 0),
-    STORM_WING("storm_wing", 500, SkillTimeline.STORM.duration(), 0x3979ED, 0);
+    STORM_WING("storm_wing", 500, SkillTimeline.STORM.duration(), 0x3979ED, 0),
+    FAULT_BEAT("fault_beat",300,0xEA263E,HandCombo.BREAK),
+    FOURTH_ECHO("fourth_echo",500,0x3979ED,HandCombo.ECHO),
+    UNDERTOW("undertow",400,0xA352EB,HandCombo.TIDE);
+
+    public final HandCombo hands;
+    Skill(String id,int cooldown,int color,HandCombo hands){
+        this.id=id;
+        this.cooldown=cooldown;
+        this.duration=hands.clock.duration();
+        this.color=color;
+        this.spiritOnUse=0;
+        this.hands=hands;
+    }
 
     public final String id;
     /** Перезарядка, тики (считается от начала навыка). */
@@ -26,6 +39,7 @@ public enum Skill {
     public final int spiritOnUse;
 
     Skill(String id, int cooldown, int duration, int color, int spiritOnUse) {
+        this.hands = null;
         this.spiritOnUse = spiritOnUse;
         this.id = id;
         this.cooldown = cooldown;
@@ -35,7 +49,7 @@ public enum Skill {
 
     /** Уже начатая серия сохраняет опору и продолжается при получении удара. */
     public boolean holdsStance() {
-        return this == STRENGTH_TEST || this == SEVERANCE || this == SPACE_RIFT || this == METAL_RING || this == STORM_WING;
+        return hands != null || this == STRENGTH_TEST || this == SEVERANCE || this == SPACE_RIFT || this == METAL_RING || this == STORM_WING;
     }
 
     public boolean passive() { return false; }
@@ -53,8 +67,13 @@ public enum Skill {
         return null;
     }
 
+    private static final Skill[] WIRE = values();
     public static Skill byOrdinal(int i) {
-        Skill[] all = values();
-        return i >= 0 && i < all.length ? all[i] : null;
+        return i >= 0 && i < WIRE.length ? WIRE[i] : null;
+    }
+
+    public static boolean handAction(int i) {
+        Skill s=byOrdinal(i);
+        return s!=null && s.hands!=null;
     }
 }

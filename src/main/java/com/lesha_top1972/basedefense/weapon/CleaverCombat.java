@@ -208,6 +208,10 @@ public final class CleaverCombat {
         });
     }
 
+    public static boolean committed(PlayerEntity p) {
+        return CHARGES.containsKey(p.getUuid()) || PENDING.stream().anyMatch(x -> x.player.equals(p.getUuid()));
+    }
+
     public static boolean holding(PlayerEntity p) {
         return p.getMainHandStack().getItem() instanceof CleaverItem;
     }
@@ -234,6 +238,7 @@ public final class CleaverCombat {
     }
 
     private static void act(MinecraftServer server, ServerPlayerEntity player, int act, int arg) {
+        if(com.lesha_top1972.basedefense.skill.Skills.punching(player))return;
         if (com.lesha_top1972.basedefense.skill.Skills.isActive(player,
                 com.lesha_top1972.basedefense.skill.Skill.STRENGTH_TEST)) return;
         if (!holding(player) || !player.isAlive() || player.isSpectator()) {

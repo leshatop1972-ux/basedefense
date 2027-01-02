@@ -31,6 +31,7 @@ public final class BloodBladesCombat {
     private static final DustParticleEffect DROPS=new DustParticleEffect(new Vector3f(.67f,.015f,.046f),.68f);
 
     public static boolean holding(PlayerEntity p){return p.getMainHandStack().getItem() instanceof BloodBladesItem;}
+    static boolean swinging(ServerPlayerEntity p){return CHAINS.containsKey(p);}
     private static boolean ready(ServerPlayerEntity p){
         return holding(p) && p.isAlive() && !p.isSpectator() && !p.isSleeping() && !p.isUsingItem()
                 && !p.isSwimming() && !p.isFallFlying() && !p.hasVehicle() && !Skills.busy(p)

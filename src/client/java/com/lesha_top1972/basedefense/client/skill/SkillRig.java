@@ -209,7 +209,7 @@ public final class SkillRig {
     }
 
     private static boolean ours(int skill) {
-        return skill == Skill.BLOCK.ordinal() || skill == Skill.BLOCK_TREMOR.ordinal();
+        return Skill.handAction(skill) || skill == Skill.BLOCK.ordinal() || skill == Skill.BLOCK_TREMOR.ordinal();
     }
 
     public static boolean usesHands(AbstractClientPlayerEntity pl) {
@@ -264,14 +264,25 @@ public final class SkillRig {
         float ct = SkillClient.counterTime(id);
         Score score=Score.live(Skill.byOrdinal(skill));
         float time=skill==Skill.BLOCK_TREMOR.ordinal()?ct:SkillClient.age(id);
+        var combo=score.skill.hands;
+        float[] punch=combo==null?null:HandMotion.sample(combo,time);
+        if(st.skill!=skill)st.trail.clear();
         st.skill = skill;
         st.weight = w;
-        if (ct < st.counter || ct < 0) st.trail.clear();
+        if (combo==null && (ct < st.counter || ct < 0)) st.trail.clear();
         st.counter = skill == Skill.BLOCK_TREMOR.ordinal() ? ct : -1f;
         float[] v = pose(SkillRigKeys.TP, skill, w, ct, 1.2f * SkillClient.pulse(id), 26);
 
         float walk = MathHelper.clamp(1f - pl.limbAnimator.getSpeed() * 1.5f, 0f, 1f);   // на ходу ноги — свои
         if (ct >= 0 && ct < 30 && pl.isOnGround() && !pl.isSneaking()) walk = 1;
+        if(punch!=null){
+            walk=1;
+            v[18]=(float)Math.toRadians(punch[1])*w;
+            v[19]=(float)Math.toRadians(punch[2])*w;
+            v[20]=v[21]=v[22]=v[23]=0;
+            v[24]=punch[4]*w;
+            model.head.pitch+=v[18]*.24f;
+        }
         float legL = v[20] * walk;
         float legR = v[21] * walk;
         float drop = 12f * (1f - MathHelper.cos((Math.abs(legL) + Math.abs(legR)) * 0.5f)) + v[24] * walk;
@@ -283,7 +294,7 @@ public final class SkillRig {
         float hipY = (model.rightLeg.pivotY + model.leftLeg.pivotY) * 0.5f + drop;
         float hipZ = (model.rightLeg.pivotZ + model.leftLeg.pivotZ) * 0.5f;
         float drive = Motion.TRANSFER.at(ct)*w*walk;
-        hipZ += drive;
+        hipZ += punch==null?drive:punch[5]*w;
         st.planted = braced && !armoredLegs;
         st.hipY = hipY;
         st.hipZ = hipZ;
@@ -296,6 +307,14 @@ public final class SkillRig {
         float lean = v[18] + model.body.pitch - .042f*impact;
         float twist = v[19];
         float bank = Motion.BANK.at(ct)*w;
+        if(punch!=null){
+            bank=(float)Math.toRadians(punch[3])*w;
+            st.stance=w;
+            st.leftFoot=punch[6]*w;
+            st.rightFoot=punch[7]*w;
+            st.leftLift=punch[8]*w;
+            st.rightLift=punch[9]*w;
+        }
         lean+=(float)Math.toRadians(score.at(Score.Lane.LEAN,time));
         twist+=(float)Math.toRadians(score.at(Score.Lane.TURN,time));
         bank+=(float)Math.toRadians(score.at(Score.Lane.BANK,time));
@@ -311,7 +330,8 @@ public final class SkillRig {
             model.body.visible = false;
             pm.jacket.visible = false;
         }
-        guardArms(st,r,neck,v,w,ct,impact,score,time);
+        if(punch!=null)HandMotion.fists(st,r,neck,punch,w,score,time);
+        else guardArms(st,r,neck,v,w,ct,impact,score,time);
         Vector3f jR=st.r.s,jL=st.l.s;
         model.body.pivotX = neck.x;
         model.body.pivotY = neck.y;
@@ -448,7 +468,10 @@ public final class SkillRig {
         }
         BlockyArm.draw(pl, st.r, 1f, true, 1f, 1f, matrices, vcp, light, overlay);
         BlockyArm.draw(pl, st.l, 1f, false, 1f, 1f, matrices, vcp, light, overlay);
-        if (st.skill == Skill.BLOCK_TREMOR.ordinal() && !pl.isInvisible()) {
+        Skill action=Skill.byOrdinal(st.skill);
+        if(action!=null && action.hands!=null && !pl.isInvisible()){
+            HandFx.hands(st,action,SkillClient.age(pl.getId()),matrices,vcp);
+        } else if (st.skill == Skill.BLOCK_TREMOR.ordinal() && !pl.isInvisible()) {
             float now = pl.age + tickDelta;
             float ct = st.counter;
             int rgb = Skill.BLOCK_TREMOR.color;
@@ -495,6 +518,7 @@ public final class SkillRig {
         }
         float time = e.age + tickDelta;
         Skill s = Skill.byOrdinal(skill);
+        if(s.hands!=null)return;
         if (skill == Skill.BLOCK_TREMOR.ordinal()) {
             SkillFx.ground(true, s.color, w, time, matrices, vcp);
         } else {

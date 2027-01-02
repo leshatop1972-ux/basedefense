@@ -78,6 +78,10 @@ public final class SkillView {
                             float follow=Math.copySign(Math.max(0,Math.abs(error)-13),error)*.12f;
                             axis+=Math.max(-2.5f,Math.min(2.5f,follow));
                         }
+                        if(SkillClient.handAge(owner.getId())>=0){
+                            float error=net.minecraft.util.math.MathHelper.wrapDegrees(yaw-axis);
+                            axis+=Math.max(-4,Math.min(4,error*.18f));
+                        }
                         float storm=SkillClient.stormAge(owner.getId());
                         if(storm>=0 && storm<17)cutYaw=yaw;
                         if(storm>=17 && storm<34)yaw=cutYaw+com.lesha_top1972.basedefense.skill.StormWing.pivot(storm);
@@ -138,6 +142,10 @@ public final class SkillView {
         Vec3d lag=TigerCamera.lag(actor,foe,history[3].lerp(history[2],delta));
         var window=c.getWindow();
         double aspect=window.getFramebufferWidth()/(double)Math.max(1,window.getFramebufferHeight());
+        if(SkillClient.handAge(owner.getId())>=0)
+            return TigerCamera.hands(Skill.byOrdinal(SkillClient.skillOf(owner.getId())).hands,t,
+                    previousAxis+(axis-previousAxis)*delta,side,turn,actor,foe,lag,foeHeight,foeWidth,
+                    Math.tan(Math.toRadians(c.options.getFov().getValue()*.5)),Math.max(.4,aspect),MotionStudio.cameraStrength());
         if (SkillClient.stormAge(owner.getId())>=0)
             return TigerCamera.storm(t,axis,side,turn,actor,foe,lag,foeHeight,foeWidth,
                     Math.tan(Math.toRadians(c.options.getFov().getValue()*.5)),Math.max(.4,aspect),MotionStudio.cameraStrength());
@@ -180,14 +188,14 @@ public final class SkillView {
                 distance=0;
             }
         }
-        float in=skill==Skill.STRENGTH_TEST?12:skill==Skill.STORM_WING?10:9;
+        float in=skill.hands!=null?7:skill==Skill.STRENGTH_TEST?12:skill==Skill.STORM_WING?10:9;
         float out=switch(skill){
             case STRENGTH_TEST -> 12;
             case SPACE_RIFT -> 12;
             case STORM_WING -> 8;
             default -> 6;
         };
-        float mix=ease(elapsed/in)*ease((WeaponTempo.next(skill)-elapsed)/out);
+        float mix=ease(elapsed/in)*ease(((skill.hands!=null?skill.duration:WeaponTempo.next(skill))-elapsed)/out);
         var frame=new TigerCamera.Frame(pivot.lerp(scene.pivot(),mix),
                 yaw+(float)Math.IEEEremainder(scene.yaw()-yaw,360)*mix,
                 pitch+(scene.pitch()-pitch)*mix,distance+(scene.distance()-distance)*mix);

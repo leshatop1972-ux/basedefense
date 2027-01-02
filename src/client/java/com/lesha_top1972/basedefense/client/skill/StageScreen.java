@@ -46,6 +46,7 @@ final class StageScreen extends Screen {
         var result=new ArrayList<>(List.of(Score.Lane.values()));
         if(s.skill==Skill.STRENGTH_TEST)result.removeAll(List.of(OFFX,OFFY,OFFZ));
         if(s.skill!=Skill.STRENGTH_TEST)result.removeAll(List.of(YAW,PITCH,EDGE,SHAKE,SCALE,FLARE,HUE,TRAIL,LAG));
+        if(s.skill.hands!=null)result.removeAll(List.of(ORBIT,TILT,ZOOM));
         if(s.skill==Skill.BLOCK)result.removeAll(List.of(RUN,VOLUME));
         return result;
     }
@@ -82,6 +83,14 @@ final class StageScreen extends Screen {
             if(s.skill==Skill.STRENGTH_TEST) {
                 int launch=TestSequence.launch(i);
                 if(a<launch && b>=launch) cue(i==3?ModSounds.TEST_DRIVE:ModSounds.TEST_CUT,launch,TestSequence.swingPitch(i));
+            }
+            if(s.skill.hands!=null){
+                var combo=s.skill.hands;
+                if(a<hit-4 && b>=hit-4)cue(ModSounds.HAND_SWEEP,hit-4,combo.provoke(i)?.76f:1.2f-i*.09f);
+                if(combo.provoke(i) && a<39 && b>=39)cue(ModSounds.HAND_DRAW,39,1);
+                if(a<hit && b>=hit)cue(combo.provoke(i)?ModSounds.HAND_ECHO:combo.vulnerability(i)>0?ModSounds.HAND_RISE:
+                        combo.right(i)?ModSounds.HAND_HOOK:ModSounds.HAND_JAB,hit,1);
+                continue;
             }
             if(a<hit && b>=hit)cue(s.skill==Skill.BLOCK_TREMOR?SoundEvents.ENTITY_PLAYER_ATTACK_STRONG:
                     i==4?ModSounds.TEST_BREAK:ModSounds.TEST_HIT,hit,s.skill==Skill.STRENGTH_TEST?TestSequence.impactPitch(i):1);
@@ -147,11 +156,14 @@ final class StageScreen extends Screen {
     @Override public void render(DrawContext c,int mx,int my,float delta) {
         mouseX=mx;mouseY=my;buttons.clear();advance();
         c.fill(0,0,width,height,0xff101522);
-        int a=width/4;
+        int a=(width-4)/7;
         btn(c,2,2,a,"Блок",s.skill==Skill.BLOCK,()->select(Skill.BLOCK));
         btn(c,a+2,2,a,"Блок-тремор",s.skill==Skill.BLOCK_TREMOR,()->select(Skill.BLOCK_TREMOR));
         btn(c,2*a+2,2,a,"Тесак",s.skill==Skill.STRENGTH_TEST,()->select(Skill.STRENGTH_TEST));
-        btn(c,3*a+2,2,a-4,"Применить",false,this::apply);
+        btn(c,3*a+2,2,a,"Сбой",s.skill==Skill.FAULT_BEAT,()->select(Skill.FAULT_BEAT));
+        btn(c,4*a+2,2,a,"Отзвук",s.skill==Skill.FOURTH_ECHO,()->select(Skill.FOURTH_ECHO));
+        btn(c,5*a+2,2,a,"Прилив",s.skill==Skill.UNDERTOW,()->select(Skill.UNDERTOW));
+        btn(c,6*a+2,2,a,"Применить",false,this::apply);
         int w=(width-4)/(s.skill==Skill.STRENGTH_TEST?8:7);
         btn(c,2,21,w,play?"Пауза":"Пуск",play,this::toggle);
         btn(c,2+w,21,w,"×"+speed,false,()->{rate=(rate+1)%RATES.length;speed=RATES[rate];});

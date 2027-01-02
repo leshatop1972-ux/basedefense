@@ -178,6 +178,10 @@ public final class KatanaCombat {
         });
     }
 
+    public static boolean committed(PlayerEntity p) {
+        return CHARGES.containsKey(p.getUuid()) || PENDING.stream().anyMatch(x -> x.player.equals(p.getUuid()));
+    }
+
     public static boolean holding(PlayerEntity p) {
         return p.getMainHandStack().getItem() instanceof KatanaItem;
     }
@@ -212,6 +216,7 @@ public final class KatanaCombat {
     // Серия
     // =====================================================================
     private static void swing(MinecraftServer server, ServerPlayerEntity player, int clientIdx) {
+        if(com.lesha_top1972.basedefense.skill.Skills.punching(player))return;
         if (com.lesha_top1972.basedefense.skill.Skills.isActive(player, com.lesha_top1972.basedefense.skill.Skill.SEVERANCE)
                 || com.lesha_top1972.basedefense.skill.Skills.isActive(player, com.lesha_top1972.basedefense.skill.Skill.SPACE_RIFT)) return;
         if (!holding(player) || !player.isAlive() || player.isSpectator() || player.isUsingItem() || busy(player)
@@ -347,6 +352,7 @@ public final class KatanaCombat {
     // Особая атака: зарядка — зажатая ЛКМ (пакеты от клиента)
     // =====================================================================
     private static void charge(MinecraftServer server, ServerPlayerEntity player, int what) {
+        if(com.lesha_top1972.basedefense.skill.Skills.punching(player))return;
         if (com.lesha_top1972.basedefense.skill.Skills.isActive(player, com.lesha_top1972.basedefense.skill.Skill.SEVERANCE)
                 || com.lesha_top1972.basedefense.skill.Skills.isActive(player, com.lesha_top1972.basedefense.skill.Skill.SPACE_RIFT)) return;
         int now = server.getTicks();
