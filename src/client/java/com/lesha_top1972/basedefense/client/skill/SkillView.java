@@ -217,6 +217,10 @@ public final class SkillView {
     }
     public static void impact(net.minecraft.client.util.math.MatrixStack matrices) {
         if(owner==null) return;
+        if(SkillClient.handAge(owner.getId())>=0){
+            HandFx.recoil(matrices,owner.getId(),MinecraftClient.getInstance().options.getFovEffectScale().getValue().floatValue());
+            return;
+        }
         float t=SkillClient.testAge(owner.getId());
         if(t<0)return;
         var scale=MinecraftClient.getInstance().options.getFovEffectScale().getValue();

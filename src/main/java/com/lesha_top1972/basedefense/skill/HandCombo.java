@@ -25,6 +25,21 @@ public enum HandCombo {
             case TIDE -> i==0?.95:.88;
         };
     }
+    // Signed movement per server tick, before collision sweep. Wind up even
+    // at point blank, then spend most of the gap on the two drive frames.
+    public double stride(int i,int left,double distance){
+        double remaining=distance-gap(i);
+        if(provoke(i) && left>=13 && left<=18)
+            return Math.min(0,Math.max(-.27,distance-2.57));
+        if(left>=5 && left<=7 && !provoke(i)){
+            double load=vulnerability(i)>0?.82:right(i)?.69:.48;
+            return Math.min(0,Math.max(-load*(left==7?.25:left==6?.5:.25),remaining-load));
+        }
+        if(left<1 || left>4)return 0;
+        double share=switch(left){case 4 -> .055;case 3 -> .36;case 2 -> .88;default -> 1;};
+        double cap=i==0?1.55:provoke(i)?1.23:.98;
+        return Math.max(-.09,Math.min(cap,remaining*share));
+    }
     public double height(int i){
         return switch(this){
             case BREAK -> i==0?1.32:1.12;

@@ -48,11 +48,12 @@ final class Rehearsal {
             var combo=s.skill.hands;
             float gap=2.6f,side=0;
             for(int i=0;i<combo.clock.count();i++){
-                float d=t-combo.clock.hit(i);
-                if(combo.provoke(i))gap+=.96f*smooth((d+19)/6);
-                float k=smooth((d+6)/5);
-                gap+=(combo.gap(i)+.3-gap)*k;
-                side+=(combo.right(i)?-.29f:.29f)*k;
+                for(int left=combo.provoke(i)?18:7;left>0;left--){
+                    float k=Math.max(0,Math.min(1,t-combo.clock.hit(i)+left+1));
+                    double step=combo.stride(i,left,gap-.3)*k;
+                    gap-=step;
+                    side+=(combo.right(i)?-1:1)*Math.min(.15,Math.abs(step)*.27);
+                }
             }
             return v(side,0,-gap-s.at(RUN,t));
         }

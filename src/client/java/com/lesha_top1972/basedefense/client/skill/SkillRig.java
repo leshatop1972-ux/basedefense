@@ -470,7 +470,7 @@ public final class SkillRig {
         BlockyArm.draw(pl, st.l, 1f, false, 1f, 1f, matrices, vcp, light, overlay);
         Skill action=Skill.byOrdinal(st.skill);
         if(action!=null && action.hands!=null && !pl.isInvisible()){
-            HandFx.hands(st,action,SkillClient.age(pl.getId()),matrices,vcp);
+            HandFx.hands(pl,tickDelta,st,action,SkillClient.age(pl.getId()),matrices,vcp);
         } else if (st.skill == Skill.BLOCK_TREMOR.ordinal() && !pl.isInvisible()) {
             float now = pl.age + tickDelta;
             float ct = st.counter;

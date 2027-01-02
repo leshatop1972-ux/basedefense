@@ -19,6 +19,26 @@ public class HandComboCheck {
         var score=new Score(skill);
         check(skill.holdsStance() && skill.spiritOnUse==0 && skill.cooldown==cd,skill.id);
         check(java.util.Arrays.equals(hits,score.hits) && combo.clock.duration()==skill.duration,"clock");
+        for(int i=0;i<hits.length;i++){
+            double start=combo.gap(i);
+            for(double initial:new double[]{start,i==0?4.2:1.82}){
+                double distance=initial,peak=0,drive=0;
+                for(int left=i==0?7:Math.min(hits[i]-hits[i-1]-1,18);left>0;left--){
+                    double step=combo.stride(i,left,distance);
+                    check(Double.isFinite(step) && Math.abs(step)<=1.55,"step cap");
+                    distance-=step;
+                    check(distance>=start-.001,"overshoot");
+                    peak=Math.max(peak,distance-start);
+                    if(left==2 || left==3)drive+=step;
+                }
+                check(Math.abs(distance-start)<.001 && peak>=.45 && drive>.75*peak,"dash");
+            }
+            float[] wind=HandMotion.sample(combo,hits[i]-3);
+            check(Math.abs(wind[2])>=40 && wind[combo.right(i)?12:15]>=0,"windup");
+            float[] contact=HandMotion.sample(combo,hits[i]);
+            float[] hold=HandMotion.sample(combo,hits[i]+.375f);
+            check(java.util.Arrays.equals(contact,hold),"contact hold");
+        }
         var cursor=combo.clock.start();
         int count=0;
         for(int tick=0;tick<=skill.duration;tick++){

@@ -90,17 +90,17 @@ final class TigerCamera {
         for(int i=0;i<combo.clock.count();i++){
             float d=t-combo.clock.hit(i);
             float load=ease((d+(combo.provoke(i)?21:7))/(combo.provoke(i)?18:5))*(1-ease((d+2)/3));
-            coil+=load*(combo.provoke(i)?1:.42f);
-            release+=ease((d+1)/3)*(1-ease((d-2)/7))*(combo.provoke(i)?1:.44f);
+            coil+=load*(combo.provoke(i)?1:combo.right(i)?.72f:.55f);
+            release+=ease(d/2.6f)*(1-ease((d-2)/6))*(combo.provoke(i)?1:combo.right(i)?.69f:.45f);
             if(combo.vulnerability(i)>0)rise=ease((d+1)/4)*(1-ease((d-5)/7));
         }
         float yaw=axis+side*(67+strength*(18*ease(t/combo.clock.duration())-17*coil+7*release))+avoid;
-        float pitch=6+strength*(6*coil-11*rise-4*release);
+        float pitch=6+strength*(5*coil-15*rise-5*release);
         var pivot=actor.lerp(foe,.47+.07*release*strength).add(lag.multiply(.55*strength))
                 .add(0,1.08+Math.max(0,height-2)*.27+strength*(.24*rise-.13*coil),0);
         double y=Math.toRadians(yaw),p=Math.toRadians(pitch),h=tangent*.79,w=h*aspect;
         double fit=Math.max(fit(actor,1.85,.52,pivot,y,p,w,h),fit(foe,height,width*.5+.11,pivot,y,p,w,h));
-        return new Frame(pivot,yaw,pitch,(float)Math.max(fit,3.42+strength*(.9*release-.64*coil)));
+        return new Frame(pivot,yaw,pitch,(float)Math.max(fit,3.42+strength*(1.02*release-.76*coil)));
     }
 
     static Frame ring(float t,float axis,int side,float avoid,Vec3d actor,Vec3d foe,Vec3d lag,

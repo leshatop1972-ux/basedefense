@@ -74,8 +74,8 @@ public final class HandStrike {
         if(combo==HandCombo.ECHO && t==39)sound(p.getPos(),ModSounds.HAND_DRAW,.64f,1);
         for(int i=0;i<clock.count();i++){
             int left=clock.hit(i)-t;
-            if(left==4)sound(p.getPos(),ModSounds.HAND_SWEEP,.48f,combo.provoke(i)?.76f:1.2f-i*.09f);
-            if(left>0 && left<=5)step(p,left,i);
+            if(left==4)sound(p.getPos(),ModSounds.HAND_SWEEP,.59f,combo.provoke(i)?.76f:1.2f-i*.09f);
+            if(left>0 && left<=7)step(p,left,i);
             if(combo.provoke(i) && left>=13 && left<=18)step(p,left,i);
         }
         int i=contacts.poll(t);
@@ -109,9 +109,9 @@ public final class HandStrike {
         SoundEvent hit=combo.provoke(i)?ModSounds.HAND_ECHO:combo.vulnerability(i)>0?ModSounds.HAND_RISE:
                 combo.right(i)?ModSounds.HAND_HOOK:ModSounds.HAND_JAB;
         sound(at,hit,last?.86f:.68f,last?1:combo==HandCombo.BREAK?1.14f:i==0?.92f:1.08f);
-        Shake.send(world,at,9,combo.provoke(i)?.27f:last?.18f:.09f,last?5:3);
+        Shake.send(world,at,9,combo.provoke(i)?.32f:last?.22f:.12f,last?5:3);
         var b=PacketByteBufs.create();
-        b.writeByte(skill.ordinal());b.writeByte(i);b.writeDouble(at.x);b.writeDouble(at.y);b.writeDouble(at.z);b.writeFloat(p.getYaw());
+        b.writeByte(skill.ordinal());b.writeByte(i);b.writeDouble(at.x);b.writeDouble(at.y);b.writeDouble(at.z);b.writeFloat(p.getYaw());b.writeVarInt(p.getId());
         ServerPlayNetworking.send(p,FX,b);
         for(var viewer:PlayerLookup.tracking(p))if(viewer!=p)ServerPlayNetworking.send(viewer,FX,b);
         return true;
@@ -119,13 +119,10 @@ public final class HandStrike {
     private void step(ServerPlayerEntity p,int left,int i){
         Vec3d from=p.getPos(),d=target.getPos().subtract(from).multiply(1,0,1);
         if(d.lengthSquared()<.001 || !CounterStep.supported(world,p,from))return;
-        boolean retreat=left>5;
-        double gap=d.length()-target.getWidth()*.5;
-        double reach=retreat?1.94:combo.gap(i);
-        double cap=(i==0?.86:.51)*(left==5?.48:left==1?.52:1);
-        double advance=retreat?Math.max(-.16,Math.min(0,gap-reach)):Math.max(-.09,Math.min(cap,gap-reach));
+        double advance=combo.stride(i,left,d.length()-target.getWidth()*.5);
+        if(Math.abs(advance)<.001)return;
         Vec3d dir=d.normalize();
-        double slip=(combo.right(i)?1:-1)*(retreat?.05:left>=3?.085:.018);
+        double slip=(combo.right(i)?1:-1)*Math.min(.15,Math.abs(advance)*.27);
         move(p,from,dir.multiply(advance).add(-dir.z*slip,0,dir.x*slip));
     }
     private void move(ServerPlayerEntity p,Vec3d from,Vec3d step){
