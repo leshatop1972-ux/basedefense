@@ -285,6 +285,10 @@ public final class ModSounds {
     public static final SoundEvent HAND_DRAW = register("skill.hands.draw");
     public static final SoundEvent HAND_SWEEP = register("skill.hands.sweep");
 
+    public static final SoundEvent CRIMSON_CROWN = register("skill.crimson.crown");
+    public static final SoundEvent CRIMSON_VOLLEY = register("skill.crimson.volley");
+    public static final SoundEvent CRIMSON_IMPALE = register("skill.crimson.impale");
+
     private static SoundEvent register(String name) {
         Identifier id = new Identifier(Basedefense.MOD_ID, name);
         return Registry.register(Registries.SOUND_EVENT, id, SoundEvent.of(id));

@@ -1,4 +1,13 @@
 {
+  "skill.basedefense.blood_squall": "Blood Squall",
+  "skill.basedefense.blood_feast": "Blood Feast",
+  "skill.basedefense.crimson.bow": "Requires a bow",
+  "skill.basedefense.crimson.blades": "Requires Blood Blades",
+  "skill.basedefense.crimson.stance": "Finish attacking and stand on solid ground",
+  "skill.basedefense.crimson.target": "Aim at an enemy",
+  "subtitles.basedefense.crimson_skill.crown": "Blood spears resonate",
+  "subtitles.basedefense.crimson_skill.volley": "Blood spears launch",
+  "subtitles.basedefense.crimson_skill.impale": "Spears erupt from the ground",
   "skill.basedefense.fault_beat": "Broken Beat",
   "skill.basedefense.fourth_echo": "Fourth Echo",
   "skill.basedefense.undertow": "Undertow",

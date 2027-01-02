@@ -22,6 +22,7 @@ public final class SkillHooks {
         if (amount <= 0f) {
             return amount;
         }
+        if(source.isOf(com.lesha_top1972.basedefense.effect.ModEffects.BLEED_DAMAGE_TYPE))return amount;
         // The tiger needs the reduced value before it checks its phase and lethal thresholds.
         if (!(victim instanceof ThunderTigerEntity)) amount = StrengthTest.scaleIncoming(victim, source, amount);
         if (source.getAttacker() instanceof LivingEntity attacker) {
@@ -54,6 +55,7 @@ public final class SkillHooks {
         // Only the committed strike and its tremor burst can resolve through a new daze.
         Skills.Active cast = Skills.active(attacker);
         if (cast == null) return true;
+        if (cast.blood != null) return !cast.blood.striking;
         if (cast.hands != null) return !cast.hands.striking;
         if (cast.storm != null) return !cast.storm.striking;
         if (cast.ring != null) return !cast.ring.striking;

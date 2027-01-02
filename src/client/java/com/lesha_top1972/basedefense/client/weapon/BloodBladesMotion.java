@@ -1,13 +1,14 @@
 package com.lesha_top1972.basedefense.client.weapon;
 
 import org.joml.Matrix3f;
+import com.lesha_top1972.basedefense.skill.CrimsonScore;
 import org.joml.Vector3f;
 import static com.lesha_top1972.basedefense.client.weapon.KatanaMotion.*;
 import static com.lesha_top1972.basedefense.weapon.BloodBladesSequence.beat;
 
 /** In model pixels, -Z forward and +Y down. Each wrist has a separate path, cutting
  * plane and elbow flare. The curve is sampled in the same space for mesh and history. */
-final class BloodBladesMotion {
+public final class BloodBladesMotion {
     private BloodBladesMotion(){}
     static final float LENGTH=23;
     // t, chest yaw/pitch/bank, stance, rear heel, then each hand:
@@ -115,6 +116,63 @@ final class BloodBladesMotion {
          {28,19,4,2,.29f,0, -2,7,-4,-41,-29,17,19, 2,6,-4,52,-22,-24,15},
          end(31)}
     };
+
+    public record Blocking(Matrix3f chest,Vector3f neck,Vector3f hip,Vector3f right,Vector3f left,
+                           Vector3f main,Vector3f off,Vector3f endR,Vector3f endL,
+                           float reach,float heel,float turn,float lift){}
+    public static Blocking blocking(float age,boolean armored){
+        int i=CrimsonScore.index(age),stage=CrimsonScore.cut(i);
+        float t=clock(stage,local(i,age));
+        float w=i==0?weight(stage,t):1;
+        float[] v=feast(stage,t,i==0?null:bridge(i));
+        float support=plant(stage,t,w,0,true);
+        var legs=feet(stage,t,v[4],support,0,true,false);
+        var hip=new Vector3f(0,12+legs.drop(),0);
+        Rig r=solve(v,hip.y,0,armored?.52f:0);
+        return new Blocking(r.chest,r.neck,hip,r.right,r.left,r.main.hand,r.off.hand,
+                new Vector3f(r.main.hand).fma(LENGTH,r.main.axis),new Vector3f(r.off.hand).fma(LENGTH,r.off.axis),
+                (float)Math.sin(legs.angle())*10,support*v[5],feastTurn(stage,t),lift(stage,t));
+    }
+
+    static float feastTurn(int stage,float t){
+        if(stage!=4)return turn(stage,t);
+        return -412*smooth((t-3.55f)/6.45f)+52*smooth((t-10)/4);
+    }
+
+    static float local(int i,float age){
+        float d=age-CrimsonScore.FEAST.hit(i);
+        int h=beat(CrimsonScore.cut(i)).hit();
+        if(d>=0)return h+d;
+        float span=CrimsonScore.FEAST.hit(i)-CrimsonScore.start(i);
+        // Extra time is spent drawing back. Keep the cutting edge fast.
+        return d>=-2?h+d:(h-2)*(1+(d+2)/(span-2));
+    }
+    static float[] bridge(int i){
+        int prior=CrimsonScore.cut(i-1);
+        return feast(prior,clock(prior,local(i-1,CrimsonScore.start(i))),null);
+    }
+    static float[] feast(int stage,float t,float[] entry){
+        float[] v=keys(stage,t,entry);
+        float h=beat(stage).hit();
+        float load=pulse(t,0,h-2,h);
+        int side=stage==1 || stage==3?-1:1;
+        // Low thrust, left reap, lifting cut, full turn, overhead chop,
+        // reverse draw and the airborne double scissor.
+        v[1]+=side*load*(stage==6?24:13);
+        v[2]+=load*(stage==6?-9:stage==2?14:6);
+        v[3]-=side*load*(stage==4?12:7);
+        v[4]+=load*.18f;
+        int hand=side>0?6:13;
+        v[hand]-=side*load*1.6f;
+        v[hand+2]+=load*2.3f;
+        v[hand+3]-=side*load*17;
+        if(stage==6 || stage==4){
+            v[13]+=load*2;
+            v[15]+=load*2;
+            v[16]+=load*20;
+        }
+        return v;
+    }
 
     static float weight(int stage,float t){
         return stage<0?0:smooth(t/1.65f)*smooth((beat(stage).length()-t)/5);

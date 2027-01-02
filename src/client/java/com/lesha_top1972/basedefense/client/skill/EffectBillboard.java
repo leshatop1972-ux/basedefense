@@ -55,7 +55,7 @@ public final class EffectBillboard {
                 };
                 int symbol = SYMBOLS.indexOf(id.getPath());
                 badges.add(new Badge(symbol < 0 ? SYMBOLS.size() : symbol,
-                        Integer.toString(stacks), priority));
+                        symbol==1?com.lesha_top1972.basedefense.effect.BleedClock.label(stacks):Integer.toString(stacks), priority));
             }
             badges.sort(Comparator.comparingInt(Badge::priority).thenComparingInt(Badge::index));
             client.execute(() -> {

@@ -209,7 +209,7 @@ public final class SkillRig {
     }
 
     private static boolean ours(int skill) {
-        return Skill.handAction(skill) || skill == Skill.BLOCK.ordinal() || skill == Skill.BLOCK_TREMOR.ordinal();
+        return skill==Skill.BLOOD_SQUALL.ordinal() || Skill.handAction(skill) || skill == Skill.BLOCK.ordinal() || skill == Skill.BLOCK_TREMOR.ordinal();
     }
 
     public static boolean usesHands(AbstractClientPlayerEntity pl) {
@@ -265,7 +265,7 @@ public final class SkillRig {
         Score score=Score.live(Skill.byOrdinal(skill));
         float time=skill==Skill.BLOCK_TREMOR.ordinal()?ct:SkillClient.age(id);
         var combo=score.skill.hands;
-        float[] punch=combo==null?null:HandMotion.sample(combo,time);
+        float[] punch=score.skill==Skill.BLOOD_SQUALL?CrimsonBow.pose(time):combo==null?null:HandMotion.sample(combo,time);
         if(st.skill!=skill)st.trail.clear();
         st.skill = skill;
         st.weight = w;
@@ -469,7 +469,9 @@ public final class SkillRig {
         BlockyArm.draw(pl, st.r, 1f, true, 1f, 1f, matrices, vcp, light, overlay);
         BlockyArm.draw(pl, st.l, 1f, false, 1f, 1f, matrices, vcp, light, overlay);
         Skill action=Skill.byOrdinal(st.skill);
-        if(action!=null && action.hands!=null && !pl.isInvisible()){
+        if(action==Skill.BLOOD_SQUALL && !pl.isInvisible()){
+            CrimsonBow.draw(st,SkillClient.age(pl.getId()),matrices,vcp);
+        }else if(action!=null && action.hands!=null && !pl.isInvisible()){
             HandFx.hands(pl,tickDelta,st,action,SkillClient.age(pl.getId()),matrices,vcp);
         } else if (st.skill == Skill.BLOCK_TREMOR.ordinal() && !pl.isInvisible()) {
             float now = pl.age + tickDelta;
@@ -518,7 +520,7 @@ public final class SkillRig {
         }
         float time = e.age + tickDelta;
         Skill s = Skill.byOrdinal(skill);
-        if(s.hands!=null)return;
+        if(s.hands!=null || s.crimson())return;
         if (skill == Skill.BLOCK_TREMOR.ordinal()) {
             SkillFx.ground(true, s.color, w, time, matrices, vcp);
         } else {

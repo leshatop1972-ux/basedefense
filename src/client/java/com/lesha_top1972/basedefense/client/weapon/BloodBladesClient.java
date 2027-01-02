@@ -14,6 +14,8 @@ import net.minecraft.entity.*;
 import net.minecraft.util.math.*;
 import java.util.*;
 import static com.lesha_top1972.basedefense.weapon.BloodBladesSequence.*;
+import com.lesha_top1972.basedefense.skill.CrimsonScore;
+import com.lesha_top1972.basedefense.skill.Skill;
 import static com.lesha_top1972.basedefense.client.weapon.KatanaMotion.*;
 
 public final class BloodBladesClient {
@@ -30,14 +32,37 @@ public final class BloodBladesClient {
         boolean crouch,grounded;
         float speed;
         BloodBladesMotion.Rig rig;
-        float elapsed(){return ticks-start+MinecraftClient.getInstance().getTickDelta();}
+        boolean feast;
+        float local;
+        void sync(AbstractClientPlayerEntity actor){
+            int id=actor.getId();
+            float age=SkillClient.bloodAge(id);
+            if(age<0 || SkillClient.skillOf(id)!=Skill.BLOOD_FEAST.ordinal()){
+                if(feast){stage=-1;entry=null;entryWeight=0;feast=false;}
+                return;
+            }
+            int i=CrimsonScore.index(age);
+            if(!feast || stage!=CrimsonScore.cut(i)){
+                boolean link=i==0 && !feast && stage>=0 && age<2 && age()<beat(stage).length();
+                entry=i>0?BloodBladesMotion.bridge(i):link?poseKeys(age()):null;
+                entryWeight=i>0?1:link?weight(age()):0;
+                stage=CrimsonScore.cut(i);
+                feast=true;
+            }
+            local=BloodBladesMotion.local(i,age);
+        }
+        float turn(float t){return feast?BloodBladesMotion.feastTurn(stage,t):BloodBladesMotion.turn(stage,t);}
+        float[] poseKeys(float t){
+            return feast?BloodBladesMotion.feast(stage,t,entry):BloodBladesMotion.keys(stage,t,entry);
+        }
+        float elapsed(){return feast?local:ticks-start+MinecraftClient.getInstance().getTickDelta();}
         float age(){return BloodBladesMotion.clock(stage,elapsed());}
         float weight(float t){
             float w=BloodBladesMotion.weight(stage,t);
             return w+(1-w)*entryWeight*(t<1.65f?1:0);
         }
         BloodBladesMotion.Rig sample(float t,float pitch){
-            float[] v=BloodBladesMotion.keys(stage,t,entry);
+            float[] v=poseKeys(t);
             BloodBladesMotion.locomotion(v,0,0,0,pitch,weight(t));
             if(crouch)v[2]+=10;
             float support=BloodBladesMotion.plant(stage,t,weight(t),speed,grounded);
@@ -61,8 +86,9 @@ public final class BloodBladesClient {
                 var st=STATES.computeIfAbsent(p,key->new State());
                 float t=st.age();
                 st.entry=age==0 && st.stage>=0 && t<beat(st.stage).length()
-                        ?BloodBladesMotion.keys(st.stage,t,st.entry):null;
+                        ?st.poseKeys(t):null;
                 st.entryWeight=st.entry==null?0:st.weight(t);
+                st.feast=false;
                 st.stage=stage;
                 st.start=ticks-age;
                 st.push.reset(age);
@@ -73,11 +99,11 @@ public final class BloodBladesClient {
             STATES.entrySet().removeIf(entry->{
                 var p=entry.getKey();var st=entry.getValue();
                 if(p.getWorld()!=c.world || p.isRemoved() || !p.isAlive() || !BloodBladesCombat.holding(p))return true;
-                if(p==c.player && st.stage>=0)
+                if(p==c.player && st.stage>=0 && !st.feast)
                     st.push.advance(c,poses(p) && !SkillClient.casting(p.getId()),st.stage,
                             beat(st.stage).hit()-(ticks-st.start),false);
                 st.history.push(new BloodBladesMotion.Root(p.getX(),p.getY(),p.getZ(),p.headYaw,MathHelper.clamp(p.getPitch(),-30,32)));
-                if(st.stage>=0 && ticks-st.start>=beat(st.stage).length()){
+                if(!st.feast && st.stage>=0 && ticks-st.start>=beat(st.stage).length()){
                     st.stage=-1;st.entry=null;st.entryWeight=0;
                 }
                 return false;
@@ -101,7 +127,16 @@ public final class BloodBladesClient {
                 && !p.isSwimming() && !p.isFallFlying() && !p.isSleeping() && !p.hasVehicle() && !SkillRig.usesHands(p);
     }
     public static void face(AbstractClientPlayerEntity p,MatrixStack m,float yaw,float delta){
-        if(!poses(p) || SkillClient.casting(p.getId()))return;
+        if(!poses(p))return;
+        if(SkillClient.bloodAge(p.getId())>=0){
+            var cast=STATES.computeIfAbsent(p,k->new State());
+            cast.sync(p);
+            float age=cast.age();
+            m.translate(0,BloodBladesMotion.lift(cast.stage,age),0);
+            m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-BloodBladesMotion.feastTurn(cast.stage,age)));
+            return;
+        }
+        if(SkillClient.casting(p.getId()))return;
         var st=state(p);
         float t=st==null?0:st.age();
         float diff=MathHelper.wrapDegrees(yaw-MathHelper.lerpAngleDegrees(delta,p.prevHeadYaw,p.headYaw));
@@ -114,6 +149,7 @@ public final class BloodBladesClient {
     public static void pose(BipedEntityModel<?> model,LivingEntity entity){
         if(!(model instanceof PlayerEntityModel<?> pm) || !(entity instanceof AbstractClientPlayerEntity p) || !poses(p))return;
         var st=STATES.computeIfAbsent(p,key->new State());
+        st.sync(p);
         float delta=MinecraftClient.getInstance().getTickDelta(),t=st.age(),w=st.weight(t);
         st.ageAtRender=t;
         st.aim=MathHelper.clamp(p.getPitch(delta),-30,32);
@@ -123,7 +159,8 @@ public final class BloodBladesClient {
         st.depth=(pm.leftLeg.pivotZ+pm.rightLeg.pivotZ)*.5f;
         float speed=Math.min(1,p.limbAnimator.getSpeed(delta));
         float cycle=p.limbAnimator.getPos(delta)*.6662f;
-        float[] v=BloodBladesMotion.keys(st.stage,t,st.entry);
+        float[] v=st.poseKeys(t);
+        if(st.feast)speed=0;
         BloodBladesMotion.locomotion(v,speed,cycle,p.isSprinting()?1:0,st.aim,w);
         if(st.crouch)v[2]+=10;
         st.grounded=p.isOnGround();

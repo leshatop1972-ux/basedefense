@@ -2,6 +2,7 @@ package com.lesha_top1972.basedefense.client.skill;
 
 import com.lesha_top1972.basedefense.client.weapon.CleaverMotion;
 import com.lesha_top1972.basedefense.skill.Skill;
+import com.lesha_top1972.basedefense.skill.CrimsonScore;
 import com.lesha_top1972.basedefense.skill.TestSequence;
 import org.joml.Matrix3f;
 import org.joml.Vector3f;
@@ -44,6 +45,19 @@ final class Rehearsal {
         return route(s,t,moving,2.3);
     }
     static Vector3f route(Score s,float t,boolean moving,double distance) {
+        if(s.skill==Skill.BLOOD_SQUALL)return v(0,0,-8-s.at(RUN,t));
+        if(s.skill==Skill.BLOOD_FEAST){
+            double gap=2.7;
+            for(int i=0;i<CrimsonScore.FEAST.count();i++){
+                for(int left=8;left>0;left--){
+                    int tick=CrimsonScore.FEAST.hit(i)-left;
+                    if(tick<CrimsonScore.start(i))continue;
+                    double fraction=Math.max(0,Math.min(1,t-tick+1));
+                    gap-=CrimsonScore.advance(i,left,gap)*fraction;
+                }
+            }
+            return v(0,0,-(float)gap-.3f-s.at(RUN,t));
+        }
         if(s.skill.hands!=null){
             var combo=s.skill.hands;
             float gap=2.6f,side=0;
@@ -116,7 +130,7 @@ final class Rehearsal {
         this.width=width;this.height=height;score=s;armored=armor;
         root=route(s,t,moving);
         pivot=new Vector3f(root).mul(.72f).add(0,1.27f,0);
-        if(auto && (s.skill==Skill.STRENGTH_TEST || s.skill.hands!=null)) {
+        if(auto && (s.skill.crimson() || s.skill==Skill.STRENGTH_TEST || s.skill.hands!=null)) {
             compression=SkillView.compression(s,t)*MotionStudio.cameraStrength();
             float prior=Math.max(0,t-2);
             var past=route(s,prior,moving).lerp(foe(prior,moving),.5f);
@@ -124,7 +138,8 @@ final class Rehearsal {
             var f=foe(t,moving);
             var b=new Vec3d(f.x,f.y,f.z);
             var lag=TigerCamera.lag(a,b,new Vec3d(past.x,past.y,past.z));
-            var shot=s.skill.hands!=null?TigerCamera.hands(s.skill.hands,t,0,-1,0,a,b,lag,1.9,.6,.625,width/(double)height,MotionStudio.cameraStrength())
+            var shot=s.skill.crimson()?CrimsonBow.frame(s.skill==Skill.BLOOD_SQUALL,t,0,-1,0,a,b,MotionStudio.cameraStrength())
+                    :s.skill.hands!=null?TigerCamera.hands(s.skill.hands,t,0,-1,0,a,b,lag,1.9,.6,.625,width/(double)height,MotionStudio.cameraStrength())
                     :TigerCamera.compose(s,t,0,-1,0,a,b,lag,1.9,.6,.625,width/(double)height,MotionStudio.cameraStrength());
             orbit=shot.yaw();tilt=shot.pitch();distance=shot.distance();
             pivot.set((float)shot.pivot().x,(float)shot.pivot().y,(float)shot.pivot().z);
@@ -221,15 +236,36 @@ final class Rehearsal {
         Vector3f neck,hip;
         float front,back,lift,lead=0,head=score.at(HEAD,t)*RAD;
         int plate=armored?0xff47bfc6:0xff5875a3,skin=0xffdf986b;
-        if(score.skill.hands!=null){
+        if(score.skill==Skill.BLOOD_FEAST){
+            var rig=com.lesha_top1972.basedefense.client.weapon.BloodBladesMotion.blocking(t,armored);
+            root.y+=rig.lift();turn+=rig.turn()*RAD;
+            hip=rig.hip();neck=rig.neck();chest=rig.chest();
+            front=-rig.reach();back=rig.reach();lift=rig.heel();
+            SkillRig.WeaponArms.solve(null,st.r,chest,rig.right(),rig.main(),-1,0,0);
+            SkillRig.WeaponArms.solve(null,st.l,chest,rig.left(),rig.off(),1,0,0);
+            bone(rig.main(),rig.endR(),1.95f,0xffff3044);
+            bone(rig.off(),rig.endL(),1.95f,0xffc71634);
+        }else if(score.skill.hands!=null || score.skill==Skill.BLOOD_SQUALL){
             float w=smooth(t/3)*smooth((score.length-t)/6);
-            float[] p=HandMotion.sample(score.skill.hands,t);
+            float[] p=score.skill==Skill.BLOOD_SQUALL?CrimsonBow.pose(t):HandMotion.sample(score.skill.hands,t);
             hip=v(0,12+w*(p[4]+4*score.at(STANCE,t))*(armored?.62f:1),p[5]*w);
             chest=new Matrix3f().rotateZ((p[3]*w+score.at(BANK,t))*RAD)
                     .rotateY((p[2]*w+score.at(TURN,t))*RAD).rotateX((p[1]*w+score.at(LEAN,t))*RAD);
             neck=chest.transform(v(0,-12,0)).add(hip);
             head+=p[1]*RAD*w*.24f;
             HandMotion.fists(st,chest,neck,p,w,score,t);
+            if(score.skill==Skill.BLOOD_SQUALL){
+                CrimsonBow.geometry(st,t,(a,b,size,col)->bone(a,b,2*size,0xff000000|col));
+                for(int i=0;i<CrimsonScore.COUNT && t<CrimsonScore.RELEASE;i++){
+                    float k=smooth((t-CrimsonScore.form(i))/5);
+                    if(k==0)continue;
+                    var c=CrimsonScore.crown(Vec3d.ZERO,i);
+                    var center=v((float)c.x*16,24-(float)c.y*16,-(float)c.z*16);
+                    float f=.16f+.84f*smooth((t-27)/13);
+                    var axis=v(0,1-f,-f).normalize();
+                    bone(new Vector3f(center).fma(-23*k,axis),new Vector3f(center).fma(17*k,axis),1.7f,0xffec143b);
+                }
+            }
             front=p[6]*w;back=p[7]*w;lead=p[8]*w;lift=p[9]*w;
             mark(X,st.r.t);mark(OFFX,st.l.t);
         } else if(score.skill==Skill.STRENGTH_TEST) {

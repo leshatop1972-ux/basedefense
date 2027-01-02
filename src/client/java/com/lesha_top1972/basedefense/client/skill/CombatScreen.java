@@ -25,7 +25,7 @@ public final class CombatScreen extends Screen {
     private static final int INK=0xff111419, BASE=0xff1c2026, RULE=0xff41464c,
             PAPER=0xfff1eee5, MUTED=0xffb4bbc1, GOLD=0xffffbc63, RED=0xffff806a;
     private static final String[] RANK={"—","I","II","III","IV"};
-    private static final String[] NAMES={"Блок","Блок-Тремор","Проверка на прочность","Разрезание","Разлом пространства","Металлический звон","Крыло бури","Сбой ритма","Четвёртый отзвук","Обратный прилив"};
+    private static final String[] NAMES={"Блок","Блок-Тремор","Проверка на прочность","Разрезание","Разлом пространства","Металлический звон","Крыло бури","Сбой ритма","Четвёртый отзвук","Обратный прилив","Кровавый шквал","Кровавое пиршество"};
     private static final Identifier MARKS = new Identifier("basedefense","textures/fx/status_marks.png");
     private static final String PROVOKE="Провокация тремора расходует 10 Тремора, оглушает на 6 с и наносит 1 урона за каждую единицу Тремора-ожога.";
     private record Book(UUID token, Hand hand, String key, Skill first, Skill second) {}
@@ -116,7 +116,7 @@ public final class CombatScreen extends Screen {
         return creativeMenu() ? Math.max(1, learned) : learned;
     }
     private static int tint(Skill skill) {
-        return switch(skill) { case BLOCK -> GOLD; case BLOCK_TREMOR, FAULT_BEAT -> RED; case UNDERTOW -> 0xffcc87ff; case STRENGTH_TEST -> 0xffff9448; case SEVERANCE -> 0xffe47a35; case FOURTH_ECHO, STORM_WING, METAL_RING, SPACE_RIFT -> 0xff77caff; };
+        return switch(skill) { case BLOCK -> GOLD; case BLOCK_TREMOR, FAULT_BEAT, BLOOD_SQUALL, BLOOD_FEAST -> RED; case UNDERTOW -> 0xffcc87ff; case STRENGTH_TEST -> 0xffff9448; case SEVERANCE -> 0xffe47a35; case FOURTH_ECHO, STORM_WING, METAL_RING, SPACE_RIFT -> 0xff77caff; };
     }
     private static void icon(DrawContext d,Skill skill,int x,int y,int size) {
         d.drawTexture(new Identifier("basedefense","textures/gui/skill/"+skill.id+".png"),
@@ -249,7 +249,7 @@ public final class CombatScreen extends Screen {
         d.fill(x,y,x+CARD,y+2,color);
         icon(d,skill,x+6,y+6,54);
         label(d,NAMES[skill.ordinal()],x+67,y+11,PAPER);
-        label(d,skill==Skill.SPACE_RIFT?"АТАКА":(skill.hands!=null || skill==Skill.STORM_WING || skill==Skill.STRENGTH_TEST || skill==Skill.SEVERANCE || skill==Skill.METAL_RING)?"АТАКА  /  СЕРИЯ":skill==Skill.BLOCK?"ЗАЩИТА":"ЗАЩИТА  /  ОТВЕТ",x+67,y+27,color);
+        label(d,skill==Skill.SPACE_RIFT?"АТАКА":(skill.crimson() || skill.hands!=null || skill==Skill.STORM_WING || skill==Skill.STRENGTH_TEST || skill==Skill.SEVERANCE || skill==Skill.METAL_RING)?"АТАКА  /  СЕРИЯ":skill==Skill.BLOCK?"ЗАЩИТА":"ЗАЩИТА  /  ОТВЕТ",x+67,y+27,color);
         right(d,RANK[level],x+CARD-10,y+27,PAPER);
         label(d,"КД "+skill.cooldown/20+" с     СД "+skill.spiritOnUse,x+67,y+44,MUTED);
         label(d,"ОСОБЕННОСТИ",x+10,y+71,color);
@@ -279,7 +279,25 @@ public final class CombatScreen extends Screen {
                 label(d,"+0,5 к серии за ед. СД выше 0",x+10,y+95,color);
                 if(over(x+8,y+92,216,14))hint="СД при запуске. Бонус делится поровну между тремя ударами.";
                 label(d,"АТАКИ  /  БАЗОВЫЙ УРОН",x+10,y+108,color);
-                for(int i=0;i<3;i++)row(d,x,y+121+i*16,i+1,10,PAPER);
+                row(d,x,y+121,1,10,PAPER,BLEED_TWO);
+                row(d,x,y+137,2,10,PAPER);
+                row(d,x,y+153,3,10,PAPER,BLEED_UP);
+            }
+            case BLOOD_SQUALL -> {
+                label(d,"Лук",x+10,y+83,PAPER);
+                label(d,"8 копий по ближайшим целям",x+10,y+95,color);
+                label(d,"КАЖДОЕ КОПЬЁ  /  УРОН",x+10,y+108,color);
+                row(d,x,y+121,1,com.lesha_top1972.basedefense.skill.CrimsonScore.DAMAGE,PAPER,BLEED_THREE);
+            }
+            case BLOOD_FEAST -> {
+                label(d,"Кровавые клинки",x+10,y+83,PAPER);
+                label(d,"АТАКИ  /  БАЗОВЫЙ УРОН",x+10,y+108,color);
+                for(int i=0;i<7;i++){
+                    int top=y+121+16*i;
+                    if(com.lesha_top1972.basedefense.skill.CrimsonScore.units(i)>0)row(d,x,top,i+1,6,PAPER,BLEED_THREE);
+                    else if(com.lesha_top1972.basedefense.skill.CrimsonScore.raises(i))row(d,x,top,i+1,6,color,BLEED_UP);
+                    else row(d,x,top,i+1,6,PAPER);
+                }
             }
             case METAL_RING -> {
                 label(d,"Двуручный молот",x+10,y+85,PAPER);
@@ -342,6 +360,10 @@ public final class CombatScreen extends Screen {
     private record Effect(int mark,String label,String tip) {}
     private static final String TREMOR_TIP="Тремор накапливается на цели и расходуется при провокации.";
     private static final Effect SPIRIT_GAIN=new Effect(-1,"+5 СД",null);
+    private static final String BLEED_TIP="Каждая единица длится 10 с. За попадание носитель теряет 1–4 ОЗ по уровню эффекта.";
+    private static final Effect BLEED_TWO=new Effect(1,"+2 Кровотёка",BLEED_TIP);
+    private static final Effect BLEED_THREE=new Effect(1,"+3 Кровотёка",BLEED_TIP);
+    private static final Effect BLEED_UP=new Effect(1,"+1 ур. Кровотёка","Повышает уровень до IV без продления эффекта.");
     private static final Effect ONE_TREMOR=new Effect(0,"+1 Тремор",TREMOR_TIP);
     private static final Effect TWO_TREMOR=new Effect(0,"+2 Тремора",TREMOR_TIP);
     private static final Effect RING_TREMOR=new Effect(0,"+3 Тремора",TREMOR_TIP);

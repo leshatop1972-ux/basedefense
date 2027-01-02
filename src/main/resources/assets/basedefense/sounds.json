@@ -1,4 +1,7 @@
 {
+  "skill.crimson.crown": {"sounds": ["basedefense:skill/crimson/crown"], "subtitle": "subtitles.basedefense.crimson_skill.crown"},
+  "skill.crimson.volley": {"sounds": ["basedefense:skill/crimson/volley"], "subtitle": "subtitles.basedefense.crimson_skill.volley"},
+  "skill.crimson.impale": {"sounds": ["basedefense:skill/crimson/impale"], "subtitle": "subtitles.basedefense.crimson_skill.impale"},
   "skill.hands.jab": {"sounds": ["basedefense:skill/hands/jab"], "subtitle": "subtitles.basedefense.hands.jab"},
   "skill.hands.hook": {"sounds": ["basedefense:skill/hands/hook"], "subtitle": "subtitles.basedefense.hands.hook"},
   "skill.hands.rise": {"sounds": ["basedefense:skill/hands/rise"], "subtitle": "subtitles.basedefense.hands.rise"},

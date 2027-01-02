@@ -151,6 +151,8 @@ public final class StormWing {
         striking=true;
         try{
             if(!target.damage(p.getDamageSources().playerAttack(p),damage))return true;
+            if(i==0)com.lesha_top1972.basedefense.effect.ModEffects.addBleed(target,p,2);
+            if(i==2)com.lesha_top1972.basedefense.effect.ModEffects.raiseBleed(target,p);
         }finally{striking=false;}
         if(!target.isAlive() && i<2)recover=t+10;
         mark(p,Vec3d.fromPolar(0,p.getYaw()),at,i);

@@ -1,4 +1,13 @@
 {
+  "skill.basedefense.blood_squall": "Кровавый шквал",
+  "skill.basedefense.blood_feast": "Кровавое пиршество",
+  "skill.basedefense.crimson.bow": "Нужен обычный лук",
+  "skill.basedefense.crimson.blades": "Нужны Кровавые клинки",
+  "skill.basedefense.crimson.stance": "Заверши атаку и встань на землю",
+  "skill.basedefense.crimson.target": "Наведи прицел на противника",
+  "subtitles.basedefense.crimson_skill.crown": "Звенит венец кровавых копий",
+  "subtitles.basedefense.crimson_skill.volley": "Копья срываются с тетивы",
+  "subtitles.basedefense.crimson_skill.impale": "Копья пронзают землю",
   "skill.basedefense.fault_beat": "Сбой ритма",
   "skill.basedefense.fourth_echo": "Четвёртый отзвук",
   "skill.basedefense.undertow": "Обратный прилив",

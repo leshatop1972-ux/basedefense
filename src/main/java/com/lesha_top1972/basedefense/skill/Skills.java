@@ -67,6 +67,7 @@ public final class Skills {
         Severance slice;
         MetalRing ring;
         HandStrike hands;
+        CrimsonCast blood;
         StormWing storm;
         boolean pendingDaze,follow;
         SkillTimeline.Cursor contacts;
@@ -140,7 +141,7 @@ public final class Skills {
         net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents.START_TRACKING.register((entity,viewer)->{
             if (!(entity instanceof ServerPlayerEntity actor)) return;
             Active cast=active(actor);
-            if (cast==null || (cast.hands==null && cast.test==null && cast.slice==null && cast.storm==null && cast.ring==null)) return;
+            if (cast==null || (cast.blood==null && cast.hands==null && cast.test==null && cast.slice==null && cast.storm==null && cast.ring==null)) return;
             int left=cast.end-actor.getServer().getTicks();
             if (left>0) sendOne(viewer,actor,cast.skill.ordinal(),left);
         });
@@ -150,6 +151,7 @@ public final class Skills {
             FAST_CD.clear();
             COOLDOWN.clear();
         });
+        CrimsonCast.init();
         SkillCommands.init();
     }
 
@@ -191,6 +193,7 @@ public final class Skills {
         int delay=switch(skill){
             case SEVERANCE, SPACE_RIFT -> KatanaCombat.skillDelay(p);
             case STRENGTH_TEST -> CleaverCombat.skillDelay(p);
+            case BLOOD_FEAST -> BloodBladesCombat.feastDelay(p);
             default -> 0;
         };
         if(delay>0){
@@ -199,7 +202,10 @@ public final class Skills {
         }
         int length=WeaponTempo.duration(skill);
         Active cast = new Active(skill, now, now + length);
-        if(skill.hands!=null){
+        if(skill.crimson()){
+            cast.blood=CrimsonCast.start(p,skill);
+            if(cast.blood==null)return;
+        }else if(skill.hands!=null){
             cast.hands=HandStrike.start(p,skill);
             if(cast.hands==null)return;
         } else if (skill == Skill.SEVERANCE || skill == Skill.SPACE_RIFT) {
@@ -226,7 +232,7 @@ public final class Skills {
         ACTIVE.put(p.getUuid(), cast);
         Entity foe = cast.test != null ? p.getWorld().getEntityById(cast.test.targetId())
                 : cast.slice != null ? cast.slice.target : cast.storm != null ? cast.storm.target
-                : cast.ring != null ? cast.ring.target : cast.hands!=null ? cast.hands.target : null;
+                : cast.ring != null ? cast.ring.target : cast.hands!=null ? cast.hands.target : cast.blood!=null ? cast.blood.target : null;
         if (foe instanceof com.lesha_top1972.basedefense.entity.enemy.bloodthirster.BloodthirsterEntity boss) {
             boss.clash(p);
         }
@@ -240,7 +246,7 @@ public final class Skills {
             // Discard any impulse queued in the same tick before the server accepted the cast.
             p.setVelocity(net.minecraft.util.math.Vec3d.ZERO);
             p.velocityModified = true;
-        } else if (cast.slice == null && cast.storm == null && cast.ring == null && cast.hands == null) p.getServerWorld().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ITEM_ARMOR_EQUIP_IRON,
+        } else if (cast.slice == null && cast.storm == null && cast.ring == null && cast.hands == null && cast.blood == null) p.getServerWorld().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ITEM_ARMOR_EQUIP_IRON,
                 SoundCategory.PLAYERS, 1.0f, 0.7f);
         sendAnim(p, skill.ordinal(), length);
         sendCooldown(p, skill, duration);
@@ -291,7 +297,7 @@ public final class Skills {
         Active a = removeCast(id);
         ServerPlayerEntity p = server.getPlayerManager().getPlayer(id);
         if (a != null && p != null) {
-            if (a.hands!=null || a.test!=null || a.slice!=null || a.ring!=null || a.storm!=null) StrengthTest.release(p);
+            if (a.blood!=null || a.hands!=null || a.test!=null || a.slice!=null || a.ring!=null || a.storm!=null) StrengthTest.release(p);
             if (a.pendingDaze && p.isAlive()) Spirit.daze(p);
             sendAnim(p, follow ? FOLLOW_ANIM : -1, 0);
         }
@@ -304,7 +310,7 @@ public final class Skills {
             if(server.getTicks()>=link.due){
                 LINKS.remove(p);
                 // A later ordinary swing supersedes the old request.
-                int delay=link.skill==Skill.STRENGTH_TEST ? CleaverCombat.skillDelay(p) : KatanaCombat.skillDelay(p);
+                int delay=link.skill==Skill.BLOOD_FEAST?BloodBladesCombat.feastDelay(p):link.skill==Skill.STRENGTH_TEST ? CleaverCombat.skillDelay(p) : KatanaCombat.skillDelay(p);
                 if(server.getTicks()==link.due && delay==0)use(server,p,link.slot);
             }
         }
@@ -323,6 +329,10 @@ public final class Skills {
             }
             int ageTicks=now-a.start;
             int score=Math.round(WeaponTempo.score(a.skill,ageTicks));
+            if(a.blood!=null && !a.blood.tick(p,ageTicks)){
+                end(server,id);
+                continue;
+            }
             if(a.hands!=null && !a.hands.tick(p,ageTicks)){
                 end(server,id);
                 continue;
@@ -351,7 +361,8 @@ public final class Skills {
             if (a.follow && ageTicks>=WeaponTempo.next(a.skill) && !p.isUsingItem() && !a.pendingDaze
                     && !ModEffects.isFrozen(p) && !ModEffects.isStunned(p) && !SkillEffects.isDazed(p)) {
                 end(server,id,true);
-                if (a.storm!=null) SpearCombat.press(p);
+                if(a.skill==Skill.BLOOD_FEAST) BloodBladesCombat.afterFeast(p);
+                else if (a.storm!=null) SpearCombat.press(p);
                 else if(a.test!=null) CleaverCombat.followSkill(p);
                 else KatanaCombat.followSkill(p);
                 continue;
@@ -387,9 +398,9 @@ public final class Skills {
         buf.writeVarInt(actor.getId());
         buf.writeVarInt(ordinal);
         buf.writeVarInt(remaining);
-        if (Skill.handAction(ordinal) || ordinal==Skill.STORM_WING.ordinal() || ordinal==Skill.SEVERANCE.ordinal() || ordinal==Skill.SPACE_RIFT.ordinal() || ordinal==Skill.METAL_RING.ordinal()) {
+        if (Skill.aimed(ordinal) && ordinal!=Skill.STRENGTH_TEST.ordinal()) {
             var cast=active(actor);
-            var target=cast.hands!=null?cast.hands.target:cast.storm!=null?cast.storm.target:cast.ring!=null?cast.ring.target:cast.slice.target;
+            var target=cast.blood!=null?cast.blood.target:cast.hands!=null?cast.hands.target:cast.storm!=null?cast.storm.target:cast.ring!=null?cast.ring.target:cast.slice.target;
             buf.writeVarInt(target.getId());
             buf.writeDouble(target.getX()).writeDouble(target.getY()).writeDouble(target.getZ());
         }

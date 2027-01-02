@@ -48,6 +48,7 @@ public final class WeaponTempo {
         return track==null ? age : track.sample(age);
     }
     public static int next(Skill skill) {
+        if(skill==Skill.BLOOD_FEAST)return CrimsonScore.FEAST.hit(6)+10;
         var track=track(skill);
         return track==null ? Integer.MAX_VALUE : track.next;
     }

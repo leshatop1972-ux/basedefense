@@ -78,7 +78,7 @@ public final class SkillView {
                             float follow=Math.copySign(Math.max(0,Math.abs(error)-13),error)*.12f;
                             axis+=Math.max(-2.5f,Math.min(2.5f,follow));
                         }
-                        if(SkillClient.handAge(owner.getId())>=0){
+                        if(SkillClient.handAge(owner.getId())>=0 || SkillClient.bloodAge(owner.getId())>=0){
                             float error=net.minecraft.util.math.MathHelper.wrapDegrees(yaw-axis);
                             axis+=Math.max(-4,Math.min(4,error*.18f));
                         }
@@ -142,6 +142,9 @@ public final class SkillView {
         Vec3d lag=TigerCamera.lag(actor,foe,history[3].lerp(history[2],delta));
         var window=c.getWindow();
         double aspect=window.getFramebufferWidth()/(double)Math.max(1,window.getFramebufferHeight());
+        if(SkillClient.bloodAge(owner.getId())>=0)
+            return CrimsonBow.frame(SkillClient.skillOf(owner.getId())==Skill.BLOOD_SQUALL.ordinal(),
+                    t,previousAxis+(axis-previousAxis)*delta,side,turn,actor,foe,MotionStudio.cameraStrength());
         if(SkillClient.handAge(owner.getId())>=0)
             return TigerCamera.hands(Skill.byOrdinal(SkillClient.skillOf(owner.getId())).hands,t,
                     previousAxis+(axis-previousAxis)*delta,side,turn,actor,foe,lag,foeHeight,foeWidth,
@@ -195,7 +198,7 @@ public final class SkillView {
             case STORM_WING -> 8;
             default -> 6;
         };
-        float mix=ease(elapsed/in)*ease(((skill.hands!=null?skill.duration:WeaponTempo.next(skill))-elapsed)/out);
+        float mix=ease(elapsed/in)*ease(((skill.hands!=null || skill==Skill.BLOOD_SQUALL?skill.duration:WeaponTempo.next(skill))-elapsed)/out);
         var frame=new TigerCamera.Frame(pivot.lerp(scene.pivot(),mix),
                 yaw+(float)Math.IEEEremainder(scene.yaw()-yaw,360)*mix,
                 pitch+(scene.pitch()-pitch)*mix,distance+(scene.distance()-distance)*mix);

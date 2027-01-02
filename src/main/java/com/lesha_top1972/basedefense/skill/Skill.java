@@ -16,7 +16,18 @@ public enum Skill {
     STORM_WING("storm_wing", 500, SkillTimeline.STORM.duration(), 0x3979ED, 0),
     FAULT_BEAT("fault_beat",300,0xEA263E,HandCombo.BREAK),
     FOURTH_ECHO("fourth_echo",500,0x3979ED,HandCombo.ECHO),
-    UNDERTOW("undertow",400,0xA352EB,HandCombo.TIDE);
+    UNDERTOW("undertow",400,0xA352EB,HandCombo.TIDE),
+    BLOOD_SQUALL("blood_squall",500,CrimsonScore.RECOVERY,0xDF193C,-15),
+    BLOOD_FEAST("blood_feast",500,CrimsonScore.FEAST.duration(),0xB91436,-10);
+
+    public boolean crimson(){return this==BLOOD_SQUALL || this==BLOOD_FEAST;}
+    public static boolean aimed(int id){
+        Skill skill=byOrdinal(id);
+        return skill!=null && switch(skill){
+            case BLOCK,BLOCK_TREMOR -> false;
+            default -> true;
+        };
+    }
 
     public final HandCombo hands;
     Skill(String id,int cooldown,int color,HandCombo hands){
@@ -49,7 +60,7 @@ public enum Skill {
 
     /** Уже начатая серия сохраняет опору и продолжается при получении удара. */
     public boolean holdsStance() {
-        return hands != null || this == STRENGTH_TEST || this == SEVERANCE || this == SPACE_RIFT || this == METAL_RING || this == STORM_WING;
+        return crimson() || hands != null || this == STRENGTH_TEST || this == SEVERANCE || this == SPACE_RIFT || this == METAL_RING || this == STORM_WING;
     }
 
     public boolean passive() { return false; }

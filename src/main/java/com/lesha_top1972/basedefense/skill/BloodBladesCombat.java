@@ -31,6 +31,18 @@ public final class BloodBladesCombat {
     private static final DustParticleEffect DROPS=new DustParticleEffect(new Vector3f(.67f,.015f,.046f),.68f);
 
     public static boolean holding(PlayerEntity p){return p.getMainHandStack().getItem() instanceof BloodBladesItem;}
+    static int feastDelay(ServerPlayerEntity p){
+        var chain=CHAINS.get(p);
+        if(chain==null || !chain.matches(p))return 0;
+        return Math.max(0,beat(chain.stage).next()-(p.getServer().getTicks()-chain.start));
+    }
+    static void enterFeast(ServerPlayerEntity p){CHAINS.remove(p);}
+    static void afterFeast(ServerPlayerEntity p){
+        if(!ready(p))return;
+        var chain=new Chain(p);
+        CHAINS.put(p,chain);
+        chain.begin(p,0,p.getServer().getTicks());
+    }
     static boolean swinging(ServerPlayerEntity p){return CHAINS.containsKey(p);}
     private static boolean ready(ServerPlayerEntity p){
         return holding(p) && p.isAlive() && !p.isSpectator() && !p.isSleeping() && !p.isUsingItem()

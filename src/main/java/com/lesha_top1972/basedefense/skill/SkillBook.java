@@ -22,7 +22,7 @@ public final class SkillBook extends Item {
     public static final Identifier EQUIP = new Identifier("basedefense", "skill_equip");
     public static final Identifier RESULT = new Identifier("basedefense", "book_result");
     private static final String TAG = "BaseDefenseOffer";
-    private static final Skill[] POOL = {Skill.BLOCK, Skill.BLOCK_TREMOR, Skill.STRENGTH_TEST, Skill.SEVERANCE, Skill.SPACE_RIFT, Skill.METAL_RING, Skill.STORM_WING, Skill.FAULT_BEAT, Skill.FOURTH_ECHO, Skill.UNDERTOW};
+    private static final Skill[] POOL = {Skill.BLOCK, Skill.BLOCK_TREMOR, Skill.STRENGTH_TEST, Skill.SEVERANCE, Skill.SPACE_RIFT, Skill.METAL_RING, Skill.STORM_WING, Skill.FAULT_BEAT, Skill.FOURTH_ECHO, Skill.UNDERTOW, Skill.BLOOD_SQUALL, Skill.BLOOD_FEAST};
     private final int[] weights;
     private record Offer(UUID token, Hand hand, ItemStack stack, Skill first, Skill second) {}
     private static final Map<UUID, Offer> pending = new HashMap<>();

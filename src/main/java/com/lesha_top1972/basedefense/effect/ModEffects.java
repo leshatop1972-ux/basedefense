@@ -104,9 +104,9 @@ public final class ModEffects {
     /** Пакет клиенту: вспышка «Шипов» на экране игрока, которого ранили шипы. */
     public static final Identifier SPIKES_FLASH = new Identifier(Basedefense.MOD_ID, "spikes_flash");
 
-    public static final int BLEED_TICKS = 200;
+    public static final int BLEED_TICKS = BleedClock.UNIT;
     public static final int BLEED_MAX = 3;
-    private static final float[] BLEED_DAMAGE = {0.5f, 1f, 2f, 4f};
+
     /** Тип урона «кровотёк» (data/basedefense/damage_type/bleed.json, теги bypasses_* — чистый урон). */
     public static final RegistryKey<DamageType> BLEED_DAMAGE_TYPE =
             RegistryKey.of(RegistryKeys.DAMAGE_TYPE, new Identifier(Basedefense.MOD_ID, "bleed"));
@@ -114,24 +114,31 @@ public final class ModEffects {
     private ModEffects() {
     }
 
-    /** Повесить кровотёк или поднять его уровень на 1 (максимум IV); длительность — снова 10 с. */
+    /** Remaining ticks carry the quantity. The amplifier is independent. */
     public static void addBleed(LivingEntity target, LivingEntity source) {
-        StatusEffectInstance cur = target.getStatusEffect(BLEED);
-        int amp = cur == null ? 0 : Math.min(BLEED_MAX, cur.getAmplifier() + 1);
-        if (cur != null) {
-            target.removeStatusEffect(BLEED);
-        }
-        target.addStatusEffect(new StatusEffectInstance(BLEED, BLEED_TICKS, amp, false, true, true), source);
+        addBleed(target,source,1);
+    }
+    public static void addBleed(LivingEntity target,LivingEntity source,int units) {
+        if(units<=0 || !target.isAlive())return;
+        var old=target.getStatusEffect(BLEED);
+        if(old!=null && old.isInfinite())return;
+        int duration=BleedClock.extend(old==null?0:old.getDuration(),units);
+        target.addStatusEffect(new StatusEffectInstance(BLEED,duration,old==null?0:old.getAmplifier(),false,true,true),source);
+    }
+    public static void raiseBleed(LivingEntity target,LivingEntity source){
+        var old=target.getStatusEffect(BLEED);
+        if(old==null || old.getAmplifier()>=BLEED_MAX || !target.isAlive())return;
+        target.addStatusEffect(new StatusEffectInstance(BLEED,old.getDuration(),old.getAmplifier()+1,false,true,true),source);
     }
 
-    /** Носитель кровотёка ударил кого‑то: сам получает чистый урон, эффект снимается. */
+    /** Called once after a successful outgoing hit. The self damage has no attacker. */
     public static void triggerBleed(LivingEntity player) {
         StatusEffectInstance cur = player.getStatusEffect(BLEED);
         if (cur == null) {
             return;
         }
-        float dmg = BLEED_DAMAGE[Math.min(BLEED_MAX, cur.getAmplifier())];
-        player.removeStatusEffect(BLEED);
+        float dmg = BleedClock.damage(cur.getAmplifier());
+
         DamageSource src = new DamageSource(player.getWorld().getRegistryManager()
                 .get(RegistryKeys.DAMAGE_TYPE).entryOf(BLEED_DAMAGE_TYPE));
         player.damage(src, dmg);
@@ -184,13 +191,6 @@ public final class ModEffects {
                 return TypedActionResult.fail(stack);
             }
             return TypedActionResult.pass(stack);
-        });
-        // Кровотёк срабатывает, когда носитель бьёт кого‑либо (только на сервере)
-        AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
-            if (!world.isClient && !player.isSpectator() && entity instanceof LivingEntity && player.hasStatusEffect(BLEED)) {
-                triggerBleed(player);
-            }
-            return ActionResult.PASS;
         });
         AttackBlockCallback.EVENT.register((player, world, hand, pos, direction) ->
                 isFrozen(player) ? ActionResult.FAIL : ActionResult.PASS);

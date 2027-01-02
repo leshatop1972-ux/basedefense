@@ -115,7 +115,7 @@ public final class BloodBladesRender {
         var lastOff=st.rig.off();
         float renderAge=1-MinecraftClient.getInstance().getTickDelta();
         var current=st.history.sample(renderAge);
-        float turn=BloodBladesMotion.turn(stage,t);
+        float turn=st.turn(t);
         // Stop laying ink when the cut is over. Let the mark hang in world space
         // instead of drawing the recovery sweep back through the player's head.
         float lag=Math.max(0,d-(stage==2?1.1f:2.15f));
@@ -129,7 +129,7 @@ public final class BloodBladesRender {
             float at=BloodBladesMotion.clock(stage,Math.max(0,now-ago));
             var root=st.history.sample(renderAge+ago);
             var next=st.sample(at,root.pitch());
-            float yaw=BloodBladesMotion.turn(stage,at)-turn+root.yaw()-current.yaw();
+            float yaw=st.turn(at)-turn+root.yaw()-current.yaw();
             var origin=root.inFrame(current,turn);
             origin.y+=16*(BloodBladesMotion.lift(stage,t)-BloodBladesMotion.lift(stage,at));
             if(beat.right()){
@@ -152,16 +152,16 @@ public final class BloodBladesRender {
             float angle=root.yaw()-current.yaw()-turn;
             var at=st.sample(hit,root.pitch());
             var before=st.sample(hit-.28f,root.pitch());
-            if(beat.right())shed(m,out,before.main(),at.main(),origin,angle,stage,d,-1);
-            if(beat.left())shed(m,out,before.off(),at.off(),origin,angle,stage,d,1);
+            if(beat.right())shed(st,m,out,before.main(),at.main(),origin,angle,stage,d,-1);
+            if(beat.left())shed(st,m,out,before.off(),at.off(),origin,angle,stage,d,1);
         }
     }
-    private static void shed(MatrixStack m,VertexConsumer out,Blade before,Blade at,Vector3f origin,
+    private static void shed(BloodBladesClient.State st,MatrixStack m,VertexConsumer out,Blade before,Blade at,Vector3f origin,
                              float angle,int stage,float d,int sign){
         int count=stage==6?7:4;
         float hit=beat(stage).hit();
-        float yaw=(angle+BloodBladesMotion.turn(stage,hit))*DEG;
-        float oldYaw=(angle+BloodBladesMotion.turn(stage,hit-.28f))*DEG;
+        float yaw=(angle+st.turn(hit))*DEG;
+        float oldYaw=(angle+st.turn(hit-.28f))*DEG;
         for(int i=0;i<count;i++){
             float u=.93f-.092f*i;
             float life=3.2f+.42f*i;

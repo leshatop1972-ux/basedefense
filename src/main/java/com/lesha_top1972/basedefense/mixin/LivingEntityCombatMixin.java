@@ -124,6 +124,13 @@ public abstract class LivingEntityCombatMixin implements ShieldBlocker {
             float dealt = this.basedefense$hpBefore - (self.getHealth() + self.getAbsorptionAmount());
             if (dealt > 0) com.lesha_top1972.basedefense.skill.SkillBook.combat(self, source);
             NabatHooks.onDamaged(self, source, dealt);
+            if(dealt>0 && source.getAttacker() instanceof LivingEntity attacker && attacker!=self
+                    && attacker.isAlive() && attacker.hasStatusEffect(ModEffects.BLEED)
+                    && !source.isOf(ModEffects.SPIKES_DAMAGE_TYPE)
+                    && !source.isOf(net.minecraft.entity.damage.DamageTypes.THORNS)
+                    && (source.getSource()==attacker || source.isIn(DamageTypeTags.IS_PROJECTILE))){
+                ModEffects.triggerBleed(attacker);
+            }
         }
     }
 

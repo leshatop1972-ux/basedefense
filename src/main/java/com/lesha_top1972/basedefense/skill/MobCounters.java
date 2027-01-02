@@ -57,6 +57,12 @@ public final class MobCounters {
     }
 
     // Durations tick down continuously. Only a changed ID or stack count needs a new map.
+    private static int value(net.minecraft.entity.effect.StatusEffectInstance effect){
+        if(effect.getEffectType()==com.lesha_top1972.basedefense.effect.ModEffects.BLEED)
+            return com.lesha_top1972.basedefense.effect.BleedClock.badge(effect.getDuration(),effect.getAmplifier());
+        return effect.getAmplifier()+1;
+    }
+
     private static boolean matches(LivingEntity mob, Map<Identifier, Integer> previous) {
         if (mob.getActiveStatusEffects().isEmpty()) return previous.isEmpty();
         int seen = 0;
@@ -64,7 +70,7 @@ public final class MobCounters {
             Identifier id = Registries.STATUS_EFFECT.getId(effect.getEffectType());
             if (id == null || !Basedefense.MOD_ID.equals(id.getNamespace())) continue;
             Integer count = previous.get(id);
-            if (count == null || count != effect.getAmplifier() + 1) return false;
+            if (count == null || count != value(effect)) return false;
             seen++;
         }
         return seen == previous.size();
@@ -76,7 +82,7 @@ public final class MobCounters {
         for (var effect : mob.getStatusEffects()) {
             Identifier id = Registries.STATUS_EFFECT.getId(effect.getEffectType());
             if (id != null && Basedefense.MOD_ID.equals(id.getNamespace()))
-                counts.put(id, effect.getAmplifier() + 1);
+                counts.put(id, value(effect));
         }
         return counts;
     }
